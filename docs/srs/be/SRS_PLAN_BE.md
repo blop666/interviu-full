@@ -1,0 +1,146 @@
+# SRS PLAN — Backend
+**Modul:** Rencana dan Briefing (`PLAN`) · **Feature PRD:** F-PLAN-01—06 · **Versi:** 1.0
+**Implementation Status:** Pending
+**SRS FE terkait:** `SRS_PLAN_FE.md`
+**Sumber kebenaran:** `01_PRD.md` §3.5 & §9, `00_PROJECT_CONTEXT.md` §5–6, `00_CODEBASE.md` §4 & §12
+
+---
+
+## 1. Ringkasan dan Alur (`WF-PLAN-001`)
+
+Modul `PLAN` menyusun **Rencana Wawancara 6 Topik berbobot** berdasarkan profil CV (wajib terkonfirmasi) + lowongan (opsional) + maksimal 5 Catatan Bahasa Pribadi aktif, menghitung skor kecocokan CV–lowongan, mencatat **Jejak Keputusan** tahap perencanaan, serta menyediakan materi **Briefing Etiket Budaya** per bahasa target.
+
+```text
+Client (POST /api/sessions) → buat sesi draft (cek kuota 3 sesi/hari WIB)
+  → POST /api/sessions/[sessionId]/plan { targetLang, level, mode }
+  → cek ownership sesi & kuota AI
+  → ambil Profile + JobPosting (opsional) + top 5 LanguageNotes aktif
+  → panggil LLMProvider → susun 6 topik + kecocokan + reasoning Jejak Keputusan
+  → validasi bobot kode (6 topik: 0.10, 0.20, 0.20, 0.20, 0.15, 0.15; jumlah = 1.00)
+  → simpan ke sessions.plan_json & decision_trace_json
+  → kembalikan PlanDTO + briefing etiket budaya (statis terkurasi per targetLang)
+```
+
+---
+
+## 2. Business Rules
+
+### BR-PLAN-001: Susunan 6 Topik dan Bobot Tetap *(ex BR-03)*
+- Setiap rencana wawancara terdiri dari tepat **6 topik** dengan bobot tetap:
+  `[0.10, 0.20, 0.20, 0.20, 0.15, 0.15]` (total `1.00`).
+- Validasi panjang array dan normalisasi bobot dilakukan di **kode** (`lib/domain/plan.ts`), bukan mengandalkan angka dari LLM.
+
+### BR-PLAN-002: Bahasa Target, Level, dan Mode *(ex BR-05)*
+- `targetLang`: `'en-US' | 'de-DE' | 'ja-JP'`.
+- `level`: `'beginner' | 'intermediate' | 'advanced'` (label UI: Pemula, Menengah, Lanjutan — bukan CEFR/JLPT resmi).
+- `mode`: `'simulation' | 'practice'`.
+
+### BR-PLAN-003: Jejak Keputusan Transparan (`CP-04`, `F-PLAN-06`)
+- Setiap rencana menyimpan `decisionTrace` berisi: fakta CV yang dipakai, persyaratan lowongan yang diprioritaskan, catatan bahasa lama yang diikutsertakan, dan alasan pemilihan 6 topik dalam Bahasa Indonesia.
+
+### BR-PLAN-004: Briefing Etiket Budaya (`F-PLAN-05`)
+- Konten briefing etiket budaya (`en-US`: sapaan profesional & STAR; `de-DE`: penggunaan *Sie* vs *du* & ketepatan; `ja-JP`: *keigo* dasar & struktur jawaban sopan) disediakan dari data terkurasi di server (`lib/domain/briefing.ts`) sehingga tidak membuang kuota LLM.
+
+---
+
+## 3. Validation Rules
+
+### VR-PLAN-001: Generate Plan Request (`GeneratePlanRequest`)
+- `targetLang`: `'en-US' | 'de-DE' | 'ja-JP'`.
+- `level`: `'beginner' | 'intermediate' | 'advanced'`.
+- `mode`: `'simulation' | 'practice'`.
+- `profileId`: UUID profil milik user yang sudah ada.
+- `jobPostingId`: UUID opsional milik user.
+
+---
+
+## 4. API
+
+### API-PLAN-001: Buat Sesi Draft Baru
+- **Method dan route:** `POST /api/sessions`
+- **Auth/Role/Ownership:** Wajib login + consent; cek kuota sesi harian (maks 3/hari WIB).
+- **Request Body:** `{ "profileId": "uuid", "jobPostingId"?: "uuid" | null, "targetLang": "en-US", "level": "intermediate", "mode": "practice" }`
+- **Response (`201 Created` — `SessionSummaryDTO`):** Mengembalikan `id`, `status: "draft"`, `targetLang`, `level`, `mode`, `createdAt`.
+- **Error mapping:** `400 VALIDATION_ERROR`, `403 CONSENT_REQUIRED`, `404 NOT_FOUND` (profil/lowongan bukan milik user), `429 QUOTA_EXCEEDED`.
+
+### API-PLAN-002: Susun Rencana 6 Topik & Kecocokan
+- **Method dan route:** `POST /api/sessions/[sessionId]/plan`
+- **Auth/Role/Ownership:** Wajib login; cek `session.user_id === authorizedUserId`; hanya valid bila `session.status === 'draft'`.
+- **Request Body:** `{ "targetLang": "en-US", "level": "intermediate", "mode": "practice" }`
+- **Response (`200 OK` — `SessionPlanDTO`):**
+```json
+{
+  "data": {
+    "sessionId": "uuid",
+    "targetLang": "en-US",
+    "level": "intermediate",
+    "mode": "practice",
+    "matchSummary": {
+      "level": "Cocok Cukup Kuat",
+      "matchedSkills": ["React", "TypeScript"],
+      "gaps": ["Pengalaman testing otomatis"],
+      "note": "Fokus wawancara akan menggali proyek React Anda."
+    },
+    "topics": [
+      { "index": 1, "title": "Perkenalan & Motivasi", "weight": 0.10, "focus": "Latar belakang SMK" },
+      { "index": 2, "title": "Proyek Teknis Utama", "weight": 0.20, "focus": "Komponen React" }
+    ],
+    "decisionTrace": {
+      "cvFactsUsed": ["Proyek dashboard React"],
+      "jobRequirementsUsed": ["Dasar React dan TypeScript"],
+      "languageNotesApplied": ["Penggunaan past tense saat cerita pengalaman"],
+      "rationaleId": "Topik 2 dan 3 diberi bobot lebih tinggi karena lowongan menekankan praktik React."
+    }
+  },
+  "meta": { "requestId": "req_..." }
+}
+```
+- **Error mapping:** `409 SESSION_STATE_INVALID`, `429 QUOTA_EXCEEDED`, `502 EVALUATION_INVALID_OUTPUT` / `PROVIDER_UNAVAILABLE`.
+
+### API-PLAN-003: Ambil Briefing Etiket Budaya & Detail Rencana
+- **Method dan route:** `GET /api/sessions/[sessionId]/briefing`
+- **Auth/Role/Ownership:** Wajib login; cek `session.user_id === authorizedUserId`.
+- **Response (`200 OK` — `BriefingDTO`):** Mengembalikan `plan`, `etiquetteTips[]` (berbahasa Indonesia), dan `openingPhraseExample` dalam `targetLang`.
+
+---
+
+## 5. Functional Requirements
+
+### FR-PLAN-BE-001: Pembuatan Sesi & Penegakan Kuota Harian (Status: Pending)
+- **Feature:** F-PLAN-04 · **Implements:** `API-PLAN-001`
+- **Acceptance:** `AC-PLAN-BE-001` — Sesi draft terbuat dengan ownership `user_id`; sesi ke-4 pada hari WIB yang sama ditolak `429 QUOTA_EXCEEDED`.
+
+### FR-PLAN-BE-002: Penyusunan Rencana 6 Topik, Kecocokan & Jejak Keputusan (Status: Pending)
+- **Feature:** F-PLAN-01, F-PLAN-02, F-PLAN-03, F-PLAN-06 · **Implements:** `API-PLAN-002`
+- **Acceptance:** `AC-PLAN-BE-002` — Output rencana selalu memiliki 6 topik dengan jumlah bobot tepat `1.00` dan `decisionTrace` terisi.
+
+### FR-PLAN-BE-003: Briefing Etiket Budaya per Bahasa (Status: Pending)
+- **Feature:** F-PLAN-05 · **Implements:** `API-PLAN-003`
+- **Acceptance:** `AC-PLAN-BE-003` — Briefing `de-DE` menekankan *Sie* formal, `ja-JP` menekankan *keigo*, `en-US` menekankan kejelasan STAR.
+
+---
+
+## 6. Data Model dan Migrasi
+
+| Tabel | Kolom Utama | Index & Constraint |
+|---|---|---|
+| `sessions` | `id` (uuid PK), `user_id` (uuid FK → `users.id` ON DELETE CASCADE), `profile_id` (uuid FK nullable → `profiles.id` ON DELETE SET NULL), `job_posting_id` (uuid FK nullable → `job_postings.id` ON DELETE SET NULL), `target_lang` (`varchar(10)`), `level` (`varchar(20)`), `mode` (`varchar(20)`), `status` (`varchar(20)` enum `draft` \| `in_progress` \| `completed` \| `partial` \| `abandoned`), `current_turn` (int default 0), `plan_json` (jsonb nullable), `match_json` (jsonb nullable), `decision_trace_json` (jsonb nullable), `last_activity_at` (timestamptz), `completed_at` (timestamptz nullable), `created_at`, `updated_at` | Index `(user_id, created_at)`, `(status, last_activity_at)` |
+
+---
+
+## 7. Struktur Folder & DTO Bersama
+
+```text
+types/plan.ts              # SessionPlanDTO, BriefingDTO, GeneratePlanRequest
+lib/domain/plan.ts         # TOPIC_WEIGHTS = [0.10, 0.20, 0.20, 0.20, 0.15, 0.15], validator
+lib/domain/briefing.ts     # data terkurasi etiket budaya en-US, de-DE, ja-JP
+lib/prompts/generate-plan.ts
+app/api/sessions/route.ts
+app/api/sessions/[sessionId]/plan/route.ts
+app/api/sessions/[sessionId]/briefing/route.ts
+```
+
+---
+
+## 8. Open Issues dan `[ISI]`
+1. **`[ISI]` Urutan Topik Baku (BR-03):** `01_PRD.md` §9 mencatat urutan topik `[ISI — dokumen 03]`; sementara menggunakan urutan adaptif dari LLM dengan bobot `[0.10, 0.20, 0.20, 0.20, 0.15, 0.15]`.

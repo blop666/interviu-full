@@ -1,0 +1,191 @@
+# SRS INT — Backend
+**Modul:** Ruang Wawancara (`INT`) · **Feature PRD:** F-INT-01—09 · **Versi:** 1.0
+**Implementation Status:** Pending
+**SRS FE terkait:** `SRS_INT_FE.md`
+**Sumber kebenaran:** `01_PRD.md` §3.6 & §9, `00_PROJECT_CONTEXT.md` §5–6, `00_CODEBASE.md` §4 & §12
+
+---
+
+## 1. Ringkasan dan Alur (`WF-INT-001`)
+
+Modul `INT` mengorkestrasi jalannya wawancara **6 giliran** (`turns` 1..6), menghasilkan pertanyaan interviewer sesuai rencana & bahasa target, mendukung pertanyaan lanjutan adaptif (`F-INT-03`), menerima jawaban teks/transkrip secara idempotent, memicu evaluasi asinkron (`EVAL`), menyediakan **Kerangka Jawaban** dari fakta CV di mode Latihan (`F-INT-07`), melanjutkan sesi lintas perangkat (`F-INT-05`), serta menghentikan sesi lebih awal untuk laporan parsial (`F-INT-06`).
+
+```text
+POST /api/sessions/[sessionId]/start
+  → ubah status draft → in_progress; generate Pertanyaan 1 + delivery.tone
+Client mengirim jawaban (POST /api/sessions/[sessionId]/turns/[turnNo]/answer + idempotencyKey)
+  → validasi panjang (1..4.000 char) & ownership
+  → simpan jawaban di answers; update last_activity_at
+  → enqueue/jalankan evaluasi (EVAL) secara asinkron/terkontrol
+  → bila turnNo < 6: tentukan apakah perlu follow-up adaptif atau lanjut topik berikutnya → generate Pertanyaan turnNo + 1
+  → bila turnNo === 6: tandai sesi siap diselesaikan → completed setelah evaluasi siap
+```
+
+---
+
+## 2. Business Rules
+
+### BR-INT-001: Wawancara 6 Giliran *(ex BR-01)*
+- Satu sesi wawancara terdiri dari maksimal **6 giliran** (`turn_number` 1..6).
+
+### BR-INT-002: Pertanyaan Lanjutan Adaptif *(ex BR-02)*
+- Dalam batas 6 giliran, `Pewawancara` dapat menandai pertanyaan berikutnya sebagai `isFollowUp: true` bila jawaban sebelumnya terlalu singkat atau menyentuh topik relevan yang perlu digali, disertai alasan singkat untuk **Jejak Keputusan** di ruang wawancara (`F-INT-08`).
+
+### BR-INT-003: Mode Simulasi vs Latihan *(ex BR-04)*
+- Pada `mode = 'simulation'`, response pengiriman jawaban **tidak menyertakan** hasil evaluasi maupun kerangka jawaban (ditunda sampai Laporan akhir).
+- Pada `mode = 'practice'`, FE dapat melakukan polling evaluasi per jawaban dan meminta kerangka jawaban.
+
+### BR-INT-004: Kerangka Jawaban Tanpa Mengarang *(ex BR-10)*
+- Fitur `F-INT-07` hanya tersedia di `mode = 'practice'` dan **wajib** menyusun kerangka poin jawaban hanya dari fakta di `profiles` / `documents` pengguna. Dilarang mengarang pengalaman kerja atau proyek fiktif.
+
+### BR-INT-005: Sesi `abandoned` & Lanjut Lintas Perangkat *(ex BR-16)*
+- Seluruh state sesi (`status`, `current_turn`, `turns`, `answers`) disimpan di PostgreSQL sehingga pengguna dapat melanjutkan sesi `in_progress` dari perangkat lain (`GET /api/sessions/[sessionId]/state`).
+- Sesi `in_progress` yang tidak aktif melebihi ambang waktu ditandai `abandoned` (lihat Open Issues `TS-10`).
+
+### BR-INT-006: Laporan Parsial *(ex BR-17)*
+- Pengguna dapat menghentikan sesi lebih awal (`POST /api/sessions/[sessionId]/stop`). Jika terdapat **≥ 1 jawaban**, status berubah menjadi `partial` dan laporan parsial dapat dibuat. Jika `0` jawaban, status menjadi `abandoned`.
+
+### BR-INT-007: Isyarat Maskot (`delivery.tone`)
+- Setiap pertanyaan menyertakan `delivery: { tone: 'warm' | 'neutral' | 'probing' | 'closing' }`. Nilai di luar enum dari LLM dinormalisasi di kode menjadi `'neutral'`.
+
+---
+
+## 3. Validation Rules
+
+### VR-INT-001: Submit Jawaban (`SubmitAnswerRequest`)
+- `answerText`: string trim, **1..4.000 karakter** (`BR-14`). (Catatan: peringatan < 80 karakter bersifat warning UX di FE, tetap boleh dikirim bila user mengonfirmasi).
+- `inputMode`: `'text' | 'voice'`.
+- `idempotencyKey`: string UUID wajib (mencegah duplikasi saat retry/double-click).
+- `turnNo`: integer `1..6` dan harus sama dengan `session.current_turn`.
+
+---
+
+## 4. API
+
+### API-INT-001: Mulai Sesi & Ambil Pertanyaan Pertama
+- **Method dan route:** `POST /api/sessions/[sessionId]/start`
+- **Auth/Role/Ownership:** Wajib login + consent; cek `session.user_id === authorizedUserId`; valid bila `draft` (atau idempotent bila sudah `in_progress` pada turn 1).
+- **Response (`200 OK` — `InterviewStateDTO`):**
+```json
+{
+  "data": {
+    "sessionId": "uuid",
+    "status": "in_progress",
+    "mode": "practice",
+    "targetLang": "en-US",
+    "currentTurn": 1,
+    "totalTurns": 6,
+    "turns": [
+      {
+        "id": "uuid",
+        "turnNumber": 1,
+        "topicTitle": "Perkenalan & Motivasi",
+        "questionText": "Could you briefly introduce yourself and why you are interested in this role?",
+        "isFollowUp": false,
+        "delivery": { "tone": "warm" },
+        "decisionNote": "Memulai dengan perkenalan ringan sesuai bobot topik 1 (10%).",
+        "answer": null
+      }
+    ]
+  },
+  "meta": { "requestId": "req_..." }
+}
+```
+- **Error mapping:** `404 NOT_FOUND`, `409 SESSION_STATE_INVALID`, `429 QUOTA_EXCEEDED`, `502 PROVIDER_UNAVAILABLE`.
+
+### API-INT-002: Ambil State Ruang Wawancara (Resume Lintas Perangkat)
+- **Method dan route:** `GET /api/sessions/[sessionId]/state`
+- **Auth/Role/Ownership:** Wajib login; cek `session.user_id === authorizedUserId`.
+- **Response (`200 OK`):** `InterviewStateDTO` lengkap dengan `turns` dan `answers` yang sudah dikirim.
+
+### API-INT-003: Kirim Jawaban & Dapatkan Pertanyaan Berikutnya
+- **Method dan route:** `POST /api/sessions/[sessionId]/turns/[turnNo]/answer`
+- **Auth/Role/Ownership:** Wajib login; cek `session.user_id === authorizedUserId`.
+- **Request Body (`SubmitAnswerRequest`):**
+```json
+{
+  "answerText": "Hello, I am Rani, a vocational high school student majoring in software engineering...",
+  "inputMode": "text",
+  "idempotencyKey": "550e8400-e29b-41d4-a716-446655440000"
+}
+```
+- **Response (`201 Created` — `SubmitAnswerResponse`):**
+```json
+{
+  "data": {
+    "answerId": "uuid",
+    "turnNumber": 1,
+    "evaluationStatus": "pending",
+    "nextTurn": {
+      "id": "uuid",
+      "turnNumber": 2,
+      "topicTitle": "Proyek Teknis Utama",
+      "questionText": "Tell me about a React project you built recently.",
+      "isFollowUp": false,
+      "delivery": { "tone": "probing" },
+      "decisionNote": "Masuk ke topik teknis React (bobot 20%) sesuai CV."
+    },
+    "sessionStatus": "in_progress"
+  },
+  "meta": { "requestId": "req_..." }
+}
+```
+- **Idempotency:** Jika `idempotencyKey` sama sudah tersimpan pada `(sessionId, turnNo)`, kembalikan hasil yang sama (`200 OK`) tanpa memanggil LLM ulang.
+- **Error mapping:** `400 VALIDATION_ERROR`, `409 SESSION_STATE_INVALID`, `429 QUOTA_EXCEEDED`, `502 PROVIDER_UNAVAILABLE`.
+
+### API-INT-004: Kerangka Jawaban dari Fakta CV (Khusus Mode Latihan)
+- **Method dan route:** `POST /api/sessions/[sessionId]/turns/[turnNo]/hint`
+- **Auth/Role/Ownership:** Wajib login; hanya `mode === 'practice'`.
+- **Response (`200 OK`):** `{ "data": { "bulletPoints": ["Sebutkan proyek dashboard React di PKL..."], "basedOnFacts": ["PKL PT Contoh Digital"] }, "meta": { "requestId": "req_..." } }`
+- **Error mapping:** `403 FORBIDDEN` (jika `mode === 'simulation'`), `429 QUOTA_EXCEEDED`.
+
+### API-INT-005: Hentikan Sesi Lebih Awal
+- **Method dan route:** `POST /api/sessions/[sessionId]/stop`
+- **Auth/Role/Ownership:** Wajib login; cek `session.user_id === authorizedUserId`.
+- **Response (`200 OK`):** `{ "data": { "sessionId": "uuid", "status": "partial", "answeredCount": 3 }, "meta": { "requestId": "req_..." } }` (atau `"abandoned"` bila `answeredCount === 0`).
+
+---
+
+## 5. Functional Requirements
+
+### FR-INT-BE-001: Orkestrasi 6 Giliran & Pertanyaan Adaptif (Status: Pending)
+- **Feature:** F-INT-01, F-INT-02, F-INT-03, F-INT-08 · **Implements:** `API-INT-001`, `API-INT-003`
+- **Acceptance:** `AC-INT-BE-001` — Pertanyaan 1–6 tergenerate berurutan dengan `delivery.tone` valid dan `decisionNote`; retry dengan `idempotencyKey` sama tidak menggandakan jawaban.
+
+### FR-INT-BE-002: Resume Lintas Perangkat & Stop Parsial (Status: Pending)
+- **Feature:** F-INT-05, F-INT-06 · **Implements:** `API-INT-002`, `API-INT-005`
+- **Acceptance:** `AC-INT-BE-002` — `GET /state` mengembalikan progres terakhir; `stop` dengan ≥ 1 jawaban menghasilkan status `partial`.
+
+### FR-INT-BE-003: Kerangka Jawaban Mode Latihan (Status: Pending)
+- **Feature:** F-INT-07 · **Implements:** `API-INT-004`
+- **Acceptance:** `AC-INT-BE-003` — Ditolak `403` di mode Simulasi; di mode Latihan menyertakan `basedOnFacts` dari CV.
+
+---
+
+## 6. Data Model dan Migrasi
+
+| Tabel | Kolom Utama | Index & Constraint |
+|---|---|---|
+| `turns` | `id` (uuid PK), `session_id` (uuid FK → `sessions.id` ON DELETE CASCADE), `turn_number` (int), `topic_title` (`varchar(120)`), `question_text` (`text`), `is_follow_up` (boolean default false), `delivery_tone` (`varchar(20)` default `'neutral'`), `decision_note` (`text`), `created_at` | Unique index `(session_id, turn_number)` |
+| `answers` | `id` (uuid PK), `turn_id` (uuid FK unique → `turns.id` ON DELETE CASCADE), `session_id` (uuid FK → `sessions.id` ON DELETE CASCADE), `user_id` (uuid FK → `users.id` ON DELETE CASCADE), `answer_text` (`text`), `input_mode` (`varchar(10)` enum `text` \| `voice`), `idempotency_key` (`varchar(64)`), `created_at` | Unique index `(session_id, turn_id)`, Unique `(user_id, idempotency_key)` |
+
+---
+
+## 7. Struktur Folder & DTO Bersama
+
+```text
+types/interview.ts         # InterviewStateDTO, SubmitAnswerRequest, SubmitAnswerResponse, HintDTO
+lib/domain/interview.ts    # validasi panjang jawaban 1..4000, normalisasi delivery.tone
+lib/prompts/interviewer.ts
+app/api/sessions/[sessionId]/start/route.ts
+app/api/sessions/[sessionId]/state/route.ts
+app/api/sessions/[sessionId]/turns/[turnNo]/answer/route.ts
+app/api/sessions/[sessionId]/turns/[turnNo]/hint/route.ts
+app/api/sessions/[sessionId]/stop/route.ts
+```
+
+---
+
+## 8. Open Issues dan `[ISI]`
+1. **`[ISI]` TS-10 (Mekanisme Abandon Sesi):** Belum ditetapkan ambang waktu inaktif (mis. 2 jam / 24 jam) dan apakah ditandai via Vercel Cron atau *lazy check* saat `GET /sessions` dibaca.
+2. **`[ISI]` F-INT-09 (Tingkat Kesulitan Adaptif):** Fitur `Low` (Batch 5 Stretch); belum masuk kontrak MVP.
