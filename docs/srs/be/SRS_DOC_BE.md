@@ -1,25 +1,26 @@
 # SRS DOC — Backend
 **Modul:** Dokumen (`DOC`) · **Feature PRD:** F-DOC-01—06 · **Versi:** 1.0
 **Implementation Status:** Pending
-**SRS FE terkait:** `SRS_DOC_FE.md`
+**SRS FE terkait:** `docs/srs/fe/SRS_DOC_FE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.2 & §9, `00_PROJECT_CONTEXT.md` §5, `00_CODEBASE.md` §4 & §11
 
 ---
 
 ## 1. Ringkasan dan Alur (`WF-DOC-001`)
 
-Modul `DOC` menangani unggah CV (PDF, DOCX, atau teks tempel) serta dokumen pendukung (maksimal 3 per sesi). Sesuai prinsip privasi **hanya teks yang disimpan (`BR-DOC-001`)**, berkas biner diekstrak di memori server lalu dibuang tanpa pernah ditulis ke disk/object storage.
+Modul `DOC` menangani unggah CV (PDF, DOCX, TXT, atau teks tempel) serta dokumen pendukung (maksimal 3 per sesi). Sesuai prinsip privasi **hanya teks yang disimpan (`BR-DOC-001`)**, berkas biner diekstrak di memori server lalu langsung dibuang tanpa pernah ditulis ke disk atau object storage.
 
 ```text
 Client (POST /api/documents)
   → requireAuth() + cek consentGranted === true
-  → rate limit unggah (10 req / 10 menit per user)
-  → validasi MIME, ekstensi, ukuran (≤ 4 MB) atau teks tempel (≤ 60.000 karakter)
-  → jika file: ekstrak teks di memori (PDF/DOCX)
-      - jika gagal/kosong → 422 EXTRACTION_FAILED (FE tawarkan tempel teks)
-  → normalisasi whitespace & potong/tolak jika > 60.000 karakter
-  → simpan hanya extracted_text & metadata (filename, kind, char_count) ke tabel documents
-  → kembalikan DocumentDTO
+  → rate limit unggah (10 req / 10 menit per user_id)
+  → validasi multipart/form-data (MIME, magic bytes, ukuran ≤ 4 MB) atau JSON (rawText 50..60.000 char)
+  → cek batas jumlah dokumen pada sessionId (maks 1 cv, maks 3 supporting)
+  → jika file: ekstrak teks di memori (lib/documents/extractor.ts)
+      - jika gagal/kosong/scan gambar → 422 EXTRACTION_FAILED (FE tawarkan tempel teks)
+  → normalisasi whitespace & cek batas panjang 50..60.000 karakter
+  → simpan hanya extracted_text & metadata (title, kind, source_type, char_count) ke tabel documents
+  → kembalikan DocumentDTO (201 Created)
 ```
 
 ---
@@ -27,33 +28,38 @@ Client (POST /api/documents)
 ## 2. Business Rules
 
 ### BR-DOC-001: Hanya Teks yang Disimpan *(ex BR-12)*
-- Berkas PDF/DOCX **tidak boleh** disimpan ke database, filesystem permanen, maupun object storage. Hanya teks hasil ekstraksi (`extracted_text`) dan metadata ringkas (`original_name`, `doc_type`, `char_count`) yang disimpan.
+- Berkas PDF/DOCX **tidak boleh** disimpan ke database, filesystem permanen, maupun object storage. Hanya teks hasil ekstraksi (`extracted_text`) dan metadata ringkas (`title`, `kind`, `source_type`, `char_count`) yang disimpan.
 
 ### BR-DOC-002: Batas Input & Jumlah Dokumen *(ex BR-14)*
-- Ukuran berkas maksimal **4 MB** (`4 * 1024 * 1024` bytes).
-- Panjang teks hasil ekstraksi atau teks tempel maksimal **60.000 karakter**, minimal **50 karakter** agar bermakna untuk ekstraksi profil.
+- Ukuran berkas maksimal **4 MB** (`4_194_304` bytes).
+- Panjang teks hasil ekstraksi atau teks tempel minimal **50 karakter** dan maksimal **60.000 karakter**.
 - Dokumen tambahan (`kind = 'supporting'`) maksimal **3 dokumen per sesi**; CV utama (`kind = 'cv'`) maksimal **1 per sesi**.
 
 ### BR-DOC-003: Input Dokumen Adalah Data, Bukan Instruksi (`CP-12`)
-- Teks hasil ekstraksi tidak pernah dieksekusi sebagai HTML/script dan saat dikirim ke LLM selalu dibungkus sebagai data terisolasi.
+- Teks hasil ekstraksi disanitasi dari karakter kontrol berbahaya (`\x00`), tidak pernah dirender sebagai HTML mentah, dan saat dikirim ke LLM selalu dibungkus sebagai data terisolasi.
 
 ---
 
 ## 3. Validation Rules
 
 ### VR-DOC-001: Validasi File Upload
-- MIME & ekstensi yang diizinkan: `application/pdf` (`.pdf`), `application/vnd.openxmlformats-officedocument.wordprocessingml.document` (`.docx`), `text/plain` (`.txt`).
-- Verifikasi magic bytes sederhana (`%PDF-` untuk PDF, `PK\x03\x04` untuk DOCX) agar ekstensi palsu ditolak dengan `400 VALIDATION_ERROR`.
+- MIME & ekstensi yang diizinkan:
+  - `application/pdf` (`.pdf`, magic bytes `%PDF-`)
+  - `application/vnd.openxmlformats-officedocument.wordprocessingml.document` (`.docx`, magic bytes `PK\x03\x04`)
+  - `text/plain` (`.txt`, valid UTF-8)
 - Ukuran: `1 <= file.size <= 4_194_304`. Melebihi batas → `413 PAYLOAD_TOO_LARGE`.
 
 ### VR-DOC-002: Validasi Teks Tempel & Parameter
 - `kind`: `'cv' | 'supporting'`.
 - `rawText`: string trim, `50 <= length <= 60_000`.
-- `title`: string trim opsional, 1–120 karakter.
+- `title`: string trim opsional, 1–120 karakter (default `"CV Tempel"` atau nama file).
+- `sessionId`: UUID opsional milik `authorizedUserId`.
 
 ---
 
 ## 4. API
+
+Kontrak envelope standar: `ApiSuccess<T>` (`{ data, meta: { requestId } }`) dan `ApiError` (`{ error: { code, message, fieldErrors?, requestId } }`).
 
 ### API-DOC-001: Unggah Dokumen (Multipart File atau Teks Tempel)
 - **Method dan route:** `POST /api/documents`
@@ -72,16 +78,25 @@ Client (POST /api/documents)
     "status": "extracted",
     "createdAt": "2026-12-11T12:00:00.000Z"
   },
-  "meta": { "requestId": "req_..." }
+  "meta": { "requestId": "req_01J..." }
 }
 ```
-- **Error mapping:**
-  - `400 VALIDATION_ERROR` (format tidak didukung / teks < 50 atau > 60.000 karakter)
+- **Error Response (`422 Unprocessable Entity` — `EXTRACTION_FAILED`):**
+```json
+{
+  "error": {
+    "code": "EXTRACTION_FAILED",
+    "message": "Berkas tidak dapat dibaca (mungkin berupa gambar hasil scan). Silakan tempel teks CV secara manual.",
+    "requestId": "req_01J..."
+  }
+}
+```
+- **Error mapping lengkap:**
+  - `400 VALIDATION_ERROR` (format/magic bytes tidak valid, atau teks < 50 / > 60.000 karakter)
   - `401 UNAUTHENTICATED`, `403 CONSENT_REQUIRED`
   - `409 CONFLICT` (dokumen tambahan sudah mencapai 3 untuk sesi tersebut)
   - `413 PAYLOAD_TOO_LARGE` (> 4 MB)
-  - `422 EXTRACTION_FAILED` (`"Berkas tidak dapat dibaca (mungkin berupa gambar hasil scan). Silakan tempel teks CV secara manual."`)
-  - `429 RATE_LIMITED`
+  - `422 EXTRACTION_FAILED`, `429 RATE_LIMITED`
 - **Idempotency/Rate limit/Timeout:** Timeout ekstraksi 10.000 ms; rate limit 10 upload / 10 menit per user.
 
 ### API-DOC-002: Daftar Dokumen Pengguna
@@ -94,7 +109,7 @@ Client (POST /api/documents)
 - **Method dan route:** `DELETE /api/documents/[documentId]`
 - **Auth/Role/Ownership:** Wajib login; cek `document.user_id === authorizedUserId` (bila bukan milik user → `404 NOT_FOUND`).
 - **Response (`200 OK`):** `{ "data": { "deleted": true, "id": "uuid" }, "meta": { "requestId": "req_..." } }`
-- **Audit:** Catat `document.deleted` jika menghapus dokumen aktif.
+- **Audit:** Catat `document.deleted` ke `audit_events`.
 
 ---
 
@@ -134,5 +149,9 @@ app/api/documents/[documentId]/route.ts
 
 ---
 
-## 8. Open Issues dan `[ISI]`
-1. **`[ISI]` TS-08 (Library Ekstraksi PDF/DOCX):** Pilihan final package (mis. `unpdf` / `pdf-parse` untuk PDF dan `mammoth` untuk DOCX) agar kompatibel dengan runtime Vercel serverless tanpa binary native berat.
+## 8. Edge Cases, Checklist & Open Issues (`[ISI]`)
+- **Edge Cases:** File `.pdf` yang sebenarnya file gambar/exe (ditolak magic bytes check `%PDF-`); PDF terenkripsi/password (tangkap error dan kembalikan `422 EXTRACTION_FAILED`).
+- **Checklist Implementasi:**
+  - [ ] Tidak ada `fs.writeFile` untuk berkas unggahan user.
+  - [ ] Unit test `lib/domain/document.ts` untuk batas ukuran, karakter, dan magic bytes.
+- **`[ISI]` TS-08 (Library Ekstraksi PDF/DOCX):** Pilihan final package (mis. `unpdf` / `pdf-parse` untuk PDF dan `mammoth` untuk DOCX) agar kompatibel dengan runtime Vercel serverless.

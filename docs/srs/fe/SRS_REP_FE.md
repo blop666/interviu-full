@@ -1,52 +1,76 @@
 # SRS REP — Frontend
 **Modul:** Laporan dan Review (`REP`) · **Feature PRD:** F-REP-01—07 · **Versi:** 1.0
 **Implementation Status:** Pending
-**SRS BE terkait:** `SRS_REP_BE.md`
+**SRS BE terkait:** `docs/srs/be/SRS_REP_BE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.10 & §4, `00_CODEBASE.md` §7–8, `UNIVERSAL_DESIGN_PLAYBOOK.md` §6
 
 ---
 
 ## 1. Ringkasan dan Layar
 
-Modul `REP` menampilkan halaman **Laporan & Review per Jawaban** (`/report/[sessionId]`, `H6` & `H7`), berisi skor estimasi Isi & Bahasa, ringkasan prioritas perbaikan, **Kartu Pengucapan** pendamping (dengan tombol `"Dengar contoh"` TTS `SPCH`), **Jejak Keputusan**, dan accordion/tab **Review per Jawaban**.
+Modul `REP` menampilkan halaman **Laporan & Review per Jawaban** (`/report/[sessionId]`, kode layar `H6` & `H7`), berisi skor estimasi Isi & Bahasa, ringkasan prioritas perbaikan berbahasa Indonesia, **Kartu Pengucapan** pendamping (dengan tombol `"Dengar contoh"` TTS `SPCH`), **Jejak Keputusan**, serta accordion/tab **Review per Jawaban**.
 
-| Layar | Kode | Rute | Guard Akses |
-|---|---|---|---|
-| Laporan & Review Jawaban | H6, H7 | `/report/[sessionId]` | Wajib login + pemilik sesi |
+| Layar | Kode | Rute | Guard Akses | Layout Blueprint |
+|---|---|---|---|---|
+| Laporan & Review Jawaban | H6, H7 | `/report/[sessionId]` | Wajib login + pemilik sesi | `max-w-5xl mx-auto` (header skor + kartu pengucapan + review 1–6) |
+
+### Alur UX Utama
+```text
+Masuk /report/[sessionId] (setelah giliran 6 selesai atau stop parsial)
+  → GET /api/sessions/[sessionId]/report
+  → Tampilkan ReportSummaryHeader (Skor Isi & Bahasa terpisah + disclaimer + badge Parsial jika ada)
+  → Tampilkan PronunciationCard (3-5 kata prioritas, pendamping)
+  → Tampilkan DecisionTraceSummary (Accordion)
+  → Tampilkan TurnsReviewAccordion (Giliran 1..6: transkrip, kata pengucapan interaktif, EvaluationSplitPanel)
+```
 
 ---
 
-## 2. Functional Requirements
+## 2. Referensi UI Library & Blocks
+
+| Elemen UI | Sumber & Nama Asli di `ui-libbrary/` | Catatan Adaptasi & Sanitasi |
+|---|---|---|
+| Animasi Angka Skor | `ui-libbrary/cult-ui/.../ui/rolling-number.tsx` | Adaptasi `RollingNumber` untuk skor Isi & Bahasa (hormati `prefers-reduced-motion`, wajib `tabular-nums`). |
+| Kartu Review Expandable | `ui-libbrary/cult-ui/.../ui/expandable-card.tsx` & `ui-libbrary/heroui`: `Accordion` | Untuk membuka detail Review per Jawaban (`H7`) tanpa memenuhi viewport sekaligus. |
+| Komponen Laporan & Feedback | `ui-libbrary/heroui`: `Card`, `Badge`, `Chip`, `ProgressBar`, `Alert`, `Disclosure`, `Popover`, `Tooltip`, `Tabs`, `Skeleton`, `Button`, `Link` | Gunakan `Popover` saat kata pengucapan disentuh untuk detail skor kata. |
+| Ikon | `ui-libbrary/iconoir` (`iconoir-react`) | `SoundHigh`, `Bookmark`, `CheckCircle`, `WarningTriangle`, `ArrowLeft`, `Refresh`. |
+
+---
+
+## 3. Functional Requirements
 
 ### FR-REP-FE-001: Ringkasan Laporan, Skor Dua Jalur & Banner Parsial (Status: Pending)
 - **Feature:** F-REP-01, F-REP-05, F-REP-06
 - **Memakai API:** `API-REP-001` (`GET /api/sessions/[sessionId]/report`)
-- **Komponen UI Library:** `Card`, `Badge`, `ProgressBar`, `Alert` (banner `"Laporan Parsial"` bila `isPartial === true`), `Disclosure` (Jejak Keputusan), `Skeleton`, `Button`.
-- **State:**
+- **Komponen UI Library:** `Card`, `Badge`, `ProgressBar`, `Alert` (banner `"Laporan Parsial"` bila `isPartial === true`), `Disclosure` (Jejak Keputusan), `Skeleton`, `Button`, plus `rolling-number`.
+- **State UI (5 State Wajib):**
   - *Loading:* `Skeleton` 2 kartu skor + daftar prioritas + 3 kartu review.
-  - *Error:* `Alert` + tombol `"Muat Ulang Laporan"`.
+  - *Empty:* Jika sesi belum memiliki jawaban, arahkan kembali ke `/room/[sessionId]`.
+  - *Error:* `Alert` ramah + tombol `"Muat Ulang Laporan"`.
+  - *Disabled:* Tombol aksi dinonaktifkan saat navigasi/TTS loading.
   - *Success:* Tampilkan skor Isi & Bahasa (`tabular-nums`), disclaimer estimasi, 2–3 prioritas perbaikan berbahasa Indonesia, dan `Disclosure` Jejak Keputusan.
 - **Query/Mutation:** `useSessionReport(sessionId)` (`staleTime: 60_000`).
 - **Acceptance:** `AC-REP-FE-001` — Tidak ada klaim CEFR/JLPT; skor Isi dan Bahasa terpisah jelas.
 
 ### FR-REP-FE-002: Kartu Pengucapan Pendamping & Review per Kata (Status: Pending)
 - **Feature:** F-REP-03, F-REP-04
-- **Memakai API:** `API-REP-001` + `SPCH` TTS (`Dengar contoh`)
-- **Komponen UI Library:** `Card`, `Chip` / `Badge` (kata `baik` vs `perlu dilatih`), `Popover` / `Tooltip` (detail per kata saat disentuh/diklik), `Button` (`"Dengar contoh"`).
-- **State:**
-  - Bila `pronunciationCard.available === false` (mode teks penuh), tampilkan catatan netral bahwa pengucapan tidak dinilai karena sesi memakai teks.
-  - Bila tersedia, tampilkan 3–5 kata prioritas (bukan fokus angka skor); di Review per Jawaban, tiap kata pada transkrip diberi tanda `baik` / `perlu dilatih` (dengan ikon + teks, bukan warna saja) dan tombol `"Dengar contoh"` memutar suara model TTS (bukan rekaman user karena audio tidak disimpan).
-- **Acceptance:** `AC-REP-FE-002` — Kata pengucapan mudah disentuh di mobile (target ≥ 44 px) dan `not_available` untuk prosody non-Inggris ditandai jujur.
+- **Memakai API:** `API-REP-001` + `API-SPCH-002` (`Dengar contoh`)
+- **Komponen UI Library:** `Card`, `Chip`, `Badge`, `Popover`, `Button`.
+- **State UI:**
+  - Bila `pronunciationCard.available === false` (sesi teks penuh), tampilkan catatan netral bahwa pengucapan tidak dinilai karena sesi memakai teks.
+  - Bila tersedia, tampilkan **3–5 kata prioritas** (bukan fokus angka skor). Di Review per Jawaban, tiap kata pada transkrip diberi tanda `baik` / `perlu dilatih` (ikon + teks, bukan warna saja), tombol `"Dengar contoh"` memutar suara model TTS (bukan rekaman user), dan metrik `not_available` (prosody `de-DE`/`ja-JP`) ditandai jujur.
+- **Acceptance:** `AC-REP-FE-002` — Kata pengucapan mudah disentuh di mobile (target ≥ 44 px) dan tidak ada klaim prosody palsu untuk non-Inggris.
 
 ### FR-REP-FE-003: Review per Jawaban (Status: Pending)
 - **Feature:** F-REP-02
 - **Memakai API:** `API-REP-001`
-- **Komponen UI Library:** `Accordion` / `Tabs` (pilih Giliran 1–6), `EvaluationSplitPanel` (`EVAL`), `Button` (navigasi kembali ke `/home` atau mulai sesi baru `/setup`).
+- **Komponen UI Library:** `Accordion` / `Tabs` (Giliran 1–6), `EvaluationSplitPanel` (`EVAL`), `Button`, `Link`.
+- **State UI:** Setiap giliran menampilkan pertanyaan, jawaban user, evaluasi dua jalur, koreksi terverifikasi, dan detail pengucapan. Footer menyediakan tombol `"Kembali ke Beranda"` (`/home`) dan `"Latihan Lagi"` (`/setup`).
 - **Acceptance:** `AC-REP-FE-003` — Pengguna dapat memeriksa setiap giliran, membaca kutipan → koreksi → penjelasan Indonesia, dan melaporkan koreksi bila kurang tepat.
 
 ---
 
-## 3. Komponen, Hook & Struktur Folder
+## 4. Komponen, Hook & Struktur Folder
 
 ```text
 app/(app)/report/[sessionId]/page.tsx
@@ -60,7 +84,7 @@ hooks/use-report.ts         # useSessionReport
 
 ---
 
-## 4. Mapping Error → Pesan UI
+## 5. Mapping Error → Pesan UI
 
 | Kode Error BE | HTTP | Perilaku & Pesan UI (Bahasa Indonesia) |
 |---|---:|---|
@@ -70,12 +94,84 @@ hooks/use-report.ts         # useSessionReport
 
 ---
 
-## 5. Fixture Stub (bila BE belum `Done`)
-`hooks/use-report.ts` menyediakan fixture `ReportDTO` lengkap (6 giliran + `pronunciationCard`) sesuai `types/report.ts`.
+## 6. Fixture Stub (bila BE belum `Done`)
+`hooks/use-report.ts` menyediakan fixture `ReportDTO` lengkap (6 giliran + `pronunciationCard` + `decisionTrace`) sesuai `types/report.ts`.
 
 ---
 
-## 6. Checklist Implementasi & Open Issues (`[ISI]`)
-- [ ] Pastikan kata interaktif di transkrip tidak memakai nested `<button>`.
-- [ ] Pastikan tombol aksi footer (`Kembali ke Beranda`, `Latihan Lagi`) memakai `flex flex-wrap gap-2.5`.
+## 7. Edge Cases, Checklist & Open Issues (`[ISI]`)
+- **Edge Cases:** Laporan parsial hanya menampilkan giliran yang sudah dijawab; tombol `"Dengar contoh"` dibatasi rate limit sehingga menampilkan toast/alert bila terlalu cepat diklik berulang.
+- **Checklist Implementasi:**
+  - [ ] Kata interaktif di transkrip tidak memakai nested `<button>`.
+  - [ ] Tombol aksi footer (`Kembali ke Beranda`, `Latihan Lagi`) memakai `flex flex-col sm:flex-row flex-wrap gap-2.5` (anti-overlap).
+  - [ ] Seluruh ikon berasal dari `iconoir-react`.
 - **`[ISI]` TS-05 & TS-06:** Menunggu konfirmasi final HeroUI v3 & `iconoir-react`.
+
+---
+
+## 8. Kontrak DTO Bersama (`types/report.ts`) & Copy Keys
+
+```ts
+export interface PronunciationWordDTO {
+  word: string;
+  accuracyScore: number;
+  status: "good" | "needs_practice";
+}
+
+export interface ReportDTO {
+  sessionId: string;
+  status: "completed" | "partial";
+  isPartial: boolean;
+  isEstimation: true;
+  targetLang: "en-US" | "de-DE" | "ja-JP";
+  mode: "simulation" | "practice";
+  contentScore: number;
+  languageScore: number;
+  summaryId: string;
+  topPriorities: string[];
+  pronunciationCard: {
+    available: boolean;
+    priorityWords: PronunciationWordDTO[];
+    noteId: string;
+  };
+  decisionTrace: {
+    turnsEvaluated: number;
+    verifiedCorrectionsCount: number;
+    droppedCorrectionsCount: number;
+    notesUpdatedCount: number;
+  };
+  turnsReview: Array<{
+    turnNumber: number;
+    topicTitle: string;
+    questionText: string;
+    answerText: string;
+    inputMode: "text" | "voice";
+    evaluation: unknown;
+    pronunciation?: {
+      available: boolean;
+      prosodyStatus: "available" | "not_available";
+      words: PronunciationWordDTO[];
+    };
+  }>;
+  createdAt: string;
+}
+```
+
+| Copy Key | Teks Default (Bahasa Indonesia) |
+|---|---|
+| `rep.header.partialBadge` | `"Laporan Parsial"` |
+| `rep.score.disclaimer` | `"Skor estimasi latihan — bukan penyetaraan tes resmi (CEFR/JLPT)."` |
+| `rep.pronunciation.title` | `"Pengucapan (Pendamping)"` |
+| `rep.pronunciation.listenCta` | `"Dengar contoh"` |
+
+---
+
+## 9. Perilaku Responsif & Standardisasi Codebase
+
+| Breakpoint | Perilaku Layout |
+|---|---|
+| **Mobile (`360–414px`)** | Kartu skor Isi & Bahasa bertumpuk 1 kolom; tombol footer `flex-col gap-2.5` (anti-overlap). |
+| **Tablet (`768px`)** | Kartu skor 2 kolom (`grid-cols-2`); tombol footer `flex-row flex-wrap`. |
+| **Desktop (`1280px+`)** | `max-w-5xl mx-auto` dengan 2 kolom skor + ringkasan prioritas di atas, accordion review di bawah. |
+
+- **Standardisasi Codebase:** Pemanggilan API lewat `lib/api-client.ts`; `queryKeys.report(sessionId)`; seluruh ikon dari `iconoir-react`.

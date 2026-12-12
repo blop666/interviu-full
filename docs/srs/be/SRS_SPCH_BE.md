@@ -1,7 +1,7 @@
 # SRS SPCH — Backend
 **Modul:** Suara (`SPCH`) · **Feature PRD:** F-SPCH-01—08 · **Versi:** 1.0
 **Implementation Status:** Pending
-**SRS FE terkait:** `SRS_SPCH_FE.md`
+**SRS FE terkait:** `docs/srs/fe/SRS_SPCH_FE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.7, §4 & §9, `00_PROJECT_CONTEXT.md` §6, `00_CODEBASE.md` §10
 
 ---
@@ -10,9 +10,22 @@
 
 Modul `SPCH` membungkus seluruh layanan suara di balik kontrak ternormalisasi (`lib/providers/{stt,pronunciation,tts}`):
 - **STT (`SpeechToTextProvider`):** Azure AI Speech untuk `en-US`, `de-DE`, `ja-JP`.
-- **Pronunciation Assessment (`PronunciationAssessmentProvider`):** Azure AI Speech sebagai pendamping; metrik tidak didukung (mis. `prosody` di `de-DE`/`ja-JP`) dikembalikan sebagai `not_available`.
+- **Pronunciation Assessment (`PronunciationAssessmentProvider`):** Azure AI Speech sebagai pendamping; metrik tidak didukung (mis. `prosody` di `de-DE`/`ja-JP`) dikembalikan sebagai `"not_available"`.
 - **TTS (`TextToSpeechProvider`):** ElevenLabs untuk membacakan pertanyaan interviewer dan tombol `"Dengar contoh"` kata pengucapan.
-- **Prinsip privasi keras (`BR-SPCH-004`):** Audio hanya diproses di memori untuk STT/Pronunciation lalu dibuang; **tidak pernah disimpan** ke DB atau storage.
+- **Prinsip privasi keras (`BR-SPCH-004`):** Audio hanya diproses di memori untuk STT/Pronunciation lalu dibuang; **tidak pernah disimpan** ke DB atau object storage.
+
+```text
+Client (POST /api/speech/transcribe)
+  → requireAuth() + consentGranted === true
+  → cek ownership sessionId + cek kuota AI/speech (OPS)
+  → validasi audio multipart (format, ukuran ≤ 10 MB)
+  → panggil SpeechToTextProvider (Azure) di memori
+  → jika assessPronunciation === true:
+      - panggil PronunciationAssessmentProvider (Azure)
+      - jika targetLang !== 'en-US' → set prosodyStatus = 'not_available'
+      - simpan hanya metadata kata (tanpa audio!) ke pronunciation_results
+  → bila provider gagal/timeout → 502 PROVIDER_UNAVAILABLE (FE turun ke mode teks)
+```
 
 ---
 
@@ -21,26 +34,28 @@ Modul `SPCH` membungkus seluruh layanan suara di balik kontrak ternormalisasi (`
 ### BR-SPCH-001: Azure untuk STT & Pronunciation *(ex BR-20)*
 - Transkrip suara dan penilaian pengucapan dijalankan via adapter `lib/providers/stt` dan `lib/providers/pronunciation`.
 - `prosody` hanya tersedia untuk `en-US`; untuk `de-DE` dan `ja-JP` wajib mengembalikan `"not_available"`.
-- Kata yang salah dikenali STT (confidence rendah) tidak boleh otomatis divonis salah ucap.
+- Kata yang salah dikenali STT (`confidence < 0.65`) tidak boleh otomatis divonis salah ucap.
 
 ### BR-SPCH-002: ElevenLabs untuk TTS *(ex BR-21)*
-- Audio pertanyaan dan `"Dengar contoh"` kata dihasilkan lewat `lib/providers/tts` melalui endpoint server (kunci API tidak pernah ke browser) dengan caching header/memori untuk frasa contoh berulang agar kuota hemat (`RK-NEW-04`).
+- Audio pertanyaan dan `"Dengar contoh"` kata dihasilkan lewat `lib/providers/tts` melalui endpoint server (kunci API tidak pernah dikirim ke browser).
+- Untuk `purpose = 'pronunciation_example'`, gunakan cache memori/HTTP (`Cache-Control: private, max-age=3600`) agar pemutaran ulang kata yang sama tidak membebani kuota ElevenLabs (`RK-NEW-04`).
 
 ### BR-SPCH-003: Kontrak Provider Ternormalisasi *(ex BR-23)*
 - Route Handler hanya mengenal interface `SpeechToTextProvider`, `PronunciationAssessmentProvider`, dan `TextToSpeechProvider` (bukan SDK vendor langsung).
 
 ### BR-SPCH-004: Audio Tidak Disimpan & Fallback ke Teks *(ex BR-25)*
-- Buffer audio yang dikirim ke `/api/speech/transcribe` tidak pernah ditulis ke disk/storage/DB.
-- Bila provider speech gagal atau timeout, kembalikan `502 PROVIDER_UNAVAILABLE` sehingga FE otomatis turun ke mode teks tanpa membatalkan sesi.
+- Buffer audio yang dikirim ke `/api/speech/transcribe` tidak pernah ditulis ke disk, filesystem, storage, atau DB.
+- Bila provider speech gagal atau timeout, kembalikan `502 PROVIDER_UNAVAILABLE` sehingga FE otomatis turun ke mode teks tanpa membatalkan sesi wawancara.
 
 ---
 
 ## 3. Validation Rules
 
 ### VR-SPCH-001: Upload Audio Jawaban (`/api/speech/transcribe`)
-- Format audio yang diizinkan: `audio/webm`, `audio/ogg`, `audio/wav`, `audio/mp4` (maks **10 MB**, durasi maksimal **120 detik**).
+- Format audio yang diizinkan: `audio/webm`, `audio/ogg`, `audio/wav`, `audio/mp4` (maks **10 MB**, `10_485_760` bytes).
 - `targetLang`: `'en-US' | 'de-DE' | 'ja-JP'`.
-- `sessionId` & `turnNo`: wajib valid dan milik user.
+- `sessionId`: UUID milik `authorizedUserId`.
+- `turnNo`: integer `1..6`.
 
 ### VR-SPCH-002: Request TTS (`/api/speech/tts`)
 - `text`: string trim, **1..1.200 karakter**.
@@ -71,10 +86,20 @@ Modul `SPCH` membungkus seluruh layanan suara di balik kontrak ternormalisasi (`
       ]
     }
   },
-  "meta": { "requestId": "req_..." }
+  "meta": { "requestId": "req_01J..." }
 }
 ```
-- **Error mapping:** `400 VALIDATION_ERROR`, `413 PAYLOAD_TOO_LARGE`, `429 QUOTA_EXCEEDED` / `RATE_LIMITED`, `502 PROVIDER_UNAVAILABLE`.
+- **Error Response (`502 Bad Gateway` — `PROVIDER_UNAVAILABLE`):**
+```json
+{
+  "error": {
+    "code": "PROVIDER_UNAVAILABLE",
+    "message": "Layanan suara sedang tidak tersedia. Anda tetap dapat melanjutkan dengan mode teks.",
+    "requestId": "req_01J..."
+  }
+}
+```
+- **Error mapping lengkap:** `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `404 NOT_FOUND`, `413 PAYLOAD_TOO_LARGE`, `429 QUOTA_EXCEEDED` / `RATE_LIMITED`, `502 PROVIDER_UNAVAILABLE`.
 - **Timeout:** 15.000 ms.
 
 ### API-SPCH-002: Sintesis Suara Pertanyaan / Contoh Kata (TTS)
@@ -82,7 +107,7 @@ Modul `SPCH` membungkus seluruh layanan suara di balik kontrak ternormalisasi (`
 - **Auth/Role/Ownership:** Wajib login + consent; rate limit **20 req / 10 menit** untuk `pronunciation_example`.
 - **Request Body (`TtsRequest`):** `{ "text": "project", "targetLang": "en-US", "purpose": "pronunciation_example" }`
 - **Response (`200 OK`):** Stream binary `audio/mpeg` (dengan header `Cache-Control: private, max-age=3600` untuk `pronunciation_example`).
-- **Error mapping:** `400 VALIDATION_ERROR`, `429 RATE_LIMITED`, `502 PROVIDER_UNAVAILABLE`.
+- **Error mapping:** `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `429 RATE_LIMITED`, `502 PROVIDER_UNAVAILABLE`.
 
 ---
 
@@ -102,7 +127,7 @@ Modul `SPCH` membungkus seluruh layanan suara di balik kontrak ternormalisasi (`
 
 | Tabel | Kolom Utama | Index & Constraint |
 |---|---|---|
-| `pronunciation_results` | `id` (uuid PK), `answer_id` (uuid FK unique → `answers.id` ON DELETE CASCADE), `user_id` (uuid FK → `users.id` ON DELETE CASCADE), `target_lang` (`varchar(10)`), `prosody_status` (`varchar(20)` enum `available` \| `not_available`), `words_json` (jsonb), `created_at` | Unique index `(answer_id)` |
+| `pronunciation_results` | `id` (uuid PK), `answer_id` (uuid FK nullable → `answers.id` ON DELETE CASCADE), `session_id` (uuid FK → `sessions.id` ON DELETE CASCADE), `user_id` (uuid FK → `users.id` ON DELETE CASCADE), `turn_number` (int), `target_lang` (`varchar(10)`), `prosody_status` (`varchar(20)` enum `available` \| `not_available`), `words_json` (jsonb), `created_at` | Index `(session_id, turn_number)`, `(user_id, created_at)` |
 
 ---
 
@@ -110,16 +135,19 @@ Modul `SPCH` membungkus seluruh layanan suara di balik kontrak ternormalisasi (`
 
 ```text
 types/speech.ts
-lib/providers/stt/         # SpeechToTextProvider + Azure adapter + stub
+lib/providers/stt/           # SpeechToTextProvider + Azure adapter + stub
 lib/providers/pronunciation/ # PronunciationAssessmentProvider + Azure adapter + stub
-lib/providers/tts/         # TextToSpeechProvider + ElevenLabs adapter + stub
+lib/providers/tts/           # TextToSpeechProvider + ElevenLabs adapter + stub
 app/api/speech/transcribe/route.ts
 app/api/speech/tts/route.ts
 ```
 
 ---
 
-## 8. Open Issues dan `[ISI]`
-1. **`[ISI]` TS-09 (Pola Akses Azure Speech):** Memilih antara pengiriman audio lewat Route Handler (`API-SPCH-001`, sudah dirancang di atas agar kunci permanen tetap di server) vs token berumur pendek.
-2. **`[ISI]` Uji Golden Set Ucapan Bebas (`01_PRD.md` §4):** Memastikan parameter `completeness` tidak menyesatkan pada ucapan bebas tanpa teks acuan.
-3. **`[ISI]` F-SPCH-08 (Timestamp TTS):** Berprioritas `Low` (Batch 5 Stretch).
+## 8. Edge Cases, Checklist & Open Issues (`[ISI]`)
+- **Edge Cases:** Audio hening tanpa ucapan (STT mengembalikan transkrip kosong → `400 VALIDATION_ERROR` `"Suara tidak terdengar, silakan ulangi atau ketik teks"`), `DEMO_ONLY=true` membuat TTS/STT mengembalikan `502 PROVIDER_UNAVAILABLE` agar tidak memakan biaya.
+- **Checklist Implementasi:**
+  - [ ] Tidak ada `ELEVENLABS_API_KEY` atau `AZURE_SPEECH_KEY` yang dikirim ke client.
+- **`[ISI]` TS-09 (Pola Akses Azure Speech):** Menggunakan Route Handler (`API-SPCH-001`) agar kunci permanen tetap di server.
+- **`[ISI]` Uji Golden Set Ucapan Bebas (`01_PRD.md` §4):** Memastikan `completeness` tidak menyesatkan pada ucapan bebas.
+- **`[ISI]` F-SPCH-08 (Timestamp TTS):** Berprioritas `Low` (Batch 5 Stretch).

@@ -1,26 +1,26 @@
 # SRS REP — Backend
 **Modul:** Laporan dan Review (`REP`) · **Feature PRD:** F-REP-01—07 · **Versi:** 1.0
 **Implementation Status:** Pending
-**SRS FE terkait:** `SRS_REP_FE.md`
+**SRS FE terkait:** `docs/srs/fe/SRS_REP_FE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.10 & §4, `00_PROJECT_CONTEXT.md` §5–6, `00_CODEBASE.md` §4
 
 ---
 
 ## 1. Ringkasan dan Alur (`WF-REP-001`)
 
-Modul `REP` menyusun dan menyajikan laporan akhir sesi (baik `completed` 6 giliran maupun `partial` ≥ 1 giliran), menggabungkan skor **Isi** dan **Bahasa** yang dihitung di kode, ringkasan prioritas dari `LLMProvider`, **Kartu Pengucapan** pendamping (3–5 kata prioritas), **Review per Jawaban**, **Jejak Keputusan** laporan, serta memperbarui **Catatan Bahasa Pribadi** (`language_notes`).
+Modul `REP` menyusun dan menyajikan laporan akhir sesi (baik `completed` 6 giliran maupun `partial` ≥ 1 giliran), menggabungkan skor **Isi** dan **Bahasa** yang dihitung di kode (`lib/scoring/calculator.ts`), ringkasan prioritas dari `LLMProvider`, **Kartu Pengucapan** pendamping (3–5 kata prioritas), **Review per Jawaban**, **Jejak Keputusan** laporan, serta menyinkronkan pola berulang ke **Catatan Bahasa Pribadi** (`language_notes`).
 
 ```text
 GET /api/sessions/[sessionId]/report
   → requireAuth() + cek session.user_id === authorizedUserId
-  → cek status sesi ('completed' | 'partial')
-  → jika report sudah tersimpan di tabel reports → kembalikan langsung (idempotent)
+  → cek status sesi ('completed' | 'partial') — selain itu 409 SESSION_STATE_INVALID
+  → jika report sudah tersimpan di tabel reports → rakit ReportDTO + turnsReview → kembalikan langsung (idempotent)
   → jika belum:
-      - pastikan seluruh jawaban sudah selesai dievaluasi (atau tandai yang masih pending)
-      - hitung skor akhir Isi & Bahasa berbobot di kode (lib/scoring/calculator.ts)
-      - agregasi kata pengucapan prioritas (bila ada hasil pronunciation)
-      - panggil LLMProvider (Penyusun Laporan) untuk ringkasan & 3 prioritas perbaikan (bahasa Indonesia)
-      - simpan ke tabel reports + sinkronkan pola berulang ke language_notes
+      - ambil turns, answers, evaluations, verified corrections, pronunciation_results
+      - hitung contentScore & languageScore berbobot topik di kode (normalisasi bobot bila partial)
+      - agregasi maks 5 kata pengucapan prioritas (skor terendah, bukan kata confidence STT rendah)
+      - cek kuota AI → panggil LLMProvider (Penyusun Laporan) untuk summaryId & topPriorities (2-3 poin)
+      - simpan ke tabel reports + upsert language_notes dalam transaksi DB
       - kembalikan ReportDTO
 ```
 
@@ -29,14 +29,14 @@ GET /api/sessions/[sessionId]/report
 ## 2. Business Rules
 
 ### BR-REP-001: Pengucapan sebagai Pendamping *(ex BR-22)*
-- Skor dan kata pengucapan **tidak digabungkan** ke dalam skor Isi atau skor Bahasa. Pengucapan tampil sebagai kartu pendamping terpisah berisi 3–5 kata prioritas dan detail per kata di Review Jawaban.
+- Skor dan kata pengucapan **tidak digabungkan** ke dalam `contentScore` atau `languageScore`. Pengucapan tampil sebagai kartu pendamping terpisah berisi **3–5 kata prioritas** dan detail per kata di Review Jawaban.
 - Metrik yang tidak didukung bahasa (mis. `prosody` untuk `de-DE` / `ja-JP`) tetap bernilai `not_available`.
 
 ### BR-REP-002: Laporan Parsial (`F-REP-05`)
-- Sesi berstatus `partial` (dihentikan lebih awal dengan ≥ 1 jawaban) tetap menghasilkan laporan dengan normalisasi bobot atas topik yang terjawab dan penanda `isPartial: true`.
+- Sesi berstatus `partial` (dihentikan lebih awal dengan ≥ 1 jawaban) tetap menghasilkan laporan dengan normalisasi bobot atas topik yang terjawab (`weight_i / sum_answered_weights`) dan penanda `isPartial: true`.
 
 ### BR-REP-003: Agregasi Skor di Kode (`CP-02`)
-- Skor sesi `overallContentScore` dan `overallLanguageScore` dihitung di `lib/scoring/calculator.ts` dari `evaluations`, bukan oleh LLM.
+- Skor sesi `contentScore` dan `languageScore` dihitung di `lib/scoring/calculator.ts` dari tabel `evaluations`, tidak pernah oleh LLM.
 
 ### BR-REP-004: Pembaruan Catatan Bahasa Pribadi (`F-PROF-03`)
 - Saat laporan dibuat pertama kali untuk sesi, pola koreksi `verified` (dan kata pengucapan berulang) di-upsert ke `language_notes` dengan inkremen `frequency` dan `last_seen_at`.
@@ -46,7 +46,7 @@ GET /api/sessions/[sessionId]/report
 ## 3. Validation Rules
 
 ### VR-REP-001: Parameter Session Report
-- `sessionId`: UUID valid milik user. Sesi berstatus `draft` atau `abandoned` tanpa jawaban ditolak dengan `409 SESSION_STATE_INVALID`.
+- `sessionId`: UUID valid milik `authorizedUserId`. Sesi berstatus `draft` atau `abandoned` (0 jawaban) ditolak dengan `409 SESSION_STATE_INVALID`.
 
 ---
 
@@ -96,6 +96,7 @@ GET /api/sessions/[sessionId]/report
         "evaluation": { "...": "EvaluationDTO" },
         "pronunciation": {
           "available": true,
+          "prosodyStatus": "available",
           "words": [
             { "word": "worked", "status": "good", "accuracyScore": 90 },
             { "word": "project", "status": "needs_practice", "accuracyScore": 62 }
@@ -105,10 +106,11 @@ GET /api/sessions/[sessionId]/report
     ],
     "createdAt": "2026-12-11T12:15:00.000Z"
   },
-  "meta": { "requestId": "req_..." }
+  "meta": { "requestId": "req_01J..." }
 }
 ```
-- **Error mapping:** `404 NOT_FOUND`, `409 SESSION_STATE_INVALID`, `429 QUOTA_EXCEEDED`, `502 PROVIDER_UNAVAILABLE`.
+- **Error mapping:** `401 UNAUTHENTICATED`, `404 NOT_FOUND`, `409 SESSION_STATE_INVALID`, `429 QUOTA_EXCEEDED`, `502 PROVIDER_UNAVAILABLE`.
+- **Timeout:** 15.000 ms saat penyusunan laporan pertama kali.
 
 ---
 
@@ -116,7 +118,7 @@ GET /api/sessions/[sessionId]/report
 
 ### FR-REP-BE-001: Penyusunan Laporan & Skor Terverifikasi (Status: Pending)
 - **Feature:** F-REP-01, F-REP-05, F-REP-06 · **Implements:** `API-REP-001`
-- **Acceptance:** `AC-REP-BE-001` — Laporan menyimpan ringkasan, skor kode, Jejak Keputusan, dan bersifat idempotent pada pemanggilan ulang.
+- **Acceptance:** `AC-REP-BE-001` — Laporan menyimpan ringkasan, skor kode, Jejak Keputusan, dan bersifat idempotent pada pemanggilan ulang (0 LLM call tambahan setelah `reports` tersimpan).
 
 ### FR-REP-BE-002: Review per Jawaban & Kartu Pengucapan Pendamping (Status: Pending)
 - **Feature:** F-REP-02, F-REP-03, F-REP-04 · **Implements:** `API-REP-001`
@@ -136,11 +138,16 @@ GET /api/sessions/[sessionId]/report
 
 ```text
 types/report.ts            # ReportDTO, TurnReviewDTO, PronunciationCardDTO
+lib/scoring/calculator.ts  # computeWeightedSessionScore() + dukungan partial
 lib/prompts/generate-report.ts
 app/api/sessions/[sessionId]/report/route.ts
 ```
 
 ---
 
-## 8. Open Issues dan `[ISI]`
-1. **`[ISI]` F-REP-07 (Jawab Ulang & Latihan Target):** Berprioritas `Low` (Batch 5 Stretch); kontrak endpoint jawab ulang belum masuk MVP.
+## 8. Edge Cases, Checklist & Open Issues (`[ISI]`)
+- **Edge Cases:** Sebagian jawaban di sesi `partial` evaluasinya masih `failed` (tetap tampilkan laporan untuk jawaban yang `ready`, tandai giliran yang gagal dengan opsi retry); sesi full teks menghasilkan `pronunciationCard.available = false`.
+- **Checklist Implementasi:**
+  - [ ] Unit test normalisasi bobot skor untuk sesi `partial` (mis. 3 dari 6 giliran).
+  - [ ] Pastikan koreksi `status === 'dropped'` tidak pernah diserialisasi ke `turnsReview`.
+- **`[ISI]` F-REP-07 (Jawab Ulang & Latihan Target):** Berprioritas `Low` (Batch 5 Stretch); kontrak endpoint jawab ulang belum masuk MVP.
