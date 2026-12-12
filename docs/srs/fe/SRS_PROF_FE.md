@@ -1,6 +1,6 @@
 # SRS PROF — Frontend
 **Modul:** Profil dan Memori (`PROF`) · **Feature PRD:** F-PROF-01—06 · **Versi:** 1.0
-**Implementation Status:** Pending
+**Implementation Status:** Pending — Stub BE
 **SRS BE terkait:** `docs/srs/be/SRS_PROF_BE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.3, `00_CODEBASE.md` §7–8, `UNIVERSAL_DESIGN_PLAYBOOK.md` §6 & §7.9
 
@@ -41,7 +41,7 @@ Dari /setup setelah CV terunggah
 
 ## 3. Functional Requirements
 
-### FR-PROF-FE-001: Tampilan & Edit Profil Hasil Ekstraksi (Status: Pending)
+### FR-PROF-FE-001: Tampilan & Edit Profil Hasil Ekstraksi (Status: Pending — Stub BE)
 - **Feature:** F-PROF-01, F-PROF-02
 - **Memakai API:** `API-PROF-001` (`POST /api/profile/extract`), `API-PROF-002` (`GET /api/profile`), `API-PROF-003` (`PATCH /api/profile`)
 - **Komponen UI Library:** `Card`, `Form`, `TextField`, `TextArea`, `Label`, `Input`, `TagGroup`, `Chip`, `Button`, `Skeleton`, `Alert`, `Badge`.
@@ -56,7 +56,7 @@ Dari /setup setelah CV terunggah
 - **Aksesibilitas:** Setiap field memiliki `Label` dan `FieldError`; tombol hapus tag skill memiliki `aria-label="Hapus keahlian <nama>"` (bukan nested `<button>`).
 - **Acceptance:** `AC-PROF-FE-001` — Pengguna dapat menambah/menghapus skill, mengedit pengalaman, dan menyimpan konfirmasi tanpa double-submit.
 
-### FR-PROF-FE-002: Manajemen Catatan Bahasa Pribadi (Status: Pending)
+### FR-PROF-FE-002: Manajemen Catatan Bahasa Pribadi (Status: Pending — Stub BE)
 - **Feature:** F-PROF-03, F-PROF-05
 - **Memakai API:** `API-PROF-004` (`GET /api/language-notes`), `API-PROF-005` (`PATCH` & `DELETE /api/language-notes/[noteId]`)
 - **Komponen UI Library:** `Card`, `Tabs` (filter `Semua`, `Inggris`, `Jerman`, `Jepang`), `Switch`, `Button`, `Modal` (edit catatan), `AlertDialog` (konfirmasi hapus), `Badge`, `Skeleton`.

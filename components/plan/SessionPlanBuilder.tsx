@@ -1,0 +1,282 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  Accordion,
+  Button,
+  Card,
+  Label,
+  ProgressBar,
+  Radio,
+  RadioGroup,
+} from "@heroui/react";
+import { ArrowRight, Globe, Sparks, WarningTriangle } from "iconoir-react";
+import { useCreateSession, useGeneratePlan } from "@/hooks/use-plan";
+import type { PracticeLevel, SessionPlanDTO } from "@/types/plan";
+import type { InterviewMode, TargetLang } from "@/types/profile";
+
+interface SessionPlanBuilderProps {
+  userId: string;
+  profileId: string;
+  isProfileConfirmed: boolean;
+  jobPostingId?: string | null;
+  suggestedLang?: TargetLang | null;
+  initialSessionId: string;
+}
+
+const LANG_OPTIONS: Array<{ value: TargetLang; label: string }> = [
+  { value: "en-US", label: "Bahasa Inggris (en-US)" },
+  { value: "de-DE", label: "Bahasa Jerman (de-DE)" },
+  { value: "ja-JP", label: "Bahasa Jepang (ja-JP)" },
+];
+
+const LEVEL_OPTIONS: Array<{ value: PracticeLevel; label: string }> = [
+  { value: "beginner", label: "Pemula" },
+  { value: "intermediate", label: "Menengah" },
+  { value: "advanced", label: "Lanjutan" },
+];
+
+export function SessionPlanBuilder({
+  userId,
+  profileId,
+  isProfileConfirmed,
+  jobPostingId,
+  suggestedLang,
+  initialSessionId,
+}: SessionPlanBuilderProps) {
+  const router = useRouter();
+  const [targetLang, setTargetLang] = useState<TargetLang>(suggestedLang ?? "en-US");
+  const [level, setLevel] = useState<PracticeLevel>("intermediate");
+  const [mode, setMode] = useState<InterviewMode>("practice");
+  const [plan, setPlan] = useState<SessionPlanDTO | null>(null);
+  const [activeSessionId, setActiveSessionId] = useState(
+    initialSessionId === "new" ? "stub-session-001" : initialSessionId
+  );
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const createSession = useCreateSession(userId);
+  const generatePlan = useGeneratePlan(activeSessionId);
+  const isBusy = createSession.isPending || generatePlan.isPending;
+
+  const handleGenerate = async () => {
+    setErrorMsg(null);
+    try {
+      let sid = activeSessionId;
+      if (initialSessionId === "new") {
+        const created = await createSession.mutateAsync({
+          profileId,
+          jobPostingId,
+          targetLang,
+          level,
+          mode,
+        });
+        sid = created.id;
+        setActiveSessionId(sid);
+      }
+      const generated = await generatePlan.mutateAsync({ targetLang, level, mode });
+      setPlan(generated);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Gagal menyusun rencana wawancara."
+      );
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 sm:p-6">
+        <h2 className="font-serif-display text-xl text-[var(--color-on-surface)]">
+          Konfigurasi &amp; Rencana Wawancara
+        </h2>
+        <p className="mt-1 text-xs text-[var(--color-secondary)]">
+          Pilih bahasa target, tingkat latihan (bukan tes CEFR/JLPT resmi), dan mode wawancara.
+        </p>
+
+        {errorMsg && (
+          <div
+            role="alert"
+            className="mt-3 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700"
+          >
+            <WarningTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+
+        <div className="mt-4 space-y-4">
+          <div>
+            <Label className="text-xs font-medium text-[var(--color-on-surface)]">
+              Bahasa Target
+            </Label>
+            <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
+              {LANG_OPTIONS.map((opt) => (
+                <Button
+                  key={opt.value}
+                  type="button"
+                  variant={targetLang === opt.value ? "primary" : "outline"}
+                  onPress={() => setTargetLang(opt.value)}
+                  className={`min-h-[44px] rounded-xl text-xs font-medium ${
+                    targetLang === opt.value
+                      ? "bg-[var(--color-primary)] text-white"
+                      : "border-[var(--color-border)] text-[var(--color-secondary)]"
+                  }`}
+                >
+                  <Globe className="h-3.5 w-3.5 shrink-0" />
+                  <span>{opt.label.split(" ")[1]}</span>
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <Label className="text-xs font-medium text-[var(--color-on-surface)]">
+              Tingkat Latihan
+            </Label>
+            <div className="mt-1.5 grid grid-cols-3 gap-2">
+              {LEVEL_OPTIONS.map((opt) => (
+                <Button
+                  key={opt.value}
+                  type="button"
+                  variant={level === opt.value ? "primary" : "outline"}
+                  onPress={() => setLevel(opt.value)}
+                  className={`min-h-[40px] rounded-xl text-xs font-medium ${
+                    level === opt.value
+                      ? "bg-[var(--color-primary)] text-white"
+                      : "border-[var(--color-border)] text-[var(--color-secondary)]"
+                  }`}
+                >
+                  {opt.label}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          <RadioGroup
+            value={mode}
+            onChange={(val) => setMode(val as InterviewMode)}
+            aria-label="Mode wawancara"
+            className="space-y-2"
+          >
+            <Label className="text-xs font-medium text-[var(--color-on-surface)]">
+              Mode Wawancara
+            </Label>
+            <Radio
+              value="practice"
+              className="rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-mist)]/40 p-3"
+            >
+              <Radio.Control>
+                <Radio.Indicator />
+              </Radio.Control>
+              <Radio.Content>
+                <span className="block text-sm font-medium text-[var(--color-on-surface)]">
+                  Mode Latihan
+                </span>
+                <span className="block text-xs text-[var(--color-secondary)]">
+                  Umpan balik langsung setelah tiap jawaban + kerangka jawaban dari fakta CV.
+                </span>
+              </Radio.Content>
+            </Radio>
+            <Radio
+              value="simulation"
+              className="rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-mist)]/40 p-3"
+            >
+              <Radio.Control>
+                <Radio.Indicator />
+              </Radio.Control>
+              <Radio.Content>
+                <span className="block text-sm font-medium text-[var(--color-on-surface)]">
+                  Mode Simulasi
+                </span>
+                <span className="block text-xs text-[var(--color-secondary)]">
+                  Tanpa bantuan di tengah sesi; seluruh skor dan koreksi muncul di laporan akhir.
+                </span>
+              </Radio.Content>
+            </Radio>
+          </RadioGroup>
+
+          <Button
+            type="button"
+            variant="primary"
+            isDisabled={isBusy || !isProfileConfirmed}
+            onPress={handleGenerate}
+            className="min-h-[44px] w-full rounded-full bg-[var(--color-primary)] text-sm font-medium text-white"
+          >
+            <Sparks className="h-4 w-4" />
+            {isBusy
+              ? "Menyusun Rencana 6 Topik..."
+              : !isProfileConfirmed
+                ? "Konfirmasi Profil Dahulu"
+                : "Susun Rencana Wawancara"}
+          </Button>
+        </div>
+      </Card>
+
+      {plan && (
+        <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 sm:p-6">
+          <div className="mb-3">
+            <span className="rounded-full bg-[var(--color-surface-tint)] px-3 py-1 text-xs font-medium text-[var(--color-primary)]">
+              Kecocokan: {plan.matchSummary.level}
+            </span>
+            <p className="mt-2 text-xs text-[var(--color-secondary)]">
+              {plan.matchSummary.note}
+            </p>
+          </div>
+
+          <h3 className="mt-4 text-sm font-semibold text-[var(--color-on-surface)]">
+            Rencana 6 Topik Berbobot
+          </h3>
+          <ul className="mt-2.5 space-y-2.5">
+            {plan.topics.map((topic) => (
+              <li key={topic.index} className="space-y-1">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium text-[var(--color-on-surface)]">
+                    {topic.index}. {topic.title}
+                  </span>
+                  <span className="text-[var(--color-secondary)] tabular-nums">
+                    {Math.round(topic.weight * 100)}%
+                  </span>
+                </div>
+                <ProgressBar
+                  value={topic.weight * 100}
+                  maxValue={25}
+                  aria-label={`Bobot ${topic.title}`}
+                />
+              </li>
+            ))}
+          </ul>
+
+          <Accordion className="mt-4">
+            <Accordion.Item id="decision-trace">
+              <Accordion.Heading>
+                <Accordion.Trigger className="flex w-full items-center justify-between rounded-xl bg-[var(--color-surface-mist)]/60 px-3.5 py-2.5 text-left text-xs font-semibold text-[var(--color-on-surface)]">
+                  <span>Jejak Keputusan Agent</span>
+                  <Accordion.Indicator />
+                </Accordion.Trigger>
+              </Accordion.Heading>
+              <Accordion.Panel>
+                <Accordion.Body className="space-y-1.5 px-3.5 pt-2.5 text-xs text-[var(--color-secondary)]">
+                  <p>
+                    <strong>Fakta CV:</strong> {plan.decisionTrace.cvFactsUsed.join(", ")}
+                  </p>
+                  <p>
+                    <strong>Alasan:</strong> {plan.decisionTrace.rationaleId}
+                  </p>
+                </Accordion.Body>
+              </Accordion.Panel>
+            </Accordion.Item>
+          </Accordion>
+
+          <Button
+            type="button"
+            variant="primary"
+            onPress={() => router.push(`/briefing/${plan.sessionId}`)}
+            className="mt-5 min-h-[44px] w-full rounded-full bg-[var(--color-primary)] text-sm font-medium text-white"
+          >
+            <span>Lanjut ke Briefing</span>
+            <ArrowRight className="h-4 w-4" />
+          </Button>
+        </Card>
+      )}
+    </div>
+  );
+}

@@ -1,6 +1,6 @@
 # SRS PLAN — Frontend
 **Modul:** Rencana dan Briefing (`PLAN`) · **Feature PRD:** F-PLAN-01—06 · **Versi:** 1.0
-**Implementation Status:** Pending
+**Implementation Status:** Pending — Stub BE
 **SRS BE terkait:** `docs/srs/be/SRS_PLAN_BE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.5, `00_CODEBASE.md` §7–8, `UNIVERSAL_DESIGN_PLAYBOOK.md` §6
 
@@ -43,7 +43,7 @@ Pengguna di /understand/[sessionId] (setelah Profil dikonfirmasi)
 
 ## 3. Functional Requirements
 
-### FR-PLAN-FE-001: Pilihan Bahasa, Level, Mode & Generate Rencana (Status: Pending)
+### FR-PLAN-FE-001: Pilihan Bahasa, Level, Mode & Generate Rencana (Status: Pending — Stub BE)
 - **Feature:** F-PLAN-01, F-PLAN-02, F-PLAN-03, F-PLAN-04
 - **Memakai API:** `API-PLAN-001` (`POST /api/sessions`), `API-PLAN-002` (`POST /api/sessions/[sessionId]/plan`)
 - **Komponen UI Library:** `Card`, `Select`, `RadioGroup`, `Button`, `Badge`, `ProgressBar`, `Skeleton`, `Alert`.
@@ -58,14 +58,14 @@ Pengguna di /understand/[sessionId] (setelah Profil dikonfirmasi)
 - **Aksesibilitas:** Penjelasan perbedaan Mode Simulasi (umpan balik di akhir) vs Mode Latihan (umpan balik langsung + kerangka jawaban) tertulis jelas di bawah masing-masing opsi.
 - **Acceptance:** `AC-PLAN-FE-001` — Pengguna dapat mengganti bahasa/mode dan menyusun rencana 6 topik; tidak ada klaim CEFR/JLPT.
 
-### FR-PLAN-FE-002: Panel Jejak Keputusan Tahap Perencanaan (Status: Pending)
+### FR-PLAN-FE-002: Panel Jejak Keputusan Tahap Perencanaan (Status: Pending — Stub BE)
 - **Feature:** F-PLAN-06
 - **Memakai API:** `API-PLAN-002` (`decisionTrace`)
 - **Komponen UI Library:** `Accordion` (`AccordionItem`, `AccordionHeading`, `AccordionTrigger`, `AccordionIndicator`, `AccordionPanel`, `AccordionBody`), `Chip`, `Badge`.
 - **State UI:** Panel dapat dibuka/tutup untuk melihat fakta CV apa yang dipakai, syarat lowongan apa yang diprioritaskan, dan catatan bahasa lama yang diingat agent.
 - **Acceptance:** `AC-PLAN-FE-002` — Jejak Keputusan tampil jelas di `/understand/[sessionId]` dan mudah dipahami di layar mobile 360px.
 
-### FR-PLAN-FE-003: Layar Briefing Etiket Budaya & Cek Mic (Status: Pending)
+### FR-PLAN-FE-003: Layar Briefing Etiket Budaya & Cek Mic (Status: Pending — Stub BE)
 - **Feature:** F-PLAN-05
 - **Memakai API:** `API-PLAN-003` (`GET /api/sessions/[sessionId]/briefing`)
 - **Komponen UI Library:** `Card`, `Alert`, `Button`, `Badge`, `Separator`, `Skeleton`.

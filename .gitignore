@@ -3,3 +3,25 @@
 /skills/
 /HOW TO USE COMPONENT/
 /design-refference/
+
+# dependencies
+/node_modules/
+
+# next.js build output
+/.next/
+/out/
+/build/
+
+# typescript incremental
+*.tsbuildinfo
+
+# env (keep .env.example tracked)
+.env
+.env.local
+.env.*.local
+
+# misc
+.vercel/
+*.log
+npm-debug.log*
+.DS_Store

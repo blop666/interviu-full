@@ -3,7 +3,7 @@
 **Sumber kebenaran:** `01_PRD.md`, `00_PROJECT_CONTEXT.md`, `00_TECH_STACK.md`, `00_CODEBASE.md`
 **Versi:** 1.0
 **Tanggal:** 11 Desember 2026
-**Implementation Status:** Specification complete (29/29 berkas SRS modul telah ditulis di `docs/srs/`) — seluruh fitur kode berstatus `Pending` sampai scaffolding dan implementasi selesai.
+**Implementation Status:** Specification complete (29/29 berkas SRS modul di `docs/srs/`). Sisi FE: 15 modul terimplementasi (Batch 1–4 + redesign) dan berstatus `Pending — Stub BE` — fixture sesuai DTO lewat `NEXT_PUBLIC_USE_STUB_BE`. Sisi BE: belum diimplementasikan (`Pending`). Registri wiring §5 menandai `Wired (stub)` untuk API yang sudah punya konsumen FE; belum ada `Wired (live)`.
 
 > Dokumen ini adalah **peta kerja untuk AI agent**. Dari sini agent meneruskan penulisan SRS, membagi pekerjaan antara agent FE dan agent BE, dan melacak penyambungan (wiring) keduanya.
 
@@ -58,21 +58,21 @@ Rute dan prefix API bersifat `USULAN`; BE SRS menetapkan yang final. Kode layar 
 
 | No | Modul | SRS FE | SRS BE | Feature PRD | Rute FE | Prefix API (usulan) | Status FE | Status BE |
 |---:|---|---|---|---|---|---|---|---|
-| 01 | Akun dan Privasi | `SRS_AUTH_FE.md` | `SRS_AUTH_BE.md` | F-AUTH-01—08 | `/login`, `/register` | `/api/auth/*` | Pending | Pending |
-| 02 | Dokumen | `SRS_DOC_FE.md` | `SRS_DOC_BE.md` | F-DOC-01—06 | `/setup` | `/api/documents` | Pending | Pending |
-| 03 | Profil dan Memori | `SRS_PROF_FE.md` | `SRS_PROF_BE.md` | F-PROF-01—06 | `/understand/[sessionId]` | `/api/profile` | Pending | Pending |
-| 04 | Lowongan | `SRS_JOB_FE.md` | `SRS_JOB_BE.md` | F-JOB-01—05 | `/setup`, `/understand/[sessionId]` | `/api/job-postings` | Pending | Pending |
-| 05 | Rencana dan Briefing | `SRS_PLAN_FE.md` | `SRS_PLAN_BE.md` | F-PLAN-01—06 | `/understand/[sessionId]`, `/briefing/[sessionId]` | `/api/sessions/[id]/plan` | Pending | Pending |
-| 06 | Ruang Wawancara | `SRS_INT_FE.md` | `SRS_INT_BE.md` | F-INT-01—09 | `/room/[sessionId]` | `/api/sessions`, `/api/sessions/[id]/turns` | Pending | Pending |
-| 07 | Suara | `SRS_SPCH_FE.md` | `SRS_SPCH_BE.md` | F-SPCH-01—08 | tertanam | `/api/speech/*` | Pending | Pending |
-| 08 | Maskot | `SRS_MASC_FE.md` | `SRS_MASC_BE.md` | F-MASC-01—07 | tertanam | N/A (isyarat `delivery` didefinisikan di INT BE) | Pending | N/A |
-| 09 | Penilaian | `SRS_EVAL_FE.md` | `SRS_EVAL_BE.md` | F-EVAL-01—08 | tertanam | `/api/answers/[id]/evaluation` | Pending | Pending |
-| 10 | Laporan dan Review | `SRS_REP_FE.md` | `SRS_REP_BE.md` | F-REP-01—07 | `/report/[sessionId]` | `/api/sessions/[id]/report` | Pending | Pending |
-| 11 | Beranda dan Riwayat | `SRS_HOME_FE.md` | `SRS_HOME_BE.md` | F-HOME-01—05 | `/home`, `/history` | `/api/sessions`, `/api/language-notes` | Pending | Pending |
-| 12 | Arah Karier | `SRS_CAR_FE.md` | `SRS_CAR_BE.md` | F-CAR-01—03 | `/career` | `/api/career` | Pending | Pending |
-| 13 | Pengaturan dan Privasi | `SRS_SET_FE.md` | `SRS_SET_BE.md` | F-SET-01—05 | `/privacy`, `/settings` | `/api/me/*` | Pending | Pending |
-| 14 | Sistem | `SRS_SYS_FE.md` | `SRS_SYS_BE.md` | F-SYS-01—04 | 404, error, modal | N/A (memakai kode galat bersama) | Pending | N/A |
-| 15 | Demo dan Juri | `SRS_DEMO_FE.md` | `SRS_DEMO_BE.md` | F-DEMO-01—04 | `/contoh` | `/api/demo/*` | Pending | Pending |
+| 01 | Akun dan Privasi | `SRS_AUTH_FE.md` | `SRS_AUTH_BE.md` | F-AUTH-01—08 | `/login`, `/register` | `/api/auth/*` | Pending — Stub BE | Pending |
+| 02 | Dokumen | `SRS_DOC_FE.md` | `SRS_DOC_BE.md` | F-DOC-01—06 | `/setup` | `/api/documents` | Pending — Stub BE | Pending |
+| 03 | Profil dan Memori | `SRS_PROF_FE.md` | `SRS_PROF_BE.md` | F-PROF-01—06 | `/understand/[sessionId]` | `/api/profile` | Pending — Stub BE | Pending |
+| 04 | Lowongan | `SRS_JOB_FE.md` | `SRS_JOB_BE.md` | F-JOB-01—05 | `/setup`, `/understand/[sessionId]` | `/api/job-postings` | Pending — Stub BE | Pending |
+| 05 | Rencana dan Briefing | `SRS_PLAN_FE.md` | `SRS_PLAN_BE.md` | F-PLAN-01—06 | `/understand/[sessionId]`, `/briefing/[sessionId]` | `/api/sessions/[id]/plan` | Pending — Stub BE | Pending |
+| 06 | Ruang Wawancara | `SRS_INT_FE.md` | `SRS_INT_BE.md` | F-INT-01—09 | `/room/[sessionId]` | `/api/sessions`, `/api/sessions/[id]/turns` | Pending — Stub BE | Pending |
+| 07 | Suara | `SRS_SPCH_FE.md` | `SRS_SPCH_BE.md` | F-SPCH-01—08 | tertanam | `/api/speech/*` | Pending — Stub BE | Pending |
+| 08 | Maskot | `SRS_MASC_FE.md` | `SRS_MASC_BE.md` | F-MASC-01—07 | tertanam | N/A (isyarat `delivery` didefinisikan di INT BE) | Pending — Stub BE | N/A |
+| 09 | Penilaian | `SRS_EVAL_FE.md` | `SRS_EVAL_BE.md` | F-EVAL-01—08 | tertanam | `/api/answers/[id]/evaluation` | Pending — Stub BE | Pending |
+| 10 | Laporan dan Review | `SRS_REP_FE.md` | `SRS_REP_BE.md` | F-REP-01—07 | `/report/[sessionId]` | `/api/sessions/[id]/report` | Pending — Stub BE | Pending |
+| 11 | Beranda dan Riwayat | `SRS_HOME_FE.md` | `SRS_HOME_BE.md` | F-HOME-01—05 | `/home`, `/history` | `/api/sessions`, `/api/language-notes` | Pending — Stub BE | Pending |
+| 12 | Arah Karier | `SRS_CAR_FE.md` | `SRS_CAR_BE.md` | F-CAR-01—03 | `/career` | `/api/career` | Pending — Stub BE | Pending |
+| 13 | Pengaturan dan Privasi | `SRS_SET_FE.md` | `SRS_SET_BE.md` | F-SET-01—05 | `/privacy`, `/settings` | `/api/me/*` | Pending — Stub BE | Pending |
+| 14 | Sistem | `SRS_SYS_FE.md` | `SRS_SYS_BE.md` | F-SYS-01—04 | 404, error, modal | N/A (memakai kode galat bersama) | Pending — Stub BE | N/A |
+| 15 | Demo dan Juri | `SRS_DEMO_FE.md` | `SRS_DEMO_BE.md` | F-DEMO-01—04 | `/contoh` | `/api/demo/*` | Pending — Stub BE | Pending |
 | 16 | Operasional | `SRS_OPS_FE.md` | `SRS_OPS_BE.md` | F-OPS-01—07 | N/A | `/api/health`, `/api/usage` | N/A | Pending |
 
 Berkas bertanda `N/A` tidak perlu dibuat selama memang tidak ada pekerjaan di sisi tersebut; bila ternyata ada, ubah status dan buat berkasnya.
@@ -89,47 +89,47 @@ Satu baris per API ID. Diisi oleh agent BE saat mendefinisikan endpoint dan dipe
 |---|---|---|---|---|---|---|---|
 | `API-OPS-001` | `GET /api/health` | `FR-OPS-BE-004` | — | — | `HealthDTO` | Not wired | Publik |
 | `API-OPS-002` | `GET /api/usage` | `FR-OPS-BE-003` | `FR-HOME-FE-001` | `use-home` | `UsageSummaryDTO` | Not wired | Kuota WIB |
-| `API-AUTH-001` | `POST /api/auth/register` | `FR-AUTH-BE-001` | `FR-AUTH-FE-002` | `use-auth` | `RegisterRequest`, `AuthUserResponse` | Not wired | + Consent |
-| `API-AUTH-002` | `POST /api/auth/login` | `FR-AUTH-BE-001` | `FR-AUTH-FE-001` | `use-auth` | `LoginRequest`, `AuthUserResponse` | Not wired | — |
-| `API-AUTH-003` | `POST /api/auth/demo` | `FR-AUTH-BE-004` | `FR-AUTH-FE-001` | `use-auth` | `AuthUserResponse` | Not wired | Sandbox `DEMO_JUDGE` |
-| `API-AUTH-004` | `POST /api/auth/logout` | `FR-AUTH-BE-001` | `FR-AUTH-FE-003` | `use-auth` | `LogoutResponse` | Not wired | — |
-| `API-AUTH-005` | `GET /api/auth/me` | `FR-AUTH-BE-001` | `FR-AUTH-FE-003` | `use-auth` | `AuthUserResponse` | Not wired | — |
-| `API-AUTH-006` | `POST /api/auth/consent` | `FR-AUTH-BE-003` | `FR-AUTH-FE-003` | `use-auth` | `ConsentRequest` | Not wired | — |
+| `API-AUTH-001` | `POST /api/auth/register` | `FR-AUTH-BE-001` | `FR-AUTH-FE-002` | `use-auth` | `RegisterRequest`, `AuthUserResponse` | Wired (stub) | + Consent |
+| `API-AUTH-002` | `POST /api/auth/login` | `FR-AUTH-BE-001` | `FR-AUTH-FE-001` | `use-auth` | `LoginRequest`, `AuthUserResponse` | Wired (stub) | — |
+| `API-AUTH-003` | `POST /api/auth/demo` | `FR-AUTH-BE-004` | `FR-AUTH-FE-001` | `use-auth` | `AuthUserResponse` | Wired (stub) | Sandbox `DEMO_JUDGE` |
+| `API-AUTH-004` | `POST /api/auth/logout` | `FR-AUTH-BE-001` | `FR-AUTH-FE-003` | `use-auth` | `LogoutResponse` | Wired (stub) | — |
+| `API-AUTH-005` | `GET /api/auth/me` | `FR-AUTH-BE-001` | `FR-AUTH-FE-003` | `use-auth` | `AuthUserResponse` | Wired (stub) | — |
+| `API-AUTH-006` | `POST /api/auth/consent` | `FR-AUTH-BE-003` | `FR-AUTH-FE-003` | `use-auth` | `ConsentRequest` | Wired (stub) | — |
 | `API-AUTH-007` | `GET /api/auth/google` | `FR-AUTH-BE-002` | `FR-AUTH-FE-001` | — | OAuth redirect | Not wired | — |
-| `API-DOC-001` | `POST /api/documents` | `FR-DOC-BE-001`, `FR-DOC-BE-002` | `FR-DOC-FE-001`, `FR-DOC-FE-002` | `use-documents` | `DocumentDTO` | Not wired | File / paste |
-| `API-DOC-002` | `GET /api/documents` | `FR-DOC-BE-002` | `FR-DOC-FE-003` | `use-documents` | `DocumentDTO` | Not wired | — |
-| `API-DOC-003` | `DELETE /api/documents/[documentId]` | `FR-DOC-BE-003` | `FR-DOC-FE-003` | `use-documents` | `DeleteResponse` | Not wired | — |
-| `API-PROF-001` | `POST /api/profile/extract` | `FR-PROF-BE-001` | `FR-PROF-FE-001` | `use-profile` | `ProfileDTO` | Not wired | — |
-| `API-PROF-002` | `GET /api/profile` | `FR-PROF-BE-002` | `FR-PROF-FE-001` | `use-profile` | `ProfileDTO` | Not wired | — |
-| `API-PROF-003` | `PATCH /api/profile` | `FR-PROF-BE-002` | `FR-PROF-FE-001` | `use-profile` | `UpdateProfileRequest`, `ProfileDTO` | Not wired | — |
-| `API-PROF-004` | `GET /api/language-notes` | `FR-PROF-BE-003` | `FR-PROF-FE-002`, `FR-HOME-FE-001` | `use-language-notes` | `LanguageNoteDTO` | Not wired | — |
-| `API-PROF-005` | `PATCH/DELETE /api/language-notes/[noteId]` | `FR-PROF-BE-003` | `FR-PROF-FE-002` | `use-language-notes` | `LanguageNoteDTO` | Not wired | — |
-| `API-JOB-001` | `POST /api/job-postings` | `FR-JOB-BE-001`, `FR-JOB-BE-002` | `FR-JOB-FE-001` | `use-job-posting` | `CreateJobPostingRequest`, `JobPostingDTO` | Not wired | SSRF guard |
-| `API-JOB-002` | `GET /api/job-postings/[jobId]` | `FR-JOB-BE-003` | `FR-JOB-FE-002` | `use-job-posting` | `JobPostingDTO` | Not wired | — |
-| `API-PLAN-001` | `POST /api/sessions` | `FR-PLAN-BE-001` | `FR-PLAN-FE-001` | `use-plan` | `SessionSummaryDTO` | Not wired | Kuota sesi |
-| `API-PLAN-002` | `POST /api/sessions/[sessionId]/plan` | `FR-PLAN-BE-002` | `FR-PLAN-FE-001`, `FR-PLAN-FE-002` | `use-plan` | `SessionPlanDTO` | Not wired | 6 topik bobot |
-| `API-PLAN-003` | `GET /api/sessions/[sessionId]/briefing` | `FR-PLAN-BE-003` | `FR-PLAN-FE-003` | `use-plan` | `BriefingDTO` | Not wired | — |
-| `API-INT-001` | `POST /api/sessions/[sessionId]/start` | `FR-INT-BE-001` | `FR-INT-FE-001` | `use-interview` | `InterviewStateDTO` | Not wired | — |
-| `API-INT-002` | `GET /api/sessions/[sessionId]/state` | `FR-INT-BE-002` | `FR-INT-FE-001` | `use-interview` | `InterviewStateDTO` | Not wired | Resume |
-| `API-INT-003` | `POST /api/sessions/[sessionId]/turns/[turnNo]/answer` | `FR-INT-BE-001` | `FR-INT-FE-002` | `use-interview` | `SubmitAnswerRequest`, `SubmitAnswerResponse` | Not wired | Idempotent |
-| `API-INT-004` | `POST /api/sessions/[sessionId]/turns/[turnNo]/hint` | `FR-INT-BE-003` | `FR-INT-FE-003` | `use-interview` | `HintDTO` | Not wired | Practice only |
-| `API-INT-005` | `POST /api/sessions/[sessionId]/stop` | `FR-INT-BE-002` | `FR-INT-FE-004` | `use-interview` | `StopSessionResponse` | Not wired | Partial/abandoned |
-| `API-EVAL-001` | `GET /api/answers/[answerId]/evaluation` | `FR-EVAL-BE-001`, `FR-EVAL-BE-002` | `FR-EVAL-FE-001`, `FR-EVAL-FE-002` | `use-evaluation` | `EvaluationDTO` | Not wired | Polling 3s |
-| `API-EVAL-002` | `POST /api/answers/[answerId]/evaluation/retry` | `FR-EVAL-BE-003` | `FR-EVAL-FE-001` | `use-evaluation` | `RetryEvaluationResponse` | Not wired | — |
-| `API-EVAL-003` | `POST /api/corrections/[correctionId]/report` | `FR-EVAL-BE-003` | `FR-EVAL-FE-003` | `use-evaluation` | `CorrectionDTO` | Not wired | — |
-| `API-REP-001` | `GET /api/sessions/[sessionId]/report` | `FR-REP-BE-001`, `FR-REP-BE-002` | `FR-REP-FE-001`—`003` | `use-report` | `ReportDTO` | Not wired | — |
-| `API-SPCH-001` | `POST /api/speech/transcribe` | `FR-SPCH-BE-001` | `FR-SPCH-FE-003` | `use-speech` | `TranscribeResponseDTO` | Not wired | No audio stored |
-| `API-SPCH-002` | `POST /api/speech/tts` | `FR-SPCH-BE-002` | `FR-SPCH-FE-002` | `use-speech` | `TtsRequest`, `audio/mpeg` | Not wired | — |
-| `API-HOME-001` | `GET /api/home/summary` | `FR-HOME-BE-001` | `FR-HOME-FE-001` | `use-home` | `HomeSummaryDTO` | Not wired | — |
-| `API-HOME-002` | `GET /api/sessions` | `FR-HOME-BE-002` | `FR-HOME-FE-002` | `use-home` | `SessionListItemDTO` | Not wired | Cursor pagination |
-| `API-HOME-003` | `DELETE /api/sessions/[sessionId]` | `FR-HOME-BE-002` | `FR-HOME-FE-002` | `use-home` | `DeleteResponse` | Not wired | Cascade |
-| `API-CAR-001` | `POST /api/career/suggestions` | `FR-CAR-BE-001` | `FR-CAR-FE-001` | `use-career` | `CareerSuggestionsDTO` | Not wired | — |
-| `API-SET-001` | `GET /api/me/settings` | `FR-SET-BE-001` | `FR-SET-FE-002` | `use-settings` | `UserSettingsDTO` | Not wired | — |
-| `API-SET-002` | `PATCH /api/me/settings` | `FR-SET-BE-001` | `FR-SET-FE-002` | `use-settings` | `UserSettingsDTO` | Not wired | — |
-| `API-SET-003` | `POST /api/me/consent/revoke` | `FR-SET-BE-001` | `FR-SET-FE-002` | `use-settings` | `ConsentRevokeResponse` | Not wired | — |
-| `API-SET-004` | `DELETE /api/me` | `FR-SET-BE-002` | `FR-SET-FE-003` | `use-settings` | `DeleteResponse` | Not wired | Hard delete |
-| `API-DEMO-001` | `GET /api/demo/sample` | `FR-DEMO-BE-001` | `FR-DEMO-FE-001` | `use-demo` | `SampleSessionDTO` | Not wired | Publik statis |
-| `API-DEMO-002` | `POST /api/demo/reset` | `FR-DEMO-BE-002` | `FR-DEMO-FE-002` | `use-demo` | `DemoResetResponse` | Not wired | `DEMO_JUDGE` |
+| `API-DOC-001` | `POST /api/documents` | `FR-DOC-BE-001`, `FR-DOC-BE-002` | `FR-DOC-FE-001`, `FR-DOC-FE-002` | `use-documents` | `DocumentDTO` | Wired (stub) | File / paste |
+| `API-DOC-002` | `GET /api/documents` | `FR-DOC-BE-002` | `FR-DOC-FE-003` | `use-documents` | `DocumentDTO` | Wired (stub) | — |
+| `API-DOC-003` | `DELETE /api/documents/[documentId]` | `FR-DOC-BE-003` | `FR-DOC-FE-003` | `use-documents` | `DeleteResponse` | Wired (stub) | — |
+| `API-PROF-001` | `POST /api/profile/extract` | `FR-PROF-BE-001` | `FR-PROF-FE-001` | `use-profile` | `ProfileDTO` | Wired (stub) | — |
+| `API-PROF-002` | `GET /api/profile` | `FR-PROF-BE-002` | `FR-PROF-FE-001` | `use-profile` | `ProfileDTO` | Wired (stub) | — |
+| `API-PROF-003` | `PATCH /api/profile` | `FR-PROF-BE-002` | `FR-PROF-FE-001` | `use-profile` | `UpdateProfileRequest`, `ProfileDTO` | Wired (stub) | — |
+| `API-PROF-004` | `GET /api/language-notes` | `FR-PROF-BE-003` | `FR-PROF-FE-002`, `FR-HOME-FE-001` | `use-language-notes` | `LanguageNoteDTO` | Wired (stub) | — |
+| `API-PROF-005` | `PATCH/DELETE /api/language-notes/[noteId]` | `FR-PROF-BE-003` | `FR-PROF-FE-002` | `use-language-notes` | `LanguageNoteDTO` | Wired (stub) | — |
+| `API-JOB-001` | `POST /api/job-postings` | `FR-JOB-BE-001`, `FR-JOB-BE-002` | `FR-JOB-FE-001` | `use-job-posting` | `CreateJobPostingRequest`, `JobPostingDTO` | Wired (stub) | SSRF guard |
+| `API-JOB-002` | `GET /api/job-postings/[jobId]` | `FR-JOB-BE-003` | `FR-JOB-FE-002` | `use-job-posting` | `JobPostingDTO` | Wired (stub) | — |
+| `API-PLAN-001` | `POST /api/sessions` | `FR-PLAN-BE-001` | `FR-PLAN-FE-001` | `use-plan` | `SessionSummaryDTO` | Wired (stub) | Kuota sesi |
+| `API-PLAN-002` | `POST /api/sessions/[sessionId]/plan` | `FR-PLAN-BE-002` | `FR-PLAN-FE-001`, `FR-PLAN-FE-002` | `use-plan` | `SessionPlanDTO` | Wired (stub) | 6 topik bobot |
+| `API-PLAN-003` | `GET /api/sessions/[sessionId]/briefing` | `FR-PLAN-BE-003` | `FR-PLAN-FE-003` | `use-plan` | `BriefingDTO` | Wired (stub) | — |
+| `API-INT-001` | `POST /api/sessions/[sessionId]/start` | `FR-INT-BE-001` | `FR-INT-FE-001` | `use-interview` | `InterviewStateDTO` | Wired (stub) | — |
+| `API-INT-002` | `GET /api/sessions/[sessionId]/state` | `FR-INT-BE-002` | `FR-INT-FE-001` | `use-interview` | `InterviewStateDTO` | Wired (stub) | Resume |
+| `API-INT-003` | `POST /api/sessions/[sessionId]/turns/[turnNo]/answer` | `FR-INT-BE-001` | `FR-INT-FE-002` | `use-interview` | `SubmitAnswerRequest`, `SubmitAnswerResponse` | Wired (stub) | Idempotent |
+| `API-INT-004` | `POST /api/sessions/[sessionId]/turns/[turnNo]/hint` | `FR-INT-BE-003` | `FR-INT-FE-003` | `use-interview` | `HintDTO` | Wired (stub) | Practice only |
+| `API-INT-005` | `POST /api/sessions/[sessionId]/stop` | `FR-INT-BE-002` | `FR-INT-FE-004` | `use-interview` | `StopSessionResponse` | Wired (stub) | Partial/abandoned |
+| `API-EVAL-001` | `GET /api/answers/[answerId]/evaluation` | `FR-EVAL-BE-001`, `FR-EVAL-BE-002` | `FR-EVAL-FE-001`, `FR-EVAL-FE-002` | `use-evaluation` | `EvaluationDTO` | Wired (stub) | Polling 3s |
+| `API-EVAL-002` | `POST /api/answers/[answerId]/evaluation/retry` | `FR-EVAL-BE-003` | `FR-EVAL-FE-001` | `use-evaluation` | `RetryEvaluationResponse` | Wired (stub) | — |
+| `API-EVAL-003` | `POST /api/corrections/[correctionId]/report` | `FR-EVAL-BE-003` | `FR-EVAL-FE-003` | `use-evaluation` | `CorrectionDTO` | Wired (stub) | — |
+| `API-REP-001` | `GET /api/sessions/[sessionId]/report` | `FR-REP-BE-001`, `FR-REP-BE-002` | `FR-REP-FE-001`—`003` | `use-report` | `ReportDTO` | Wired (stub) | — |
+| `API-SPCH-001` | `POST /api/speech/transcribe` | `FR-SPCH-BE-001` | `FR-SPCH-FE-003` | `use-speech` | `TranscribeResponseDTO` | Wired (stub) | No audio stored |
+| `API-SPCH-002` | `POST /api/speech/tts` | `FR-SPCH-BE-002` | `FR-SPCH-FE-002` | `use-speech` | `TtsRequest`, `audio/mpeg` | Wired (stub) | — |
+| `API-HOME-001` | `GET /api/home/summary` | `FR-HOME-BE-001` | `FR-HOME-FE-001` | `use-home` | `HomeSummaryDTO` | Wired (stub) | — |
+| `API-HOME-002` | `GET /api/sessions` | `FR-HOME-BE-002` | `FR-HOME-FE-002` | `use-home` | `SessionListItemDTO` | Wired (stub) | Cursor pagination |
+| `API-HOME-003` | `DELETE /api/sessions/[sessionId]` | `FR-HOME-BE-002` | `FR-HOME-FE-002` | `use-home` | `DeleteResponse` | Wired (stub) | Cascade |
+| `API-CAR-001` | `POST /api/career/suggestions` | `FR-CAR-BE-001` | `FR-CAR-FE-001` | `use-career` | `CareerSuggestionsDTO` | Wired (stub) | — |
+| `API-SET-001` | `GET /api/me/settings` | `FR-SET-BE-001` | `FR-SET-FE-002` | `use-settings` | `UserSettingsDTO` | Wired (stub) | — |
+| `API-SET-002` | `PATCH /api/me/settings` | `FR-SET-BE-001` | `FR-SET-FE-002` | `use-settings` | `UserSettingsDTO` | Wired (stub) | — |
+| `API-SET-003` | `POST /api/me/consent/revoke` | `FR-SET-BE-001` | `FR-SET-FE-002` | `use-settings` | `ConsentRevokeResponse` | Wired (stub) | — |
+| `API-SET-004` | `DELETE /api/me` | `FR-SET-BE-002` | `FR-SET-FE-003` | `use-settings` | `DeleteResponse` | Wired (stub) | Hard delete |
+| `API-DEMO-001` | `GET /api/demo/sample` | `FR-DEMO-BE-001` | `FR-DEMO-FE-001` | `use-demo` | `SampleSessionDTO` | Wired (stub) | Publik statis |
+| `API-DEMO-002` | `POST /api/demo/reset` | `FR-DEMO-BE-002` | `FR-DEMO-FE-002` | `use-demo` | `DemoResetResponse` | Wired (stub) | `DEMO_JUDGE` |
 
 **Status wiring:** `Not wired` → `Wired (stub)` → `Wired (live)` → `Verified`.
 

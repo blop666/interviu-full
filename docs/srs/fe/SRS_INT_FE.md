@@ -1,6 +1,6 @@
 # SRS INT — Frontend
 **Modul:** Ruang Wawancara (`INT`) · **Feature PRD:** F-INT-01—09 · **Versi:** 1.0
-**Implementation Status:** Pending
+**Implementation Status:** Pending — Stub BE
 **SRS BE terkait:** `docs/srs/be/SRS_INT_BE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.6, `00_CODEBASE.md` §7–8, `UNIVERSAL_DESIGN_PLAYBOOK.md` §4.4, §5.2, §7.3
 
@@ -42,7 +42,7 @@ Masuk /room/[sessionId]
 
 ## 3. Functional Requirements
 
-### FR-INT-FE-001: Shell Ruang Wawancara & Progres 6 Giliran (Status: Pending)
+### FR-INT-FE-001: Shell Ruang Wawancara & Progres 6 Giliran (Status: Pending — Stub BE)
 - **Feature:** F-INT-01, F-INT-02, F-INT-05, F-INT-08
 - **Memakai API:** `API-INT-001` (`POST /start`), `API-INT-002` (`GET /state`)
 - **Komponen UI Library:** `Card`, `ProgressBar` (giliran `X dari 6` dengan `tabular-nums`), `Badge` (Mode Simulasi/Latihan + bahasa target), `Disclosure` (Jejak Keputusan), `Button`, `Skeleton`, `Alert`, `speech-bubble`.
@@ -56,7 +56,7 @@ Masuk /room/[sessionId]
 - **Aksesibilitas:** `aria-live="polite"` saat pertanyaan baru muncul; kontras tenang dan fokus (`UNIVERSAL_DESIGN_PLAYBOOK.md` §4.4).
 - **Acceptance:** `AC-INT-FE-001` — Membuka URL `/room/[sessionId]` dari perangkat lain memulihkan giliran terakhir dengan tepat.
 
-### FR-INT-FE-002: Composer Jawaban Teks, Draft Lokal & Anti Double-Submit (Status: Pending)
+### FR-INT-FE-002: Composer Jawaban Teks, Draft Lokal & Anti Double-Submit (Status: Pending — Stub BE)
 - **Feature:** F-INT-04
 - **Memakai API:** `API-INT-003` (`POST /turns/[turnNo]/answer`)
 - **Komponen UI Library:** Adaptasi `prompt-composer` + `TextArea`, `Button`, `Badge`, `Alert`.
@@ -68,14 +68,14 @@ Masuk /room/[sessionId]
 - **Query/Mutation:** `useSubmitAnswer(sessionId)` (`retry: 0`, invalidate `queryKeys.session(sessionId)` & `queryKeys.turns(sessionId)`).
 - **Acceptance:** `AC-INT-FE-002` — Jawaban > 4.000 karakter dicegah; klik ganda tidak mengirim dua kali; draf aman saat 401.
 
-### FR-INT-FE-003: Kerangka Jawaban (Latihan) & Umpan Balik Langsung (Status: Pending)
+### FR-INT-FE-003: Kerangka Jawaban (Latihan) & Umpan Balik Langsung (Status: Pending — Stub BE)
 - **Feature:** F-INT-02, F-INT-07
 - **Memakai API:** `API-INT-004` (`POST /turns/[turnNo]/hint`) + polling `EVAL`
 - **Komponen UI Library:** `Button`, `Card`, `Chip`, `Skeleton`, `Alert` (atau `floating-panel`).
 - **State UI:** Tombol `"Bantu Kerangka Jawaban"` hanya muncul di `mode === 'practice'`. Setelah jawaban terkirim di mode Latihan, tampilkan panel evaluasi (`EVAL`) yang melakukan polling hingga `ready` atau `failed`. Di mode Simulasi, panel evaluasi tidak ditampilkan sampai Laporan akhir.
 - **Acceptance:** `AC-INT-FE-003` — Mode Simulasi tidak membocorkan skor/koreksi di tengah wawancara.
 
-### FR-INT-FE-004: Hentikan Sesi Lebih Awal (Status: Pending)
+### FR-INT-FE-004: Hentikan Sesi Lebih Awal (Status: Pending — Stub BE)
 - **Feature:** F-INT-06
 - **Memakai API:** `API-INT-005` (`POST /stop`)
 - **Komponen UI Library:** `AlertDialog` (konfirmasi hentikan sesi), `Button`.

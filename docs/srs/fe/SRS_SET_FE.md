@@ -1,6 +1,6 @@
 # SRS SET — Frontend
 **Modul:** Pengaturan dan Privasi (`SET`) · **Feature PRD:** F-SET-01—05 · **Versi:** 1.0
-**Implementation Status:** Pending
+**Implementation Status:** Pending — Stub BE
 **SRS BE terkait:** `docs/srs/be/SRS_SET_BE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.13, `00_CODEBASE.md` §7–8, `UNIVERSAL_DESIGN_PLAYBOOK.md` §7.9
 
@@ -42,7 +42,7 @@ Halaman Terproteksi /settings:
 
 ## 3. Functional Requirements
 
-### FR-SET-FE-001: Halaman Privasi, Cara Kerja & Atribusi (`/privacy`) (Status: Pending)
+### FR-SET-FE-001: Halaman Privasi, Cara Kerja & Atribusi (`/privacy`) (Status: Pending — Stub BE)
 - **Feature:** F-SET-02
 - **Komponen UI Library:** `Card`, `Accordion`, `Badge`, `Separator`, `Link`, plus `faq-accordion`.
 - **Konten Wajib:**
@@ -51,7 +51,7 @@ Halaman Terproteksi /settings:
   3. Atribusi wajib lisensi MIT **`robot-heads`** dan catatan referensi desain (*8B.com Pipit & Saylo*).
 - **Acceptance:** `AC-SET-FE-001` — Dapat diakses publik tanpa login; atribusi `robot-heads` terlihat jelas.
 
-### FR-SET-FE-002: Pengaturan Profil, Preferensi Default & Kelola Persetujuan (Status: Pending)
+### FR-SET-FE-002: Pengaturan Profil, Preferensi Default & Kelola Persetujuan (Status: Pending — Stub BE)
 - **Feature:** F-SET-01, F-SET-04
 - **Memakai API:** `API-SET-001` (`GET /api/me/settings`), `API-SET-002` (`PATCH /api/me/settings`), `API-SET-003` (`POST /api/me/consent/revoke`)
 - **Komponen UI Library:** `Card`, `Form`, `TextField`, `Input`, `Select`, `Button`, `Badge`, `Skeleton`, `Alert`.
@@ -63,7 +63,7 @@ Halaman Terproteksi /settings:
 - **Query/Mutation:** `useSettings()` (`staleTime: 60_000`), `useUpdateSettings()` (`retry: 0`), `useRevokeConsent()` (`retry: 0`).
 - **Acceptance:** `AC-SET-FE-002` — Perubahan nama/preferensi tersimpan; mencabut persetujuan langsung memunculkan `ConsentModal` atau mengarahkan ke status non-aktif.
 
-### FR-SET-FE-003: Zona Berbahaya — Hard Delete Akun (Status: Pending)
+### FR-SET-FE-003: Zona Berbahaya — Hard Delete Akun (Status: Pending — Stub BE)
 - **Feature:** F-SET-03
 - **Memakai API:** `API-SET-004` (`DELETE /api/me`)
 - **Komponen UI Library:** `Card` (border merah semantik lembut), `Button` (`variant="danger"`), `Modal` / `AlertDialog`, `TextField`, `Input`, `FieldError`.

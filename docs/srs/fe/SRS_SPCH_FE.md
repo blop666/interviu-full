@@ -1,6 +1,6 @@
 # SRS SPCH — Frontend
 **Modul:** Suara (`SPCH`) · **Feature PRD:** F-SPCH-01—08 · **Versi:** 1.0
-**Implementation Status:** Pending
+**Implementation Status:** Pending — Stub BE
 **SRS BE terkait:** `docs/srs/be/SRS_SPCH_BE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.7, `00_TECH_STACK.md` §6, `00_CODEBASE.md` §8 & §10
 
@@ -44,7 +44,7 @@ Ruang Wawancara (H5):
 
 ## 3. Functional Requirements
 
-### FR-SPCH-FE-001: Cek Dukungan Browser & Izin Mikrofon (Status: Pending)
+### FR-SPCH-FE-001: Cek Dukungan Browser & Izin Mikrofon (Status: Pending — Stub BE)
 - **Feature:** F-SPCH-01
 - **Komponen UI Library:** `Card`, `Button`, `Badge`, `ProgressBar` / `Meter`, `Alert`.
 - **State UI (5 State Wajib):**
@@ -55,7 +55,7 @@ Ruang Wawancara (H5):
 - **Hook:** `hooks/use-microphone.ts` (tidak menyebut nama vendor).
 - **Acceptance:** `AC-SPCH-FE-001` — Penolakan izin mic tidak menghasilkan error crash dan langsung mengaktifkan mode teks.
 
-### FR-SPCH-FE-002: Pemutaran TTS Pertanyaan & Ekstraksi Level Audio (Status: Pending)
+### FR-SPCH-FE-002: Pemutaran TTS Pertanyaan & Ekstraksi Level Audio (Status: Pending — Stub BE)
 - **Feature:** F-SPCH-03, F-SPCH-06
 - **Memakai API:** `API-SPCH-002` (`POST /api/speech/tts`)
 - **Komponen UI Library:** `Button` (`"Putar Ulang Pertanyaan"`), `Badge` (`"Membacakan..."`), `Alert`, `Spinner`.
@@ -65,7 +65,7 @@ Ruang Wawancara (H5):
   - Bila `API-SPCH-002` gagal (`502`), pertanyaan tetap tampil sebagai teks dan user tetap dapat melanjutkan sesi (`BR-SPCH-004`).
 - **Acceptance:** `AC-SPCH-FE-002` — Audio TTS memicu status `speaking` dan `level > 0` ke Maskot; kegagalan TTS tidak membatalkan wawancara.
 
-### FR-SPCH-FE-003: Rekam Jawaban Suara & Transkripsi (Status: Pending)
+### FR-SPCH-FE-003: Rekam Jawaban Suara & Transkripsi (Status: Pending — Stub BE)
 - **Feature:** F-SPCH-02, F-SPCH-04, F-SPCH-06, F-SPCH-07
 - **Memakai API:** `API-SPCH-001` (`POST /api/speech/transcribe`)
 - **Komponen UI Library:** `Button` (Rekam / Hentikan), `Badge`, `Spinner`, `Alert`, plus adaptasi `timer`.

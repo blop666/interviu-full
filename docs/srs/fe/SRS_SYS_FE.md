@@ -1,6 +1,6 @@
 # SRS SYS — Frontend
 **Modul:** Sistem (`SYS`) · **Feature PRD:** F-SYS-01—04 · **Versi:** 1.0
-**Implementation Status:** Pending
+**Implementation Status:** Pending — Stub BE
 **SRS BE terkait:** `N/A` (memakai kode galat standar dari `00_CODEBASE.md` §4)
 **Sumber kebenaran:** `01_PRD.md` §3.14, `00_CODEBASE.md` §4 & §8, `UNIVERSAL_DESIGN_PLAYBOOK.md` §6
 
@@ -45,7 +45,7 @@ lib/api-client.ts menerima error HTTP
 
 ## 3. Functional Requirements
 
-### FR-SYS-FE-001: Halaman 404, Error Boundary & Offline Banner (Status: Pending)
+### FR-SYS-FE-001: Halaman 404, Error Boundary & Offline Banner (Status: Pending — Stub BE)
 - **Feature:** F-SYS-01
 - **Komponen UI Library:** `Card`, `Button`, `Alert`, `Link`.
 - **State UI (5 State Wajib):**
@@ -55,7 +55,7 @@ lib/api-client.ts menerima error HTTP
 - **Aksesibilitas:** `role="status"` & `aria-live="polite"` pada `OfflineBanner`; tombol retry dapat diakses keyboard.
 - **Acceptance:** `AC-SYS-FE-001` — Tidak ada stack trace, SQL, atau detail teknis yang bocor ke UI.
 
-### FR-SYS-FE-002: Modal Login Kedaluwarsa Tanpa Kehilangan Jawaban (Status: Pending)
+### FR-SYS-FE-002: Modal Login Kedaluwarsa Tanpa Kehilangan Jawaban (Status: Pending — Stub BE)
 - **Feature:** F-SYS-02
 - **Memakai API:** `API-AUTH-002` (`POST /api/auth/login`)
 - **Komponen UI Library:** `Modal`, `Form`, `TextField`, `Input`, `Button`, `Alert`, `Spinner`.
@@ -64,13 +64,13 @@ lib/api-client.ts menerima error HTTP
   - Setelah login ulang sukses, `queryKeys.me` di-invalidate, modal tertutup, dan pengguna tetap berada di giliran wawancara yang sama dengan draf jawaban utuh.
 - **Acceptance:** `AC-SYS-FE-002` — Login ulang lewat modal mempertahankan teks jawaban yang sedang diketik di `AnswerComposer`.
 
-### FR-SYS-FE-003: Penanganan Kuota Habis → Sesi Contoh (Status: Pending)
+### FR-SYS-FE-003: Penanganan Kuota Habis → Sesi Contoh (Status: Pending — Stub BE)
 - **Feature:** F-SYS-03
 - **Komponen UI Library:** `Modal`, `Alert`, `Button`, `Link`.
 - **State UI:** Ketika server mengembalikan `429 QUOTA_EXCEEDED`, tampilkan penjelasan batas harian (`3 sesi baru` / `40 pemanggilan AI` per hari, reset pukul **00:00 WIB**) serta tombol CTA utama **"Lihat Sesi Contoh"** (`/contoh`) agar pengguna tidak menemui jalan buntu.
 - **Acceptance:** `AC-SYS-FE-003` — Pengguna yang kehabisan kuota selalu mendapat jalan keluar langsung ke `/contoh`.
 
-### FR-SYS-FE-004: Status Asinkron yang Jujur (Status: Pending)
+### FR-SYS-FE-004: Status Asinkron yang Jujur (Status: Pending — Stub BE)
 - **Feature:** F-SYS-04
 - **Komponen UI Library:** `Spinner`, `Skeleton`, `Alert`.
 - **State UI:** Helper/komponen status asinkron menampilkan estimasi waktu jujur (`"Biasanya selesai dalam 5–15 detik"`) dan tombol `"Coba Lagi"` bila melewati batas tunggu.

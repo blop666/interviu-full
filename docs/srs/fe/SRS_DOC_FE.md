@@ -1,6 +1,6 @@
 # SRS DOC — Frontend
 **Modul:** Dokumen (`DOC`) · **Feature PRD:** F-DOC-01—06 · **Versi:** 1.0
-**Implementation Status:** Pending
+**Implementation Status:** Pending — Stub BE
 **SRS BE terkait:** `docs/srs/be/SRS_DOC_BE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.2, `00_CODEBASE.md` §7–8, `UNIVERSAL_DESIGN_PLAYBOOK.md` §6 & §7.9
 
@@ -40,7 +40,7 @@ Pengguna buka /setup
 
 ## 3. Functional Requirements
 
-### FR-DOC-FE-001: Unggah CV & Validasi Pra-Kirim (Status: Pending)
+### FR-DOC-FE-001: Unggah CV & Validasi Pra-Kirim (Status: Pending — Stub BE)
 - **Feature:** F-DOC-01, F-DOC-02, F-DOC-05
 - **Memakai API:** `API-DOC-001` (`POST /api/documents`)
 - **Komponen UI Library:** `Card`, `Tabs`, `Button`, `Alert`, `ProgressBar`, `Badge`, `Chip`, plus adaptasi `halo-dropzone` & `file-icons`.
@@ -55,7 +55,7 @@ Pengguna buka /setup
 - **Aksesibilitas:** Dropzone dapat dioperasikan via keyboard (`Enter`/`Space` memicu file picker), `aria-live="polite"` mengumumkan status ekstraksi selesai/gagal.
 - **Acceptance:** `AC-DOC-FE-001` — File > 4 MB ditolak sebelum request; `422` otomatis menawarkan mode tempel teks.
 
-### FR-DOC-FE-002: Fallback Tempel Teks CV (Status: Pending)
+### FR-DOC-FE-002: Fallback Tempel Teks CV (Status: Pending — Stub BE)
 - **Feature:** F-DOC-03
 - **Memakai API:** `API-DOC-001` (`POST /api/documents`)
 - **Komponen UI Library:** `TextArea`, `TextField`, `Label`, `FieldError`, `Button`, `Description`.
@@ -63,7 +63,7 @@ Pengguna buka /setup
 - **Query/Mutation:** `usePasteDocument()` (`retry: 0`, invalidate `queryKeys.documents(userId)`).
 - **Acceptance:** `AC-DOC-FE-002` — Teks tempel tersimpan dan langsung dapat dipakai ke tahap ekstraksi profil (`PROF`).
 
-### FR-DOC-FE-003: Dokumen Tambahan (Maks. 3) & Hapus Dokumen (Status: Pending)
+### FR-DOC-FE-003: Dokumen Tambahan (Maks. 3) & Hapus Dokumen (Status: Pending — Stub BE)
 - **Feature:** F-DOC-04, F-DOC-06
 - **Memakai API:** `API-DOC-002` (`GET /api/documents`), `API-DOC-003` (`DELETE /api/documents/[id]`)
 - **Komponen UI Library:** `Card`, `Button`, `AlertDialog` (konfirmasi hapus), `Badge`, `Skeleton`.

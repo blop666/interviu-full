@@ -1,6 +1,6 @@
 # SRS JOB — Frontend
 **Modul:** Lowongan (`JOB`) · **Feature PRD:** F-JOB-01—05 · **Versi:** 1.0
-**Implementation Status:** Pending
+**Implementation Status:** Pending — Stub BE
 **SRS BE terkait:** `docs/srs/be/SRS_JOB_BE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.4, `00_CODEBASE.md` §7–8, `UNIVERSAL_DESIGN_PLAYBOOK.md` §6
 
@@ -39,7 +39,7 @@ Pengguna di /setup (setelah atau paralel dengan unggah CV)
 
 ## 3. Functional Requirements
 
-### FR-JOB-FE-001: Input Lowongan (Tempel Teks atau Link) (Status: Pending)
+### FR-JOB-FE-001: Input Lowongan (Tempel Teks atau Link) (Status: Pending — Stub BE)
 - **Feature:** F-JOB-01, F-JOB-02
 - **Memakai API:** `API-JOB-001` (`POST /api/job-postings`)
 - **Komponen UI Library:** `Card`, `Tabs`, `TextField`, `TextArea`, `Input`, `Label`, `FieldError`, `Button`, `Alert`, `Spinner`, `Link`.
@@ -54,7 +54,7 @@ Pengguna di /setup (setelah atau paralel dengan unggah CV)
 - **Aksesibilitas:** Counter karakter `0 / 30.000` (`tabular-nums`); label jelas untuk input URL; `aria-live="polite"` saat analisis selesai.
 - **Acceptance:** `AC-JOB-FE-001` — Gagal fetch URL (`422`) otomatis mengarahkan pengguna ke tab tempel teks tanpa kehilangan state CV.
 
-### FR-JOB-FE-002: Tampilan Hasil Analisis & Saran Bahasa di Pahami (Status: Pending)
+### FR-JOB-FE-002: Tampilan Hasil Analisis & Saran Bahasa di Pahami (Status: Pending — Stub BE)
 - **Feature:** F-JOB-04, F-JOB-05
 - **Memakai API:** `API-JOB-002` (`GET /api/job-postings/[jobId]`)
 - **Komponen UI Library:** `Card`, `Badge`, `Chip`, `Skeleton`, `Alert`.

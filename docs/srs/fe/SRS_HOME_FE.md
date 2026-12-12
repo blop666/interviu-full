@@ -1,6 +1,6 @@
 # SRS HOME — Frontend
 **Modul:** Beranda dan Riwayat (`HOME`) · **Feature PRD:** F-HOME-01—05 · **Versi:** 1.0
-**Implementation Status:** Pending
+**Implementation Status:** Pending — Stub BE
 **SRS BE terkait:** `docs/srs/be/SRS_HOME_BE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.11, `00_CODEBASE.md` §7–8, `UNIVERSAL_DESIGN_PLAYBOOK.md` §6, §7.6 & §7.8
 
@@ -41,7 +41,7 @@ Setelah login → /home
 
 ## 3. Functional Requirements
 
-### FR-HOME-FE-001: Landing Page (`/`) & Beranda (`/home`) (Status: Pending)
+### FR-HOME-FE-001: Landing Page (`/`) & Beranda (`/home`) (Status: Pending — Stub BE)
 - **Feature:** F-HOME-01, F-HOME-04
 - **Memakai API:** `API-HOME-001` (`GET /api/home/summary`), `API-PROF-004` (`GET /api/language-notes`)
 - **Komponen UI Library:** `Card`, `Button`, `Badge`, `ProgressBar`, `Skeleton`, `Alert`, `Link`, plus `app-sidebar` / `footer`.
@@ -54,7 +54,7 @@ Setelah login → /home
 - **Query/Mutation:** `useHomeSummary()` (`staleTime: 30_000`).
 - **Acceptance:** `AC-HOME-FE-001` — Tidak ada metrik palsu; seluruh modul utama terjangkau dari navigasi utama.
 
-### FR-HOME-FE-002: Perkembangan Antar Sesi & Riwayat Paginated (Status: Pending)
+### FR-HOME-FE-002: Perkembangan Antar Sesi & Riwayat Paginated (Status: Pending — Stub BE)
 - **Feature:** F-HOME-02, F-HOME-03, F-HOME-05
 - **Memakai API:** `API-HOME-002` (`GET /api/sessions`), `API-HOME-003` (`DELETE /api/sessions/[sessionId]`)
 - **Komponen UI Library:** `Card`, `Tabs` / `Select` (filter bahasa & status), `Table`, `Badge`, `Button`, `AlertDialog`, `Skeleton`, plus `chart-area-interactive` / `cards/metric`.

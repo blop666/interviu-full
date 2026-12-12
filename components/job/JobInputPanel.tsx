@@ -1,0 +1,192 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { Button, Card, Input, Label, Tabs, TextArea, TextField } from "@heroui/react";
+import { CheckCircle, Compass, Suitcase, WarningTriangle } from "iconoir-react";
+import { useAnalyzeJob } from "@/hooks/use-job-posting";
+import { ApiClientError } from "@/types/api";
+import type { JobPostingDTO } from "@/types/job";
+
+interface JobInputPanelProps {
+  currentJob: JobPostingDTO | null;
+  onJobAnalyzed: (job: JobPostingDTO) => void;
+}
+
+export function JobInputPanel({ currentJob, onJobAnalyzed }: JobInputPanelProps) {
+  const [activeTab, setActiveTab] = useState<"paste" | "url">("paste");
+  const [rawText, setRawText] = useState("");
+  const [url, setUrl] = useState("");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const analyzeJob = useAnalyzeJob();
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+
+    if (activeTab === "paste") {
+      const trimmed = rawText.trim();
+      if (trimmed.length < 30 || trimmed.length > 30_000) {
+        setErrorMsg("Teks lowongan minimal 30 dan maksimal 30.000 karakter.");
+        return;
+      }
+      try {
+        const res = await analyzeJob.mutateAsync({ rawText: trimmed, url: null });
+        onJobAnalyzed(res);
+      } catch (err) {
+        setErrorMsg(
+          err instanceof Error ? err.message : "Gagal menganalisis lowongan."
+        );
+      }
+      return;
+    }
+
+    if (!url.trim().startsWith("http")) {
+      setErrorMsg("Masukkan URL lowongan yang valid (diawali https://).");
+      return;
+    }
+    try {
+      const res = await analyzeJob.mutateAsync({ url: url.trim(), rawText: null });
+      onJobAnalyzed(res);
+    } catch (err) {
+      if (err instanceof ApiClientError && err.code === "JOB_FETCH_FAILED") {
+        setErrorMsg(
+          "Link lowongan tidak dapat dibaca. Silakan salin dan tempel teks lowongannya."
+        );
+        setActiveTab("paste");
+        return;
+      }
+      setErrorMsg(
+        err instanceof Error ? err.message : "Gagal membaca link lowongan."
+      );
+    }
+  };
+
+  return (
+    <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 sm:p-6">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="font-serif-display text-xl text-[var(--color-on-surface)]">
+            2. Target Lowongan (Opsional)
+          </h2>
+          <p className="mt-1 text-xs text-[var(--color-secondary)]">
+            Membantu agent menyusun pertanyaan yang spesifik dengan posisi tujuan Anda.
+          </p>
+        </div>
+        {currentJob && (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">
+            <CheckCircle className="h-3.5 w-3.5" />
+            Teranalisis
+          </span>
+        )}
+      </div>
+
+      {errorMsg && (
+        <div
+          role="alert"
+          className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700"
+        >
+          <WarningTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
+      <Tabs
+        selectedKey={activeTab}
+        onSelectionChange={(k) => setActiveTab(k as "paste" | "url")}
+      >
+        <Tabs.ListContainer>
+          <Tabs.List aria-label="Metode input lowongan" className="mb-4">
+            <Tabs.Tab id="paste">Tempel Teks</Tabs.Tab>
+            <Tabs.Tab id="url">Dari Link URL</Tabs.Tab>
+          </Tabs.List>
+        </Tabs.ListContainer>
+
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <Tabs.Panel id="paste">
+            <TextField>
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-medium text-[var(--color-on-surface)]">
+                  Deskripsi / syarat lowongan
+                </Label>
+                <span className="text-xs text-[var(--color-secondary)] tabular-nums">
+                  {rawText.trim().length.toLocaleString("id-ID")} / 30.000
+                </span>
+              </div>
+              <TextArea
+                rows={5}
+                value={rawText}
+                onChange={(e) => setRawText(e.target.value)}
+                placeholder="Tempel kualifikasi dan deskripsi posisi yang Anda lamar..."
+                disabled={analyzeJob.isPending}
+                className="mt-1 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-sm"
+              />
+            </TextField>
+          </Tabs.Panel>
+
+          <Tabs.Panel id="url">
+            <TextField>
+              <Label className="text-xs font-medium text-[var(--color-on-surface)]">
+                URL Lowongan Publik
+              </Label>
+              <Input
+                type="url"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                placeholder="https://perusahaan.com/careers/frontend-intern"
+                disabled={analyzeJob.isPending}
+                className="mt-1 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm"
+              />
+              <p className="mt-1 text-xs text-[var(--color-secondary)]">
+                Pastikan halaman lowongan bersifat publik dan tidak memerlukan login.
+              </p>
+            </TextField>
+          </Tabs.Panel>
+
+          <Button
+            type="submit"
+            variant="outline"
+            isDisabled={analyzeJob.isPending}
+            className="min-h-[44px] w-full rounded-full border-[var(--color-border)] text-sm font-medium text-[var(--color-on-surface)]"
+          >
+            <Suitcase className="h-4 w-4" />
+            {analyzeJob.isPending ? "Membaca lowongan..." : "Analisis Lowongan"}
+          </Button>
+        </form>
+      </Tabs>
+
+      {currentJob && (
+        <div className="mt-4 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-mist)]/50 p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-semibold text-[var(--color-on-surface)]">
+              {currentJob.roleTitle}
+            </p>
+            {currentJob.suggestedTargetLang && (
+              <span className="rounded-full bg-[var(--color-surface-tint)] px-2.5 py-0.5 text-xs font-medium text-[var(--color-primary)]">
+                Disarankan: {currentJob.suggestedTargetLang}
+              </span>
+            )}
+          </div>
+          {currentJob.requirements.length > 0 && (
+            <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-[var(--color-secondary)]">
+              {currentJob.requirements.slice(0, 3).map((req) => (
+                <li key={req}>{req}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      <div className="mt-4 border-t border-[var(--color-border-subtle)] pt-3">
+        <Link
+          href="/career"
+          className="inline-flex min-h-[40px] items-center gap-2 text-xs font-medium text-[var(--color-primary)] hover:underline"
+        >
+          <Compass className="h-4 w-4" />
+          Belum punya lowongan? Lihat Arah Karier dari CV
+        </Link>
+      </div>
+    </Card>
+  );
+}

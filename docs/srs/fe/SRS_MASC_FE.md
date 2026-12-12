@@ -1,6 +1,6 @@
 # SRS MASC — Frontend
 **Modul:** Maskot (`MASC`) · **Feature PRD:** F-MASC-01—07 · **Versi:** 1.0
-**Implementation Status:** Pending
+**Implementation Status:** Pending — Stub BE
 **SRS BE terkait:** `N/A` (isyarat `delivery.tone` didefinisikan di `docs/srs/be/SRS_INT_BE.md`)
 **Sumber kebenaran:** `01_PRD.md` §3.8 & §5, `00_PROJECT_CONTEXT.md` §6, `00_TECH_STACK.md` §2 & §6, `00_CODEBASE.md` §10
 
@@ -44,14 +44,14 @@ Kejadian Nyata Aplikasi
 
 ## 3. Functional Requirements
 
-### FR-MASC-FE-001: Wrapper Komponen `robot-heads` Terisolasi (Status: Pending)
+### FR-MASC-FE-001: Wrapper Komponen `robot-heads` Terisolasi (Status: Pending — Stub BE)
 - **Feature:** F-MASC-01, F-MASC-07
 - **Aturan Keras:** `robot-heads` tidak boleh di-import di file halaman atau komponen lain selain `components/mascot/Mascot.tsx`.
 - **Penyelarasan Tema (`DESIGN.md`):** Props warna `color`, `trimColor`, `screenColor` diambil dari token palet proyek (`#2f29a6`, `#eef1f8`, `#1d1b5e`) agar menyatu dengan nuansa dewasa Pipit-inspired (`RK-NEW-01`).
 - **Atribusi:** Lisensi MIT `robot-heads` wajib tercantum di `README.md` dan halaman `/privacy` (`SET`).
 - **Acceptance:** `AC-MASC-FE-001` — Pencarian `robot-heads` di luar `components/mascot/` menghasilkan `0` kemunculan.
 
-### FR-MASC-FE-002: State Machine Berbasis Kejadian Nyata & Sinkron Audio (Status: Pending)
+### FR-MASC-FE-002: State Machine Berbasis Kejadian Nyata & Sinkron Audio (Status: Pending — Stub BE)
 - **Feature:** F-MASC-02, F-MASC-03, F-MASC-05, F-MASC-06
 - **Hook:** `hooks/use-mascot-state.ts`
 - **Aturan Pemetaan:**
@@ -62,7 +62,7 @@ Kejadian Nyata Aplikasi
   - **Aturan Non-Menilai:** Di Mode Simulasi, maskot bersikap netral untuk semua kualitas jawaban dan **tidak pernah** menampilkan ekspresi sedih, kecewa, atau marah.
 - **Acceptance:** `AC-MASC-FE-002` — Transisi state mulus tanpa flicker; tidak ada ekspresi negatif di mode Simulasi.
 
-### FR-MASC-FE-003: Aksesibilitas & Reduced Motion (Status: Pending)
+### FR-MASC-FE-003: Aksesibilitas & Reduced Motion (Status: Pending — Stub BE)
 - **Feature:** F-MASC-04
 - **Komponen UI Library:** `Badge`, `Surface`.
 - **Aturan:**
