@@ -1,7 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { AlertDialog, Button, Card, Skeleton, Switch, Tabs } from "@heroui/react";
+import {
+  AlertDialog,
+  Button,
+  Card,
+  Skeleton,
+  Switch,
+  ToggleButton,
+  ToggleButtonGroup,
+} from "@heroui/react";
 import { Trash } from "iconoir-react";
 import {
   useDeleteLanguageNote,
@@ -17,6 +25,13 @@ const CATEGORY_LABEL: Record<LanguageNoteDTO["category"], string> = {
   pronunciation: "Pengucapan",
   content: "Isi Jawaban",
 };
+
+const LANG_FILTERS = [
+  { id: "all", label: "Semua" },
+  { id: "en-US", label: "Inggris" },
+  { id: "de-DE", label: "Jerman" },
+  { id: "ja-JP", label: "Jepang" },
+];
 
 export function LanguageNotesManager({ userId }: { userId: string }) {
   const [selectedLang, setSelectedLang] = useState<"all" | TargetLang>("all");
@@ -46,19 +61,29 @@ export function LanguageNotesManager({ userId }: { userId: string }) {
         </p>
       </div>
 
-      <Tabs
-        selectedKey={selectedLang}
-        onSelectionChange={(k) => setSelectedLang(k as "all" | TargetLang)}
+      <ToggleButtonGroup
+        aria-label="Filter bahasa catatan"
+        selectionMode="single"
+        disallowEmptySelection
+        isDetached
+        size="lg"
+        selectedKeys={new Set([selectedLang])}
+        onSelectionChange={(keys) => {
+          const next = [...keys][0];
+          if (next !== undefined) setSelectedLang(next as "all" | TargetLang);
+        }}
+        className="mb-4 flex-wrap"
       >
-        <Tabs.ListContainer>
-          <Tabs.List aria-label="Filter bahasa catatan" className="mb-4">
-            <Tabs.Tab id="all">Semua</Tabs.Tab>
-            <Tabs.Tab id="en-US">Inggris</Tabs.Tab>
-            <Tabs.Tab id="de-DE">Jerman</Tabs.Tab>
-            <Tabs.Tab id="ja-JP">Jepang</Tabs.Tab>
-          </Tabs.List>
-        </Tabs.ListContainer>
-      </Tabs>
+        {LANG_FILTERS.map((option) => (
+          <ToggleButton
+            key={option.id}
+            id={option.id}
+            className="rounded-full border border-[var(--color-border)] px-4 text-sm font-medium [--toggle-button-bg:transparent] [--toggle-button-bg-hover:var(--color-surface-mist)] [--toggle-button-bg-pressed:var(--color-surface-mist)] [--toggle-button-fg:var(--color-secondary)] [--toggle-button-bg-selected:var(--color-primary)] [--toggle-button-bg-selected-hover:var(--color-primary-hover)] [--toggle-button-bg-selected-pressed:var(--color-primary-hover)] [--toggle-button-fg-selected:#ffffff]"
+          >
+            {option.label}
+          </ToggleButton>
+        ))}
+      </ToggleButtonGroup>
 
       {isLoading ? (
         <div className="space-y-3">
@@ -123,14 +148,16 @@ export function LanguageNotesManager({ userId }: { userId: string }) {
                   </Switch.Control>
                 </Switch>
 
-                <button
+                <Button
                   type="button"
-                  onClick={() => setDeleteTarget(note)}
+                  variant="ghost"
+                  isIconOnly
+                  onPress={() => setDeleteTarget(note)}
                   aria-label={`Hapus catatan ${note.pattern}`}
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[var(--color-secondary)] transition-colors hover:bg-red-50 hover:text-red-700"
+                  className="h-10 w-10 rounded-lg text-[var(--color-secondary)] hover:text-red-700"
                 >
                   <Trash className="h-4 w-4" />
-                </button>
+                </Button>
               </div>
             </li>
           ))}

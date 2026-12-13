@@ -2,33 +2,69 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { AlertDialog, Button, Card, Skeleton, Tabs } from "@heroui/react";
-import { Plus, Trash } from "iconoir-react";
+import {
+  Alert,
+  AlertDialog,
+  Button,
+  Card,
+  Label,
+  ListBox,
+  Select,
+  Skeleton,
+  ToggleButton,
+  ToggleButtonGroup,
+} from "@heroui/react";
+import { Plus, Refresh } from "iconoir-react";
 import { useMe } from "@/hooks/use-auth";
 import { useDeleteSession, useSessionsHistory } from "@/hooks/use-home";
+import { SessionHistoryList } from "@/components/home/SessionHistoryList";
 import type { SessionListItemDTO } from "@/types/home";
 
-const STATUS_BADGE: Record<SessionListItemDTO["status"], string> = {
-  completed: "Selesai",
-  partial: "Parsial",
-  in_progress: "Berjalan",
-  draft: "Draf",
-  abandoned: "Dibatalkan",
-};
+const STATUS_OPTIONS = [
+  { id: "all", label: "Semua status" },
+  { id: "completed", label: "Selesai" },
+  { id: "partial", label: "Parsial" },
+  { id: "in_progress", label: "Berjalan" },
+  { id: "draft", label: "Draf" },
+  { id: "abandoned", label: "Dibatalkan" },
+];
+
+const LANG_OPTIONS = [
+  { id: "all", label: "Semua" },
+  { id: "en-US", label: "Inggris" },
+  { id: "de-DE", label: "Jerman" },
+  { id: "ja-JP", label: "Jepang" },
+];
 
 export default function HistoryPage() {
   const { data: meData } = useMe();
   const userId = meData?.user.id ?? "";
 
   const [langFilter, setLangFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
   const [deleteTarget, setDeleteTarget] = useState<SessionListItemDTO | null>(null);
 
-  const { data, isLoading } = useSessionsHistory(userId, {
+  const {
+    data,
+    isLoading,
+    isError,
+    refetch,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+  } = useSessionsHistory(userId, {
     targetLang: langFilter === "all" ? undefined : langFilter,
+    status: statusFilter === "all" ? undefined : statusFilter,
   });
   const deleteSession = useDeleteSession(userId);
 
   const items = data?.items ?? [];
+  const hasFilter = langFilter !== "all" || statusFilter !== "all";
+
+  const resetFilters = () => {
+    setLangFilter("all");
+    setStatusFilter("all");
+  };
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
@@ -56,42 +92,91 @@ export default function HistoryPage() {
         </Link>
       </div>
 
-      <Tabs
-        selectedKey={langFilter}
-        onSelectionChange={(k) => setLangFilter(String(k))}
-      >
-        <Tabs.ListContainer>
-          <Tabs.List aria-label="Filter bahasa riwayat">
-            <Tabs.Tab id="all">Semua Bahasa</Tabs.Tab>
-            <Tabs.Tab id="en-US">Inggris</Tabs.Tab>
-            <Tabs.Tab id="de-DE">Jerman</Tabs.Tab>
-            <Tabs.Tab id="ja-JP">Jepang</Tabs.Tab>
-          </Tabs.List>
-        </Tabs.ListContainer>
-      </Tabs>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <ToggleButtonGroup
+          aria-label="Filter bahasa riwayat"
+          selectionMode="single"
+          disallowEmptySelection
+          isDetached
+          size="lg"
+          selectedKeys={new Set([langFilter])}
+          onSelectionChange={(keys) => {
+            const next = [...keys][0];
+            if (next !== undefined) setLangFilter(String(next));
+          }}
+          className="flex-wrap"
+        >
+          {LANG_OPTIONS.map((option) => (
+            <ToggleButton
+              key={option.id}
+              id={option.id}
+              className="rounded-full border border-[var(--color-border)] px-4 text-sm font-medium [--toggle-button-bg:transparent] [--toggle-button-bg-hover:var(--color-surface-mist)] [--toggle-button-bg-pressed:var(--color-surface-mist)] [--toggle-button-fg:var(--color-secondary)] [--toggle-button-bg-selected:var(--color-primary)] [--toggle-button-bg-selected-hover:var(--color-primary-hover)] [--toggle-button-bg-selected-pressed:var(--color-primary-hover)] [--toggle-button-fg-selected:#ffffff]"
+            >
+              {option.label}
+            </ToggleButton>
+          ))}
+        </ToggleButtonGroup>
 
-      {isLoading ? (
+        <Select
+          aria-label="Filter status sesi"
+          value={statusFilter}
+          onChange={(key) => setStatusFilter(key === null ? "all" : String(key))}
+          className="w-full sm:w-[220px]"
+        >
+          <Label className="text-xs font-medium text-[var(--color-secondary)]">Status sesi</Label>
+          <Select.Trigger className="min-h-[40px] rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)]">
+            <Select.Value />
+            <Select.Indicator />
+          </Select.Trigger>
+          <Select.Popover>
+            <ListBox>
+              {STATUS_OPTIONS.map((option) => (
+                <ListBox.Item key={option.id} id={option.id} textValue={option.label}>
+                  {option.label}
+                  <ListBox.ItemIndicator />
+                </ListBox.Item>
+              ))}
+            </ListBox>
+          </Select.Popover>
+        </Select>
+      </div>
+
+      {!userId || isLoading ? (
         <div className="space-y-3">
           <Skeleton className="h-24 w-full rounded-2xl" />
           <Skeleton className="h-24 w-full rounded-2xl" />
         </div>
+      ) : isError ? (
+        <Alert status="danger">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Title>Gagal memuat riwayat.</Alert.Title>
+            <Alert.Description>
+              Daftar sesi tidak dapat dimuat. Silakan coba lagi.
+            </Alert.Description>
+          </Alert.Content>
+          <Button variant="danger" size="sm" onPress={() => refetch()}>
+            <Refresh className="h-4 w-4" />
+            Coba Lagi
+          </Button>
+        </Alert>
       ) : items.length === 0 ? (
         <Card className="rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] p-8 text-center">
           <p className="text-sm font-medium text-[var(--color-on-surface)]">
-            {langFilter === "all"
-              ? "Belum ada riwayat sesi wawancara."
-              : "Tidak ada sesi yang cocok dengan filter bahasa ini."}
+            {hasFilter
+              ? "Tidak ada sesi yang cocok dengan filter."
+              : "Belum ada riwayat sesi wawancara."}
           </p>
           <p className="mt-1 text-xs text-[var(--color-secondary)]">
-            {langFilter === "all"
-              ? "Mulai sesi latihan pertama Anda untuk melihat skor dan umpan balik."
-              : "Coba ubah filter bahasa atau mulai sesi baru."}
+            {hasFilter
+              ? "Coba ubah filter atau mulai sesi baru."
+              : "Mulai sesi latihan pertama Anda untuk melihat skor dan umpan balik."}
           </p>
           <div className="mt-4 flex justify-center">
-            {langFilter !== "all" ? (
+            {hasFilter ? (
               <Button
                 variant="outline"
-                onPress={() => setLangFilter("all")}
+                onPress={resetFilters}
                 className="min-h-[40px] rounded-full text-xs"
               >
                 Reset Filter
@@ -107,64 +192,22 @@ export default function HistoryPage() {
           </div>
         </Card>
       ) : (
-        <ul className="space-y-3">
-          {items.map((session) => {
-            const href =
-              session.status === "in_progress"
-                ? `/room/${session.id}`
-                : `/report/${session.id}`;
-            return (
-              <li
-                key={session.id}
-                className="flex flex-col justify-between gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:flex-row sm:items-center"
-              >
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="rounded-full bg-[var(--color-surface-tint)] px-2.5 py-0.5 font-medium text-[var(--color-primary)]">
-                      {session.targetLang}
-                    </span>
-                    <span className="rounded-full bg-[var(--color-surface-mist)] px-2.5 py-0.5 text-[var(--color-secondary)]">
-                      {STATUS_BADGE[session.status]}
-                    </span>
-                    <span className="text-[var(--color-secondary)] tabular-nums">
-                      Giliran {session.currentTurn}/6
-                    </span>
-                  </div>
-                  <p className="text-xs text-[var(--color-secondary)]">
-                    {new Date(session.createdAt).toLocaleDateString("id-ID", {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                    })}{" "}
-                    · {session.mode === "practice" ? "Mode Latihan" : "Mode Simulasi"}
-                  </p>
-                  {session.contentScore !== null && session.languageScore !== null && (
-                    <p className="text-xs font-medium text-[var(--color-on-surface)] tabular-nums">
-                      Isi: {session.contentScore} · Bahasa: {session.languageScore}
-                    </p>
-                  )}
-                </div>
+        <>
+          <SessionHistoryList sessions={items} onDelete={setDeleteTarget} />
 
-                <div className="flex shrink-0 items-center gap-2">
-                  <Link
-                    href={href}
-                    className="inline-flex min-h-[40px] items-center rounded-full border border-[var(--color-border)] px-4 text-xs font-medium text-[var(--color-on-surface)] hover:bg-[var(--color-surface-mist)]"
-                  >
-                    {session.status === "in_progress" ? "Lanjutkan" : "Lihat Laporan"}
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => setDeleteTarget(session)}
-                    aria-label={`Hapus sesi ${session.id}`}
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[var(--color-secondary)] hover:bg-red-50 hover:text-red-700"
-                  >
-                    <Trash className="h-4 w-4" />
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+          {hasNextPage && (
+            <div className="flex justify-center">
+              <Button
+                variant="outline"
+                onPress={() => fetchNextPage()}
+                isDisabled={isFetchingNextPage}
+                className="min-h-[40px] rounded-full text-xs"
+              >
+                {isFetchingNextPage ? "Memuat..." : "Muat Lebih Banyak"}
+              </Button>
+            </div>
+          )}
+        </>
       )}
 
       <AlertDialog

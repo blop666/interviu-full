@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { Button } from "@heroui/react";
 import {
   ClipboardCheck,
   Home,
@@ -77,16 +78,17 @@ export function AppShell({ children }: { children: ReactNode }) {
           </nav>
         </div>
 
-        <button
+        <Button
           type="button"
-          onClick={handleLogout}
-          disabled={logout.isPending}
-          title="Keluar"
+          variant="ghost"
+          isIconOnly
+          onPress={handleLogout}
+          isDisabled={logout.isPending}
           aria-label="Keluar"
-          className="flex h-11 w-11 items-center justify-center rounded-xl text-white/70 transition-colors hover:bg-white/10 hover:text-white"
+          className="h-11 w-11 rounded-xl text-white/70 hover:bg-white/10 hover:text-white"
         >
           <LogOut className="h-5 w-5" />
-        </button>
+        </Button>
       </aside>
 
       {/* Mobile Drawer */}
@@ -101,14 +103,16 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div>
               <div className="mb-6 flex items-center justify-between">
                 <Wordmark href="/home" tone="light" />
-                <button
+                <Button
                   type="button"
-                  onClick={() => setMobileOpen(false)}
+                  variant="ghost"
+                  isIconOnly
+                  onPress={() => setMobileOpen(false)}
                   aria-label="Tutup menu"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-full text-white/80 hover:bg-white/10"
+                  className="h-10 w-10 rounded-full text-white/80 hover:bg-white/10"
                 >
                   <Xmark className="h-5 w-5" />
-                </button>
+                </Button>
               </div>
               <nav className="space-y-1">
                 {RAIL_ITEMS.map((item) => {
@@ -144,14 +148,15 @@ export function AppShell({ children }: { children: ReactNode }) {
               </nav>
             </div>
 
-            <button
+            <Button
               type="button"
-              onClick={handleLogout}
-              className="flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-sm font-medium text-white/75 hover:bg-white/10 hover:text-white"
+              variant="ghost"
+              onPress={handleLogout}
+              className="min-h-[44px] gap-3 rounded-xl px-3 text-sm font-medium text-white/75 hover:bg-white/10 hover:text-white"
             >
               <LogOut className="h-5 w-5" />
               <span>Keluar</span>
-            </button>
+            </Button>
           </aside>
         </div>
       )}
@@ -160,14 +165,16 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-surface)] px-4 lg:hidden">
           <Wordmark href="/home" />
-          <button
+          <Button
             type="button"
-            onClick={() => setMobileOpen(true)}
+            variant="outline"
+            isIconOnly
+            onPress={() => setMobileOpen(true)}
             aria-label="Buka menu navigasi"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--color-border)] text-[var(--color-on-surface)]"
+            className="h-10 w-10 rounded-full border border-[var(--color-border)] text-[var(--color-on-surface)]"
           >
             <Menu className="h-5 w-5" />
-          </button>
+          </Button>
         </header>
 
         <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">

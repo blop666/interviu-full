@@ -2,7 +2,17 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Card, Input, Label, Modal, Skeleton, TextField } from "@heroui/react";
+import {
+  Button,
+  Card,
+  Input,
+  Label,
+  ListBox,
+  Modal,
+  Select,
+  Skeleton,
+  TextField,
+} from "@heroui/react";
 import { CheckCircle, Trash, WarningTriangle } from "iconoir-react";
 import { LanguageNotesManager } from "@/components/prof/LanguageNotesManager";
 import { useMe } from "@/hooks/use-auth";
@@ -121,35 +131,66 @@ export default function SettingsPage() {
           </TextField>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
+            <Select
+              aria-label="Bahasa target default"
+              value={currentLang}
+              onChange={(key) =>
+                setLangDraft(key === null ? null : (String(key) as TargetLang))
+              }
+              isDisabled={isDemoJudge}
+            >
               <Label className="text-xs font-medium text-[var(--color-on-surface)]">
                 Bahasa Target Default
               </Label>
-              <select
-                value={currentLang}
-                onChange={(e) => setLangDraft(e.target.value as TargetLang)}
-                disabled={isDemoJudge}
-                className="mt-1 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm"
-              >
-                <option value="en-US">Inggris (en-US)</option>
-                <option value="de-DE">Jerman (de-DE)</option>
-                <option value="ja-JP">Jepang (ja-JP)</option>
-              </select>
-            </div>
-            <div>
+              <Select.Trigger className="mt-1 min-h-[42px] w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm">
+                <Select.Value />
+                <Select.Indicator />
+              </Select.Trigger>
+              <Select.Popover>
+                <ListBox>
+                  <ListBox.Item id="en-US" textValue="Inggris (en-US)">
+                    Inggris (en-US)
+                    <ListBox.ItemIndicator />
+                  </ListBox.Item>
+                  <ListBox.Item id="de-DE" textValue="Jerman (de-DE)">
+                    Jerman (de-DE)
+                    <ListBox.ItemIndicator />
+                  </ListBox.Item>
+                  <ListBox.Item id="ja-JP" textValue="Jepang (ja-JP)">
+                    Jepang (ja-JP)
+                    <ListBox.ItemIndicator />
+                  </ListBox.Item>
+                </ListBox>
+              </Select.Popover>
+            </Select>
+            <Select
+              aria-label="Mode default"
+              value={currentMode}
+              onChange={(key) =>
+                setModeDraft(key === null ? null : (String(key) as InterviewMode))
+              }
+              isDisabled={isDemoJudge}
+            >
               <Label className="text-xs font-medium text-[var(--color-on-surface)]">
                 Mode Default
               </Label>
-              <select
-                value={currentMode}
-                onChange={(e) => setModeDraft(e.target.value as InterviewMode)}
-                disabled={isDemoJudge}
-                className="mt-1 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm"
-              >
-                <option value="practice">Mode Latihan</option>
-                <option value="simulation">Mode Simulasi</option>
-              </select>
-            </div>
+              <Select.Trigger className="mt-1 min-h-[42px] w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm">
+                <Select.Value />
+                <Select.Indicator />
+              </Select.Trigger>
+              <Select.Popover>
+                <ListBox>
+                  <ListBox.Item id="practice" textValue="Mode Latihan">
+                    Mode Latihan
+                    <ListBox.ItemIndicator />
+                  </ListBox.Item>
+                  <ListBox.Item id="simulation" textValue="Mode Simulasi">
+                    Mode Simulasi
+                    <ListBox.ItemIndicator />
+                  </ListBox.Item>
+                </ListBox>
+              </Select.Popover>
+            </Select>
           </div>
 
           <Button

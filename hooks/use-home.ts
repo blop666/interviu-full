@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest, USE_STUB_BE } from "@/lib/api-client";
 import { queryKeys } from "@/lib/query-keys";
 import type { PaginatedList } from "@/types/api";
@@ -30,6 +30,8 @@ let stubSessions: SessionListItemDTO[] = [
     createdAt: "2026-12-10T09:30:00.000Z",
   },
 ];
+
+const SESSION_PAGE_SIZE = 10;
 
 export function useHomeSummary(userId: string) {
   return useQuery({
@@ -68,11 +70,12 @@ export function useSessionsHistory(
   userId: string,
   filters: { targetLang?: string; status?: string }
 ) {
-  return useQuery({
+  const query = useInfiniteQuery({
     queryKey: queryKeys.sessions(userId, filters),
     enabled: Boolean(userId),
     staleTime: 60_000,
-    queryFn: async () => {
+    initialPageParam: null as string | null,
+    queryFn: async ({ pageParam }) => {
       if (USE_STUB_BE) {
         const items = stubSessions.filter((s) => {
           if (filters.targetLang && s.targetLang !== filters.targetLang) return false;
@@ -82,13 +85,29 @@ export function useSessionsHistory(
         return { items, nextCursor: null } satisfies PaginatedList<SessionListItemDTO>;
       }
       const params = new URLSearchParams();
+      params.set("limit", String(SESSION_PAGE_SIZE));
+      if (pageParam) params.set("cursor", pageParam);
       if (filters.targetLang) params.set("targetLang", filters.targetLang);
       if (filters.status) params.set("status", filters.status);
       return apiRequest<PaginatedList<SessionListItemDTO>>(
         `/api/sessions?${params.toString()}`
       );
     },
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
   });
+
+  const pages = query.data?.pages ?? [];
+  const lastPage = pages.length > 0 ? pages[pages.length - 1] : undefined;
+
+  return {
+    ...query,
+    data: query.data
+      ? {
+          items: pages.flatMap((page) => page.items),
+          nextCursor: lastPage?.nextCursor ?? null,
+        }
+      : undefined,
+  };
 }
 
 export function useDeleteSession(userId: string) {

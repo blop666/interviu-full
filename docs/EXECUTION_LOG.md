@@ -452,3 +452,93 @@ Tidak ada perubahan kontrak DTO, route, atau kode galat. Yang berubah hanya penc
 - Drift path SRS di entri EXEC-001 tidak dikoreksi di sana (append-only); lokasi aktual `docs/srs/fe/` dan `docs/srs/be/`.
 - Warning dev-only `A PressResponder was rendered without a pressable child.` berasal dari `react-aria-components` `DialogTrigger` yang dipakai HeroUI v3 `Modal`/`AlertDialog` pada mode controlled - kosmetik, tidak merusak state, belum diperbaiki.
 - Lanjutan yang menunggu keputusan user: (B) polish FE Batch 5, (C) mulai sisi BE dari nol, atau (D) tutup `[ISI]` TS-02…TS-10.
+
+---
+
+## [EXEC-009] Polish FE Batch 5 — Beranda 5-State, Riwayat Terfilter, Grafik Tren Skor, dan Migrasi Kontrol Mentah ke HeroUI
+**Tanggal:** 2026-12-13
+**Agen:** FE
+**SRS:** `docs/srs/fe/SRS_HOME_FE.md`, `docs/srs/fe/SRS_SET_FE.md`, `docs/srs/fe/SRS_PROF_FE.md`, `docs/srs/be/SRS_HOME_BE.md`
+**Status:** Done (semua verifikasi hijau; mode `Stub BE` — backend belum ada)
+**Module:** HOME (`/home`, `/history`), SET (`/settings`), PROF (Catatan Bahasa), Layout (`AppShell`)
+**Tipe:** Implementation FE / Polish UI
+
+### Latar Belakang
+Polish FE Batch 1-4 sudah terkompilasi, tetapi audit menemukan beberapa kebocoran UI di sisi FE: (1) `/home` hanya menampilkan ringkasan statis tanpa 5 state UI wajib FR-HOME-FE-001 (loading, error, kosong-pengguna-baru, sesi aktif, sukses) dan tanpa panel tren skor; (2) `/history` memakai elemen HTML mentah (`<select>`) dan filter bahasa memakai HeroUI `Tabs` yang menghasilkan `aria-controls` menggantung karena tidak ada `Tabs.Panel` — cacat a11y; (3) `/settings` masih memakai `<select>` mentah, dan `AppShell` + `LanguageNotesManager` masih punya 5 `<button>` mentah yang tidak konsisten dengan sistem desain; (4) `useSessionsHistory` belum mendukung pagination cursor padahal kontrak BE `SRS_HOME_BE.md` (`GET /api/sessions`) sudah menetapkan `{ items, nextCursor }` dengan `limit` default 10.
+
+### Keputusan dan Alasan
+| Keputusan | Alasan | Alternatif yang dipertimbangkan |
+|---|---|---|
+| Grafik tren skor dibuat sebagai SVG murni di `components/ui/score-trend-chart.tsx`, diadaptasi dari `ui-libbrary/cult-ui/apps/www/registry/default/ui/analytics-chart.tsx` (`AnalyticsLineChart`) | `ui-libbrary/spectrum-ui/components/chart-area-interactive.tsx` dan seluruh `spectrum-ui/app/registry/charts/*` mengimpor `recharts`, yang tidak terpasang dan tidak masuk allowlist `AI_RULES.md` §3; §3.7 melarang membangun komponen UI dari nol, jadi adaptasi komponen yang sudah ada di `ui-libbrary/` adalah jalur sah | Memasang `recharts` (dilarang), membuat chart dari nol (dilarang §3.7) |
+| Geometri chart dipisah ke `lib/score-trend.ts` (fungsi murni) + `tests/score-trend.test.ts` | Sumbu Y dipetakan pada domain tetap 0-100 supaya grafik tidak memutarbalik nilai; logika murni bisa diuji tanpa DOM | Menulis geometri inline di komponen (tidak teruji) |
+| Chart dirender 1:1 piksel via `ResizeObserver`, bukan `viewBox` yang di-shrink | Pada lebar mobile 310px, `viewBox` 560 membuat label sumbu mengecil ke ~5,5px dan tidak terbaca | Memakai `viewBox` responsif (label tidak terbaca) |
+| Filter bahasa `Tabs` diganti `ToggleButtonGroup selectionMode="single"` + `isDetached` | `Tabs` HeroUI v3 selalu menunjuk `aria-controls` ke `tabpanel` yang hanya ada bila `Tabs.Panel` dirender; filter bukan tab, jadi `ToggleButtonGroup` (RAC `role="radiogroup"` + `role="radio"` + `aria-checked`) semantiknya benar untuk filter single-select | Menambah `Tabs.Panel` kosong (semantik tab untuk filter) |
+| Warna tombol filter diatur lewat variabel `--toggle-button-*` milik komponen, bukan utility `bg-*` Tailwind | Utility `.bg-transparent` berada di `@layer utilities` dan menang atas lapisan komponen, sehingga tombol terpilih tetap transparan | Menyetel warna lewat inline `style` (menyulitkan state hover/pressed) |
+| Chip status sesi memakai `<span>` ber-token biasa, bukan HeroUI `Badge` | CSS `Badge` HeroUI bentrok dengan utility posisi `top-right` sehingga badge tampil salah tempat pada kartu sesi | Memakai `Badge` (duplikat penandaian visual) |
+| `useSessionsHistory` pindah ke `useInfiniteQuery`, tetapi `data` tetap berupa `{ items, nextCursor }` datar | Kontrak BE memakai cursor pagination; bentuk datar menjaga konsumen lama `app/(app)/report/[sessionId]/page.tsx` (`useSessionsHistory(userId, {})`) tetap kompilasi tanpa perubahan | Membentuk `data.pages` dan mengubah semua konsumen (menyentuh modul di luar cakupan Batch 5) |
+| `<select>` mentah di `/settings` dan `/history` diganti HeroUI `Select` + `ListBox` | Konsistensi visual dan fokus keyboard; HTML mentah tidak punya sistem fokus | Membiarkan `<select>` dengan styling manual (ketidakkonsistenan) |
+| `ProgressBar` HeroUI di-remap ke token DESIGN lewat `--progress-bar-fill` | `color="default"` memakai `--default-foreground` (hitam) dan `color="accent"` memakai `--accent` (biru bawaan HeroUI), keduanya di luar palet DESIGN | Membiarkan warna HeroUI bawaan (tidak konsisten dengan brand) |
+| Tidak ada routing baru; 15 rute tetap | Batch 5 murni polish tampilan dan state, tanpa menambah capability | Menambah route baru di luar scope |
+
+### Routing
+Tidak ada perubahan routing. Rute yang dirapikan: `/home`, `/history`, `/settings` (sudah ada). Endpoint BE yang dikonsumsi tidak berubah: `GET /api/home/summary`, `GET /api/sessions?cursor&limit&targetLang&status`, `DELETE /api/sessions/[sessionId]`, `GET /api/language-notes`.
+
+### Files Changed
+- `app/(app)/home/page.tsx` - ditulis ulang: 5 state UI (Skeleton / `Alert` danger + "Coba Lagi" / kartu pengguna baru "Mulai Latihan Pertama" + "Lihat Sesi Contoh" / banner sesi aktif / sukses), ringkasan kuota, tren skor, 3 catatan bahasa teratas, CTA karier.
+- `app/(app)/history/page.tsx` - ditulis ulang: `ToggleButtonGroup` filter bahasa, HeroUI `Select` + `ListBox` filter status, state error + "Coba Lagi", dua empty state (kosong-data vs kosong-filter + "Reset Filter"), "Muat Lebih Banyak" saat `hasNextPage`, `AlertDialog` hapus sesi.
+- `app/(app)/settings/page.tsx` - dua `<select>` mentah (Bahasa Target Default, Mode Default) diganti HeroUI `Select` + `ListBox` dengan `Label` dan `ListBox.ItemIndicator`.
+- `components/layout/AppShell.tsx` - 4 `<button>` mentah (logout icon rail, tutup drawer, logout drawer, tombol menu mobile) diganti HeroUI `Button` (`isIconOnly`, `onPress`).
+- `components/prof/LanguageNotesManager.tsx` - filter bahasa `Tabs` → `ToggleButtonGroup`; tombol hapus catatan `<button>` → HeroUI `Button isIconOnly`.
+- `hooks/use-home.ts` - `useSessionsHistory` memakai `useInfiniteQuery` dengan `cursor`/`limit` (10) + filter `targetLang`/`status`, hasil diratakan menjadi `{ items, nextCursor }`; stub tetap `nextCursor: null`.
+- `components/home/QuotaSummaryCard.tsx` (baru) - kartu kuota sesi + panggilan AI dengan dua `ProgressBar` HeroUI yang di-remap ke token DESIGN.
+- `components/home/ActiveSessionBanner.tsx` (baru) - banner sesi berjalan dengan CTA lanjut ke `/room/[sessionId]`.
+- `components/home/ScoreTrendPanel.tsx` (baru) - panel tren skor berisi legenda, grafik SVG, dan pesan "muncul setelah dua sesi" bila data < 2 titik.
+- `components/home/SessionHistoryList.tsx` (baru) - daftar sesi dengan chip status ber-token, skor, dan tombol hapus sebagai sibling di luar `<Link>`.
+- `components/ui/score-trend-chart.tsx` (baru) - grafik SVG dua seri (Isi solid `--color-primary`, Bahasa dashed `--color-secondary`), domain 0-100, tooltip SVG-native, label tanggal format Indonesia.
+- `lib/score-trend.ts` (baru) - `createScoreTrendScale` (skala x/y dengan clamp 0-100) dan `formatScoreTrendDay` (format `id-ID`).
+- `tests/score-trend.test.ts` (baru) - 5 uji vitest untuk skala dan format tanggal.
+- `docs/EXECUTION_LOG.md` - entri ini.
+
+### UI Library yang Dipakai
+- HeroUI v3 (`@heroui/react`): `Alert`, `AlertDialog`, `Button`, `Card`, `Label`, `ListBox`, `ProgressBar`, `Select`, `Skeleton`, `Switch`, `ToggleButton`, `ToggleButtonGroup`.
+- Adaptasi `ui-libbrary/cult-ui`: `apps/www/registry/default/ui/analytics-chart.tsx` (`AnalyticsLineChart`) menjadi `components/ui/score-trend-chart.tsx`.
+- Ikon: `iconoir-react` (`GraphUp`, `Timer`, `Trash`, `Plus`, `Play`, `Refresh`, `Compass`, `Menu`, `Xmark`, `LogOut`).
+- Komponen dibutuhkan tetapi tidak tersedia: `spectrum-ui/chart-area-interactive` dan seluruh `spectrum-ui/app/registry/charts/*` (impor `recharts`, tidak terpasang dan tidak di allowlist); `spectrum-ui/auth-gate-modal` (impor `lucide-react`, `next-auth/react`, `@radix-ui/react-dialog`) — dilaporkan, tidak dibuat sendiri (`AI_RULES.md` §3.7).
+
+### Acceptance Evidence
+- `/home` menampilkan 5 state sesuai FR-HOME-FE-001: saat stub kosong (0 sesi) tampil kartu "Sesi pertama Anda belum dimulai" dengan CTA "Mulai Latihan Pertama" dan "Lihat Sesi Contoh" (terverifikasi via screenshot 1200px & 390px).
+- `/history` filter bahasa `Jepang` → daftar jadi kosong, pesan "Tidak ada sesi yang cocok dengan filter." + tombol "Reset Filter" tampil (terverifikasi via CDP: `AFTER: 0|EMPTYMSG`).
+- `/history` hapus sesi → `AlertDialog` "Hapus riwayat sesi?" muncul, konfirmasi "Hapus" menghapus baris dari daftar (terverifikasi: `DIALOG: DIALOG_OK`, jumlah baris 2 → 1).
+- `/settings` HeroUI `Select` Bahasa Target Default → memilih "Jerman (de-DE)" mengubah nilai trigger (terverifikasi: `VALUE: Jerman (de-DE)`), tanpa exception runtime.
+- Filter bahasa di `/history` dan `/settings` dirender `role="radiogroup"` + `role="radio"` + `aria-checked`, tanpa `aria-controls` menggantung.
+- Grafik tren skor: label sumbu tetap 10px (bukan ~5,5px) pada viewport mobile 390px; seri Isi/Bahasa memakai warna token DESIGN.
+- Audit grep: `lucide-react` = `0`; `<select` mentah = `0`; `<button` mentah tersisa hanya di modul di luar Batch 5 (`room/[sessionId]`, `setup`, `login`, `register`, `SupportingDocsList`, `EvaluationSplitPanel`); `robot-heads` hanya di `components/mascot/` (+ teks atribusi di `app/(public)/privacy/page.tsx`).
+
+### Verification
+- `npm run typecheck` - passed (`tsc --noEmit`, tanpa output).
+- `npm run lint` - passed (`eslint .`, tanpa error/warning).
+- `npm run build` - passed (Next.js 16.5.1 Turbopack, 15 rute).
+- `npm run test` - passed (vitest: 1 file, 5/5 test lulus).
+- Verifikasi visual headless Chrome (CDP, 390px / 768px / 1200px) untuk `/home`, `/history`, `/settings`; interaksi teruji: filter bahasa, popover `Select`, `AlertDialog` hapus sesi. Tidak ada exception runtime.
+- Audit `DESIGN.md`: 1 baris sempat korup (`web-font` → `eb-font`) di working tree dan sudah dipulihkan; `git diff -- DESIGN.md` kini kosong.
+
+### Skills dan Docs yang Dibaca
+- Docs: `AI_RULES.md` §3, §3.7, §5.1, §5.2; `DESIGN.md`; `docs/srs/fe/SRS_HOME_FE.md` §3-§8; `docs/srs/fe/SRS_SET_FE.md`; `docs/srs/fe/SRS_PROF_FE.md`; `docs/srs/be/SRS_HOME_BE.md`; `docs/EXECUTION_LOG.md` (EXEC-001…008); `AGENTS.md`; `node_modules/next/dist/docs/app/getting-started/server-and-client-components.md`.
+- Skill: `antislop-ui` (skala mobile chart, filter chips, badge dekoratif, motion).
+- Referensi library: `ui-libbrary/heroui/apps/docs/src/demos/en/{tabs,toggle-button-group,select,alert,progress-bar}/`, `node_modules/@heroui/styles/dist/components/{toggle-button-group,progress-bar,button}.css`, `node_modules/react-stately/dist/private/toggle/useToggleGroupState.mjs`.
+
+### Dampak ke Sisi Lain (kontrak/wiring)
+- Tidak ada perubahan kontrak DTO BE. `GET /api/sessions` kini dipanggil dengan parameter tambahan `limit` dan `cursor` sesuai kontrak `SRS_HOME_BE.md` (`limit` default 10, cursor berbasis `(created_at, id)`); bentuk respons `{ items, nextCursor }` tidak berubah.
+- `useSessionsHistory` mempertahankan signature `(userId, filters)` dan bentuk `data` datar sehingga konsumen `app/(app)/report/[sessionId]/page.tsx` tidak perlu diubah.
+- `useHomeSummary` kini benar-benar dipakai oleh `/home` (sebelumnya tidak ada konsumen FE untuk `API-HOME-001`), dan `useLanguageNotes` dipakai untuk 3 catatan teratas.
+- Sisi BE tetap `Pending`; seluruh data masih fixture stub (`USE_STUB_BE`), tidak ada klaim `Wired (live)`.
+
+### Known Issues / Next Step
+- Sisi BE belum ada sama sekali (`app/api/**` kosong, belum ada `lib/env.ts`, `lib/db/schema.ts`, `lib/domain/*`). Semua state UI di atas diverifikasi terhadap fixture stub, bukan data nyata.
+- `[ISI]` `TS-02`…`TS-10` di `docs/00_TECH_STACK.md` §1 belum diputuskan user (auth library, provider DB, provider LLM, UI kit, icon, validasi, extractor PDF/DOCX, akses Azure, cron).
+- Komponen `spectrum-ui/auth-gate-modal` tidak dapat dipakai (dependensi `lucide-react`, `next-auth/react`, `@radix-ui/react-dialog`) — dilaporkan sebagai gap, tidak diimplementasikan.
+- Warning dev-only `A PressResponder was rendered without a pressable child.` dari HeroUI v3 `Modal`/`AlertDialog` controlled masih muncul; kosmetik, sama seperti tercatat di EXEC-008.
+- `<button>` mentah tersisa di modul di luar Batch 5: `app/(app)/room/[sessionId]/page.tsx:204,228,342`, `app/(app)/setup/page.tsx:154`, `app/(public)/login/page.tsx:102`, `app/(public)/register/page.tsx:116`, `components/doc/SupportingDocsList.tsx:93`, `components/eval/EvaluationSplitPanel.tsx:169` — kandidat Batch 6.
+- Grafik tren skor hanya bisa di-hover dengan mouse; belum ada padanan fokus/keyboard untuk titik data (SVG murni). Tambahkan bila aksesibilitas grafik jadi prioritas.
+- `useSessionsHistory` belum memakai `placeholderData: keepPreviousData`, jadi berpindah filter menyebabkan sesaat skeleton berkedip.
+- `DESIGN.md` sempat korup di working tree (1 baris: `web-font` → `eb-font`) dan sudah dipulihkan; `git diff -- DESIGN.md` kini kosong, isi dokumen tidak diubah pada entri ini.
