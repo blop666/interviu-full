@@ -2,7 +2,7 @@
 
 **Versi:** 1.2 (15 Des 2026 — §3 & §4 disinkronkan dengan Batch 3 / `lib/env.ts`)
 **Tanggal:** 11 Desember 2026
-**Status:** **Keputusan tech stack sudah final** (14 Des 2026) dan dicatat sebagai ADR di `docs/EXECUTION_LOG.md` entri `EXEC-004`. Source code Batch 1–3 sudah terimplementasi dan gate-nya hijau (`EXEC-007` 26/26, `EXEC-008` 28/28, `EXEC-010` 20/20). Tabel environment variable §4 kini **sinkron dengan `lib/env.ts`** (27 variabel).
+**Status:** **Keputusan tech stack sudah final** (14 Des 2026) dan dicatat sebagai ADR di `docs/EXECUTION_LOG.md` entri `EXEC-004`. Source code Batch 1–3 sudah terimplementasi dan gate-nya hijau (`EXEC-007` 26/26, `EXEC-008` 28/28, `EXEC-010` 23/23). Tabel environment variable §4 kini **sinkron dengan `lib/env.ts`** (27 variabel).
 
 > Tanda `[ISI]` berarti belum diputuskan. Versi tepat ditulis saat scaffolding (`[verifikasi saat npm install]`); jangan menebak nomor versi.
 

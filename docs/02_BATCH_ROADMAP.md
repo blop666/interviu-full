@@ -15,7 +15,7 @@
 |---|---|---|---|---|
 | **1** | Fondasi (OPS, AUTH, DOC, PROF, JOB) | ✅ **LULUS** | gate **26/26** | `cffec6b` |
 | **2** | Alur demo utama (PLAN, INT, EVAL, REP, DEMO) | ✅ **LULUS** | gate **28/28** | `3d918bd` |
-| **3** | Suara dan maskot (SPCH + MASC FE) | ✅ **LULUS** | gate **20/20** | `EXEC-010` |
+| **3** | Suara dan maskot (SPCH + MASC FE) | ✅ **LULUS** | gate **23/23** | `EXEC-010` |
 | **4** | Retensi dan polesan (HOME, SET, CAR + SYS) | ⏳ menunggu | boleh paralel dengan Batch 3 | — |
 | **5** | Stretch (lintas modul) | ⏳ opsional | hanya bila waktu tersisa | — |
 
@@ -59,7 +59,7 @@ Batch 3 dan Batch 4 bisa dikerjakan **paralel** setelah Batch 2 lolos gate. Batc
 |---|---|---|---|---|---|
 | **1** | Fondasi | OPS, AUTH, DOC, PROF, JOB | 14 | `llm:smoke` hijau + login + upload CV + ekstrak profil + analisis lowongan | ✅ LULUS 26/26 |
 | **2** | Alur demo utama | PLAN, INT, EVAL, REP, DEMO | 13 | Wawancara teks 6 giliran + laporan + sesi contoh, tanpa suara | ✅ LULUS 28/28 |
-| **3** | Suara dan maskot | SPCH (+ MASC FE) | 2 | STT + TTS + pengucapan `en-US` bekerja | ✅ LULUS 20/20 |
+| **3** | Suara dan maskot | SPCH (+ MASC FE) | 2 | STT + TTS + pengucapan `en-US` bekerja | ✅ LULUS 23/23 |
 | **4** | Retensi dan polesan | HOME, SET, CAR (+ SYS) | 8 | Beranda, riwayat, hard delete, pengaturan privasi | ⏳ boleh paralel dgn Batch 3 |
 | **5** | Stretch | lintas modul | — | Tambahan opsional | ⏳ opsional |
 
@@ -474,7 +474,8 @@ kelalaian):
 [x] npm run test && lint && build → 0 error
 ```
 
-**Status: 20/20 hijau** (`docs/EXECUTION_LOG.md` entri `EXEC-010`).
+**Status: 23/23 hijau** - 20 pemeriksaan API + `npm run test` + `npm run
+lint` + `npm run build` (`docs/EXECUTION_LOG.md` entri `EXEC-010`).
 
 > Catatan: "Audio terdengar tenang (rate -10%, pitch -2%)" tetap cek
 > manual oleh tim - gate otomatis hanya bisa memastikan format dan

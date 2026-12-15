@@ -16,7 +16,7 @@
 |---|---|---|---|
 | 1 — Fondasi | OPS, AUTH, DOC, PROF, JOB | **LULUS** | gate 26/26 (`EXEC-007`) |
 | 2 — Alur Demo Utama | PLAN, INT, EVAL, REP, DEMO | **LULUS** | gate 28/28 (`EXEC-008`) |
-| 3 — Suara & Maskot | SPCH (+ MASC FE) | **LULUS** (bagian BE) | gate 20/20 (`EXEC-010`) |
+| 3 — Suara & Maskot | SPCH (+ MASC FE) | **LULUS** (bagian BE) | gate 23/23 (`EXEC-010`) |
 | 4 — Retensi & Polesan | HOME, SET, CAR (+ SYS) | **BERIKUTNYA** | boleh paralel |
 | 5 — Stretch | lintas modul | belum | hanya bila waktu tersisa |
 

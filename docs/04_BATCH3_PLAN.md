@@ -1,7 +1,7 @@
 # 04 - Rencana Batch 3: Suara (SPCH)
 
-**Status:** Selesai - gate 20/20 hijau (lihat `docs/EXECUTION_LOG.md` entri
-`EXEC-010`).
+**Status:** Selesai - gate **23/23** hijau (20 pemeriksaan API + test + lint +
+build; lihat `docs/EXECUTION_LOG.md` entri `EXEC-010`).
 **Tanggal:** 2026-12-15
 **Owner:** BE
 **SRS:** `docs/srs/be/SRS_SPCH_BE.md`, `docs/srs/fe/SRS_SPCH_FE.md`
@@ -299,7 +299,7 @@ dari route jawaban.
 
 ---
 
-## 9. Gate Keluar Batch 3 (20 pemeriksaan)
+## 9. Gate Keluar Batch 3 (20 pemeriksaan API + 3 pemeriksaan tooling)
 
 Jalankan:
 
@@ -332,7 +332,7 @@ GATE_BASE=http://localhost:3100 npm run gate:batch3
 | 20 | Rate limit TTS | 429 `RATE_LIMITED` (20/10 menit) |
 
 Tambahan: `npm run test`, `npm run lint`, `npm run build` harus hijau
-(dilewati bila memakai `--api-only`).
+(dilewati bila memakai `--api-only`). Total gate = **23/23**.
 
 Fixture audio: `tests/fixtures/sample-speech.webm` (WebM/Opus, 24 detik,
 Inggris, public domain - lihat `tests/fixtures/README.md`).
