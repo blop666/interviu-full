@@ -31,8 +31,8 @@ ke user — jangan menebak.
 | 3 — Suara & maskot (SPCH) | **LULUS** (bagian BE) | gate 23/23 (`EXEC-010`) |
 | 4 — Retensi & polesan (HOME, SET, CAR) | **LULUS** (bagian BE) | gate 26/26 (`EXEC-011`) |
 
-Commit lokal: Batch 1 = `cffec6b`, Batch 2 = `3d918bd`, Batch 3 = `8edb678`.
-Belum di-push ke
+Commit lokal: Batch 1 = `cffec6b`, Batch 2 = `3d918bd`, Batch 3 = `8edb678`,
+Batch 4 = `c10619c`. Belum di-push ke
 `origin` — push adalah keputusan pemilik repo, bukan default agent.
 
 ## Perintah yang sering dipakai

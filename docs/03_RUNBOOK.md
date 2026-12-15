@@ -21,7 +21,7 @@
 | 5 — Stretch | lintas modul | belum | hanya bila waktu tersisa |
 
 Commit lokal: Batch 1 = `cffec6b`, Batch 2 = `3d918bd`, Batch 3 = `8edb678`,
-Batch 4 = lihat `git log --oneline`. **Belum di-push** ke
+Batch 4 = `c10619c`. **Belum di-push** ke
 `origin` (`https://github.com/gloomsgluyy/interviu`) — push adalah keputusan
 pemilik repo, bukan default agent.
 

@@ -16,7 +16,7 @@
 | **1** | Fondasi (OPS, AUTH, DOC, PROF, JOB) | ✅ **LULUS** | gate **26/26** | `cffec6b` |
 | **2** | Alur demo utama (PLAN, INT, EVAL, REP, DEMO) | ✅ **LULUS** | gate **28/28** | `3d918bd` |
 | **3** | Suara dan maskot (SPCH + MASC FE) | ✅ **LULUS** | gate **23/23** | `EXEC-010` |
-| **4** | Retensi dan polesan (HOME, SET, CAR + SYS) | ✅ **LULUS** | gate **26/26** | `EXEC-011` |
+| **4** | Retensi dan polesan (HOME, SET, CAR + SYS) | ✅ **LULUS** | gate **26/26** | `c10619c` (`EXEC-011`) |
 | **5** | Stretch (lintas modul) | ⏳ opsional | hanya bila waktu tersisa | — |
 
 Detail entri: `docs/EXECUTION_LOG.md` entri `EXEC-006` (Batch 1), `EXEC-007`
