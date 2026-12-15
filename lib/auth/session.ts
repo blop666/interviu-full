@@ -175,10 +175,35 @@ export async function recordConsent(
 }
 
 export async function revokeConsent(userId: string): Promise<void> {
-  await db.insert(consents).values({
-    userId,
-    version: "revoked",
-    status: "revoked",
-    revokedAt: new Date(),
-  });
+  // K-9: baris consent terakhir DIPERBARUI, bukan disisipkan baris baru.
+  //
+  // `hasConsent()` membaca baris terbaru. Menyisipkan baris baru bisa
+  // menyisakan dua baris dengan `created_at` identik sehingga status jadi
+  // ambigu. Memperbarui satu baris membuat pencabutan deterministik.
+  //
+  // `version` **dipertahankan** supaya pengguna masih bisa melihat versi
+  // kebijakan yang pernah ia setujui.
+  const latest = await db
+    .select({ id: consents.id })
+    .from(consents)
+    .where(eq(consents.userId, userId))
+    .orderBy(desc(consents.createdAt))
+    .limit(1);
+
+  const row = latest[0];
+
+  if (!row) {
+    await db.insert(consents).values({
+      userId,
+      version: "revoked",
+      status: "revoked",
+      revokedAt: new Date(),
+    });
+    return;
+  }
+
+  await db
+    .update(consents)
+    .set({ status: "revoked", revokedAt: new Date(), updatedAt: new Date() })
+    .where(eq(consents.id, row.id));
 }

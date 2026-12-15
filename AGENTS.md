@@ -10,13 +10,14 @@ Supabase, satu pintu LLM, skor dihitung di kode.
 ## Baca ini dulu (jangan berasumsi isi dokumen)
 
 1. `docs/03_RUNBOOK.md` — **run book**: status batch, cara jalan, cara gate, gotcha.
-2. `docs/EXECUTION_LOG.md` — entri `EXEC-001`…`EXEC-010`: keputusan + alasan + bukti.
-3. `docs/00_SRS_INDEX.md` §5 — registri wiring 43 API ID + status `Verified`.
+2. `docs/EXECUTION_LOG.md` — entri `EXEC-001`…`EXEC-011`: keputusan + alasan + bukti.
+3. `docs/00_SRS_INDEX.md` §5 — registri wiring 44 API ID + status `Verified`.
 4. `docs/srs/be/<MODUL>_BE.md` — kontrak endpoint modul yang sedang dikerjakan.
 5. `docs/02_BATCH_ROADMAP.md` — urutan batch + gate keluar per batch.
 6. `docs/00_CODEBASE.md` — standar kode, kontrak API, jebakan driver DB.
 7. `docs/00_TECH_STACK.md` — TS-01…TS-13 + tabel environment variable.
 8. `docs/04_BATCH3_PLAN.md` — rencana Batch 3 + keputusan terkunci (K-1…K-4).
+9. `docs/05_BATCH4_PLAN.md` — rencana Batch 4 + keputusan terkunci (K-5…K-11).
 
 Aturan `AI_RULES.md` §1 tetap berlaku: kalau ada yang tidak terbaca, laporkan
 ke user — jangan menebak.
@@ -28,9 +29,10 @@ ke user — jangan menebak.
 | 1 — Fondasi (OPS, AUTH, DOC, PROF, JOB) | **LULUS** | gate 26/26 (`EXEC-007`) |
 | 2 — Alur demo utama (PLAN, INT, EVAL, REP, DEMO) | **LULUS** | gate 28/28 (`EXEC-008`) |
 | 3 — Suara & maskot (SPCH) | **LULUS** (bagian BE) | gate 23/23 (`EXEC-010`) |
-| 4 — Retensi & polesan (HOME, SET, CAR) | **BERIKUTNYA** | boleh paralel |
+| 4 — Retensi & polesan (HOME, SET, CAR) | **LULUS** (bagian BE) | gate 26/26 (`EXEC-011`) |
 
-Commit lokal: Batch 1 = `cffec6b`, Batch 2 = `3d918bd`. Belum di-push ke
+Commit lokal: Batch 1 = `cffec6b`, Batch 2 = `3d918bd`, Batch 3 = `8edb678`.
+Belum di-push ke
 `origin` — push adalah keputusan pemilik repo, bukan default agent.
 
 ## Perintah yang sering dipakai
@@ -43,10 +45,13 @@ GATE_BASE=http://localhost:3100 npm run gate:batch2 -- --api-only
 npm run speech:smoke                                          # pre-flight suara (~10 detik)
 GATE_BASE=http://localhost:3100 npm run gate:batch3           # gate suara Batch 3
 GATE_BASE=http://localhost:3100 npm run gate:batch3 -- --api-only
+GATE_BASE=http://localhost:3100 npm run gate:batch4           # gate retensi & privasi Batch 4
+GATE_BASE=http://localhost:3100 npm run gate:batch4 -- --api-only
 ```
 
 Timeout shell untuk gate minimal **1.500.000 ms**. Gate memakai user baru
-setiap run (kuota 3 sesi/hari + 40 panggilan AI/hari per user).
+setiap run (kuota 3 sesi/hari + 40 panggilan AI/hari per user). Gate Batch 4
+sekali saja memanggil LLM (saran karier).
 
 ## Larangan yang tidak bisa ditawar
 

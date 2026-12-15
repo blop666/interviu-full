@@ -19,5 +19,8 @@ export type UsageSummaryDTO = {
   sessionsLimit: number;
   aiCallsUsed: number;
   aiCallsLimit: number;
+  /** Detik audio suara yang terpakai hari ini (Batch 3). */
+  speechSecondsUsed: number;
+  speechSecondsLimit: number;
   demoOnly: boolean;
 };

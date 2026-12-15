@@ -52,6 +52,10 @@ Setelah login → /home
   - *Error:* `Alert` + tombol `"Coba Lagi"`.
   - *Success:* Ringkasan kuota (`tabular-nums`), maks 3 Catatan Bahasa Pribadi teratas, dan tombol mulai sesi baru (bila kuota habis → tawarkan `/contoh`).
 - **Query/Mutation:** `useHomeSummary()` (`staleTime: 30_000`).
+- **Catatan kontrak dari BE (`EXEC-011`, `CC-09`):** `data.quota` kini punya
+  2 field tambahan — `speechSecondsUsed` & `speechSecondsLimit` (kuota suara
+  harian). Perubahan aditif, field lama tidak berubah. FE boleh menampilkan
+  kuota suara sebagai baris keempat.
 - **Acceptance:** `AC-HOME-FE-001` — Tidak ada metrik palsu; seluruh modul utama terjangkau dari navigasi utama.
 
 ### FR-HOME-FE-002: Perkembangan Antar Sesi & Riwayat Paginated (Status: Pending)
@@ -63,6 +67,15 @@ Setelah login → /home
   - Tombol `"Muat Lebih Banyak"` saat `nextCursor !== null`.
   - Tombol hapus sesi memakai `AlertDialog` dan menjadi **sibling** di luar `<Link>` kartu (tidak ada nested interactive).
 - **Query/Mutation:** `useSessionsHistory(filters)`, `useDeleteSession()` (`retry: 0`, invalidate `queryKeys.sessions(userId)` & `queryKeys.homeSummary`).
+- **Catatan kontrak dari BE (`EXEC-011`, `CC-08`):** `GET /api/sessions`
+  memakai **cursor pagination**, bukan offset. Query:
+  `?cursor=<base64url>&limit=<1..30>&targetLang=<en-US|de-DE|ja-JP>&status=<draft|in_progress|completed|abandoned>`.
+  Respons: `{ "items": SessionListItemDTO[], "nextCursor": string | null }`.
+  `limit` default **10**, maksimum **30**. `limit` di luar rentang atau
+  cursor rusak → `400 VALIDATION_ERROR`. `SessionListItemDTO` adalah
+  **superset** `SessionSummaryDTO` (field lama tidak berubah; tambah
+  `contentScore` & `languageScore`). Tombol `"Muat Lebih Banyak"` memakai
+  `nextCursor` apa adanya sebagai nilai `cursor` berikutnya.
 - **Acceptance:** `AC-HOME-FE-002` — Tren skor dan riwayat tampil rapi di 360px & 1280px; hapus sesi memperbarui daftar.
 
 ---

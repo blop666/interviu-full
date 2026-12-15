@@ -23,7 +23,8 @@
     "speech:smoke": "tsx scripts/speech-smoke.ts",
     "gate:batch1": "tsx scripts/gate-batch1.ts",
     "gate:batch2": "tsx scripts/gate-batch2.ts",
-    "gate:batch3": "tsx scripts/gate-batch3.ts"
+    "gate:batch3": "tsx scripts/gate-batch3.ts",
+    "gate:batch4": "tsx scripts/gate-batch4.ts"
   },
   "dependencies": {
     "clsx": "^2.1.1",

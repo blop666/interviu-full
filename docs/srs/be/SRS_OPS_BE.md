@@ -1,6 +1,6 @@
 # SRS OPS — Backend
 **Modul:** Operasional (`OPS`) · **Feature PRD:** F-OPS-01—07 · **Versi:** 1.0
-**Implementation Status:** Implemented (Batch 1 - `EXEC-006`; verifikasi runtime tertunda karena `DATABASE_URL` + `LLM_API_KEY` belum diisi)
+**Implementation Status:** Implemented (Batch 1 - `EXEC-006`; gate **26/26** hijau `EXEC-007`)
 **SRS FE terkait:** `N/A` (tidak ada layar FE khusus; status kuota ditampilkan di `HOME`, status error di `SYS`)
 **Sumber kebenaran:** `01_PRD.md` §3.16, `00_PROJECT_CONTEXT.md` §6, `00_TECH_STACK.md` §4 & §8, `00_CODEBASE.md` §4 & §9
 

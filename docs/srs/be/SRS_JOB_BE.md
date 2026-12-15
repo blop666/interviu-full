@@ -1,6 +1,6 @@
 # SRS JOB — Backend
 **Modul:** Lowongan (`JOB`) · **Feature PRD:** F-JOB-01—05 · **Versi:** 1.0
-**Implementation Status:** Implemented (Batch 1 - `EXEC-006`; verifikasi runtime tertunda karena `DATABASE_URL` + `LLM_API_KEY` belum diisi)
+**Implementation Status:** Implemented (Batch 1 - `EXEC-006`; gate **26/26** hijau `EXEC-007`)
 **SRS FE terkait:** `docs/srs/fe/SRS_JOB_FE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.4 & §9, `00_PROJECT_CONTEXT.md` §5, `00_CODEBASE.md` §4 & §13
 

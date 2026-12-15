@@ -1,8 +1,32 @@
 # SRS SET — Backend
 **Modul:** Pengaturan dan Privasi (`SET`) · **Feature PRD:** F-SET-01—05 · **Versi:** 1.0
-**Implementation Status:** Pending
+**Implementation Status:** Implemented (Batch 4 - `EXEC-011`; gate 23/23 hijau)
 **SRS FE terkait:** `docs/srs/fe/SRS_SET_FE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.13 & §9, `00_PROJECT_CONTEXT.md` §5, `00_CODEBASE.md` §4 & §11
+
+> **Catatan implementasi Batch 4** (keputusan terkunci di
+> `docs/05_BATCH4_PLAN.md`):
+>
+> 1. **K-6 — Ekspor data jadi endpoint nyata.** `GET /api/me/export`
+>    (API ID baru `API-SET-005`) dibuat karena roadmap §7.3 mewajibkan
+>    `lib/privacy/export.ts`. Penambahan endpoint (bukan perubahan kontrak
+>    lama) dicatat sebagai *Contract Change* aditif di `EXECUTION_LOG`.
+>    Registri wiring naik dari 43 menjadi 44 API.
+> 2. **K-8 — Preferensi default tetap di tabel `profiles`.**
+>    `PATCH /api/me/settings` melakukan **upsert** baris profil bila
+>    profil belum ada (unique index `profiles_user_unique` membuat
+>    upsert ini aman tanpa migrasi). `name` & `preferredUiLang` tetap di
+>    `users`.
+> 3. **K-9 — Pencabutan persetujuan memperbarui baris consent terakhir**,
+>    bukan menyisipkan baris baru. `hasConsent()` membaca baris terbaru;
+>    menyisipkan baris baru bisa menyisakan dua baris dengan `created_at`
+>    identik sehingga status jadi ambigu. `version` kebijakan yang pernah
+>    disetujui **dipertahankan** supaya pengguna masih bisa melihat versi
+>    kebijakan yang ia setujui.
+> 4. **Hard delete** menghapus baris `users` (seluruh tabel anak cascade
+>    lewat `ON DELETE CASCADE`). `ai_runs.user_id` dan
+>    `audit_events.actor_id` menjadi `NULL` (`ON DELETE SET NULL`) sehingga
+>    jejak metadata tetap ada tanpa terhubung ke orangnya.
 
 ---
 
@@ -78,7 +102,8 @@ DELETE /api/me { confirmationText: "HAPUS" }
 ### API-SET-002: Perbarui Pengaturan Akun
 - **Method dan route:** `PATCH /api/me/settings`
 - **Auth/Role/Ownership:** Wajib login (`LEARNER`); `DEMO_JUDGE` ditolak `403 FORBIDDEN`.
-- **Request Body (`UpdateAccountRequest`):** `{ "name"?: string, "defaultTargetLang"?: string, "defaultMode"?: string }`
+- **Request Body (`UpdateAccountRequest`):** `{ "name"?: string, "defaultTargetLang"?: string, "defaultMode"?: string, "preferredUiLang"?: string }`
+- Minimal satu field harus dikirim; body kosong ditolak `400 VALIDATION_ERROR`.
 - **Response (`200 OK`):** `UserSettingsDTO`.
 - **Error mapping:** `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 FORBIDDEN`.
 
@@ -106,15 +131,46 @@ DELETE /api/me { confirmationText: "HAPUS" }
 ```
 - **Error mapping:** `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `403 FORBIDDEN` (`DEMO_JUDGE`).
 
+### API-SET-005: Ekspor Data Pengguna (Portabilitas Data)
+- **Method dan route:** `GET /api/me/export`
+- **Auth/Role/Ownership:** Wajib login; seluruh query di-scope `user_id = authorizedUserId`.
+- **Response (`200 OK` — `UserDataExport`):**
+```json
+{
+  "data": {
+    "exportedAt": "2026-12-15T12:00:00.000Z",
+    "account": { "id": "uuid", "email": "rani@example.com", "name": "Rani Putri" },
+    "consents": [],
+    "documents": [],
+    "profiles": [],
+    "jobPostings": [],
+    "languageNotes": [],
+    "sessions": [],
+    "turns": [],
+    "answers": [],
+    "evaluations": [],
+    "corrections": [],
+    "pronunciationResults": [],
+    "reports": [],
+    "aiRuns": []
+  },
+  "meta": { "requestId": "req_01J..." }
+}
+```
+- **Yang TIDAK ikut:** `password_hash`, token sesi, kunci API, dan isi
+  `ai_runs` (hanya metadata: komponen, model, token, latensi, status).
+- **Audit:** Catat `account.exported` ke `audit_events`.
+- **Error mapping:** `401 UNAUTHENTICATED`, `500 INTERNAL_ERROR`.
+
 ---
 
 ## 5. Functional Requirements
 
-### FR-SET-BE-001: Pengaturan Akun & Kelola Persetujuan (Status: Pending)
+### FR-SET-BE-001: Pengaturan Akun & Kelola Persetujuan (Status: Implemented)
 - **Feature:** F-SET-01, F-SET-04 · **Implements:** `API-SET-001`, `API-SET-002`, `API-SET-003`
 - **Acceptance:** `AC-SET-BE-001` — Pencabutan persetujuan langsung memblokir pembuatan sesi baru (`403 CONSENT_REQUIRED`).
 
-### FR-SET-BE-002: Hard Delete Transaksional & Redacted Audit (Status: Pending)
+### FR-SET-BE-002: Hard Delete Transaksional & Redacted Audit (Status: Implemented)
 - **Feature:** F-SET-03 · **Implements:** `API-SET-004`
 - **Acceptance:** `AC-SET-BE-002` — Setelah `DELETE /api/me`, query ke seluruh tabel milik `user_id` mengembalikan 0 baris dan cookie sesi terhapus.
 
@@ -130,9 +186,12 @@ Menggunakan tabel `users`, `profiles`, `consents`, dan `audit_events` yang sudah
 ```text
 types/settings.ts          # UserSettingsDTO, UpdateAccountRequest, DeleteAccountRequest
 lib/domain/settings.ts     # validasi UpdateAccount & confirmationText === "HAPUS"
+lib/privacy/export.ts      # ekspor seluruh data pengguna (tanpa passwordHash)
+lib/privacy/purge.ts       # hard delete akun + daftar tabel yang dibersihkan
 app/api/me/settings/route.ts
 app/api/me/consent/revoke/route.ts
 app/api/me/route.ts        # DELETE /api/me
+app/api/me/export/route.ts # GET /api/me/export
 ```
 
 ---
@@ -140,7 +199,10 @@ app/api/me/route.ts        # DELETE /api/me
 ## 8. Edge Cases, Checklist & Open Issues (`[ISI]`)
 - **Edge Cases:** Pengguna mencoba hard delete saat masih punya sesi `in_progress` (tetap berhasil via cascade); `ai_runs` tetap ada sebagai metadata anonim (`user_id` di-set `NULL` via `ON DELETE SET NULL`).
 - **Checklist Implementasi:**
-  - [ ] Integration test memverifikasi `DELETE /api/me` menghapus seluruh data pribadi di semua tabel terkait.
+  - [x] Gate Batch 4 memverifikasi `DELETE /api/me` mengosongkan 13 tabel milik pengguna.
+  - [x] Gate Batch 4 memverifikasi `ai_runs` & `audit_events` tetap ada dengan `user_id`/`actor_id` NULL.
+  - [x] Gate Batch 4 memverifikasi cookie sesi terhapus (akses berikutnya 401).
+  - [x] Ekspor data tidak pernah memuat `passwordHash` (unit test + gate).
 - **`[ISI]` F-SET-05 (Antarmuka Berbahasa Inggris):** Berprioritas `Low` (Batch 5 Stretch); default MVP adalah Bahasa Indonesia (`BR-SYS-001`).
 
 ---

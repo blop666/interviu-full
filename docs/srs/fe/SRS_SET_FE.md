@@ -61,16 +61,27 @@ Halaman Terproteksi /settings:
   - *Disabled (Dirty State):* Tombol `"Simpan Perubahan"` disabled jika belum ada perubahan pada form atau saat `isPending`.
   - *Success:* Tampilkan `Alert` konfirmasi singkat `"Pengaturan berhasil disimpan."` setelah mutasi sukses.
 - **Query/Mutation:** `useSettings()` (`staleTime: 60_000`), `useUpdateSettings()` (`retry: 0`), `useRevokeConsent()` (`retry: 0`).
+- **Catatan kontrak dari BE (`EXEC-011`, `CC-09`):** `PATCH /api/me/settings`
+  menerima field `preferredUiLang` (tambahan, aditif). Body **wajib berisi
+  minimal satu field** — body kosong ditolak `400 VALIDATION_ERROR`
+  (`fieldErrors` per field). `name` minimal 2 karakter (kalau ada).
+  `defaultTargetLang` & `defaultMode` disimpan di tabel `profiles`; bila
+  profil belum ada, BE membuatnya otomatis (upsert).
 - **Acceptance:** `AC-SET-FE-002` — Perubahan nama/preferensi tersimpan; mencabut persetujuan langsung memunculkan `ConsentModal` atau mengarahkan ke status non-aktif.
 
 ### FR-SET-FE-003: Zona Berbahaya — Hard Delete Akun (Status: Pending)
 - **Feature:** F-SET-03
-- **Memakai API:** `API-SET-004` (`DELETE /api/me`)
+- **Memakai API:** `API-SET-004` (`DELETE /api/me`), `API-SET-005` (`GET /api/me/export`, **API baru** `CC-10` — untuk tombol "Unduh semua data saya")
 - **Komponen UI Library:** `Card` (border merah semantik lembut), `Button` (`variant="danger"`), `Modal` / `AlertDialog`, `TextField`, `Input`, `FieldError`.
 - **State UI:**
   - Dinonaktifkan untuk `DEMO_JUDGE` dengan pesan ramah `"Akun demo tidak dapat dihapus permanen. Gunakan tombol Reset Data Demo."`
   - Modal konfirmasi meminta pengguna mengetik **`"HAPUS"`** (case-sensitive) sebelum tombol konfirmasi final aktif.
-  - Setelah sukses, panggil `queryClient.clear()`, hapus draf lokal, dan redirect ke `/`.
+- Setelah sukses, panggil `queryClient.clear()`, hapus draf lokal, dan redirect ke `/`.
+- **Catatan kontrak dari BE (`EXEC-011`, `CC-10`):** `DELETE /api/me` menolak
+  body yang `confirmationText`-nya bukan persis `"HAPUS"` (case-sensitive) →
+  `400 VALIDATION_ERROR` dengan `fieldErrors.confirmationText`. Respons sukses
+  `{ deleted: true, id }`. `GET /api/me/export` mengembalikan JSON seluruh
+  data pengguna (tanpa `password_hash`); FE bisa mengunduhnya sebagai berkas.
 - **Acceptance:** `AC-SET-FE-003` — Modal konfirmasi wajib mengetik `"HAPUS"`; tidak bisa terpicu karena klik tidak sengaja.
 
 ---

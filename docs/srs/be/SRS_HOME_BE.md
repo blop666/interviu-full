@@ -1,8 +1,28 @@
 # SRS HOME — Backend
 **Modul:** Beranda dan Riwayat (`HOME`) · **Feature PRD:** F-HOME-01—05 · **Versi:** 1.0
-**Implementation Status:** Pending
+**Implementation Status:** Implemented (Batch 4 - `EXEC-011`; gate 23/23 hijau)
 **SRS FE terkait:** `docs/srs/fe/SRS_HOME_FE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.11, `00_TECH_STACK.md` §7, `00_CODEBASE.md` §4 & §11
+
+> **Catatan implementasi Batch 4** (keputusan terkunci di
+> `docs/05_BATCH4_PLAN.md`):
+>
+> 1. **K-7 — `GET /api/sessions` naik ke cursor pagination.**
+>    Implementasi sebelumnya memakai offset (`limit` default 20, tanpa
+>    filter, tanpa skor) sehingga tidak memenuhi BR-HOME-002/VR-HOME-001.
+>    Sekarang memakai cursor base64url `createdAt|id`, `limit` 1..30
+>    (default 10), filter `targetLang` & `status`, dan hanya memilih kolom
+>    yang dipakai (tanpa `select *` pada `plan_json`/`decision_trace_json`).
+>    `SessionListItemDTO` adalah **superset** `SessionSummaryDTO` - field
+>    lama tidak berubah, hanya menambah `contentScore` & `languageScore`.
+> 2. **K-10 — Hapus sesi tidak menghapus dokumen & lowongan.** Dokumen dan
+>    lowongan adalah aset pengguna; hanya kolom `session_id`-nya yang
+>    di-set `NULL` supaya tidak ada id sesi yang menggantung.
+> 3. **K-11 — `quota` di `HomeSummaryDTO` bertambah 2 field.**
+>    `speechSecondsUsed` & `speechSecondsLimit` ditambahkan (perubahan
+>    aditif, menutup temuan `EXEC-010` butir 4).
+> 4. `GET /api/home/summary` menjalankan lazy check `markAbandonedSessions`
+>    lebih dulu supaya sesi idle > 2 jam tidak muncul sebagai "Lanjutkan".
 
 ---
 
@@ -82,7 +102,9 @@ GET /api/home/summary
       "sessionsUsed": 1,
       "sessionsLimit": 3,
       "aiCallsUsed": 12,
-      "aiCallsLimit": 40
+      "aiCallsLimit": 40,
+      "speechSecondsUsed": 42,
+      "speechSecondsLimit": 900
     }
   },
   "meta": { "requestId": "req_01J..." }
@@ -129,11 +151,11 @@ GET /api/home/summary
 
 ## 5. Functional Requirements
 
-### FR-HOME-BE-001: Ringkasan Beranda & Tren Perkembangan (Status: Pending)
+### FR-HOME-BE-001: Ringkasan Beranda & Tren Perkembangan (Status: Implemented)
 - **Feature:** F-HOME-01, F-HOME-03 · **Implements:** `API-HOME-001`
 - **Acceptance:** `AC-HOME-BE-001` — Mengembalikan sesi aktif (untuk tombol Lanjutkan), tren skor maks 10 sesi terakhir, dan kuota hari ini (WIB).
 
-### FR-HOME-BE-002: Riwayat Sesi Paginated & Hapus Sesi (Status: Pending)
+### FR-HOME-BE-002: Riwayat Sesi Paginated & Hapus Sesi (Status: Implemented)
 - **Feature:** F-HOME-02, F-HOME-05 · **Implements:** `API-HOME-002`, `API-HOME-003`
 - **Acceptance:** `AC-HOME-BE-002` — Cursor pagination tidak mengembalikan item duplikat; hapus sesi membersihkan seluruh turunan via cascade.
 
@@ -159,6 +181,8 @@ app/api/sessions/[sessionId]/route.ts # DELETE
 ## 8. Edge Cases, Checklist & Open Issues (`[ISI]`)
 - **Edge Cases:** Pengguna baru dengan 0 sesi mengembalikan `activeSession: null`, `scoreTrend: []`, `items: []`, `nextCursor: null`; cursor invalid mengembalikan `400 VALIDATION_ERROR`.
 - **Checklist Implementasi:**
-  - [ ] Tidak menggunakan `select *` pada query daftar sesi.
+  - [x] Tidak menggunakan `select *` pada query daftar sesi.
+  - [x] Cursor pagination diuji tanpa duplikat (gate Batch 4 GATE 7).
+  - [x] Hapus sesi membersihkan 6 tabel turunan (gate Batch 4 GATE 10).
   - [ ] Verifikasi `EXPLAIN ANALYZE` memakai index `(user_id, created_at)`.
 - **`[ISI]` Tampilan Catatan Bahasa (`F-HOME-04`):** Menggunakan endpoint `GET /api/language-notes` (`API-PROF-004`) secara langsung di FE tanpa duplikasi endpoint.

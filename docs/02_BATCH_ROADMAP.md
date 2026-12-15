@@ -1,6 +1,6 @@
 # InterviU — Roadmap Implementasi Backend per Batch
 
-**Status:** Living document — Batch 1, 2 & 3 **SELESAI** (gate hijau), Batch 4 **berikutnya**
+**Status:** Living document — Batch 1, 2, 3 & 4 **SELESAI** (gate hijau), Batch 5 **opsional**
 **Tanggal:** 15 Desember 2026
 **Sumber:** `docs/00_SRS_INDEX.md` §5–§7 · `docs/00_TECH_STACK.md` (TS-01…TS-13) · `docs/00_CODEBASE.md` · 14 SRS Backend di `docs/srs/be/` · `docs/01_PRD.md`
 **Pemakai:** BE Agent (urutan pengerjaan) · FE Agent (meny anticipating kontrak yang akan tiba)
@@ -16,15 +16,16 @@
 | **1** | Fondasi (OPS, AUTH, DOC, PROF, JOB) | ✅ **LULUS** | gate **26/26** | `cffec6b` |
 | **2** | Alur demo utama (PLAN, INT, EVAL, REP, DEMO) | ✅ **LULUS** | gate **28/28** | `3d918bd` |
 | **3** | Suara dan maskot (SPCH + MASC FE) | ✅ **LULUS** | gate **23/23** | `EXEC-010` |
-| **4** | Retensi dan polesan (HOME, SET, CAR + SYS) | ⏳ menunggu | boleh paralel dengan Batch 3 | — |
+| **4** | Retensi dan polesan (HOME, SET, CAR + SYS) | ✅ **LULUS** | gate **26/26** | `EXEC-011` |
 | **5** | Stretch (lintas modul) | ⏳ opsional | hanya bila waktu tersisa | — |
 
 Detail entri: `docs/EXECUTION_LOG.md` entri `EXEC-006` (Batch 1), `EXEC-007`
 (gate Batch 1 + perbaikan), `EXEC-008` (Batch 2), `EXEC-009` (run book +
-penutupan dokumentasi), `EXEC-010` (Batch 3 - suara). Cara menjalankan:
-`docs/03_RUNBOOK.md`.
+penutupan dokumentasi), `EXEC-010` (Batch 3 - suara), `EXEC-011` (Batch 4 -
+retensi & privasi). Cara menjalankan: `docs/03_RUNBOOK.md`.
 
-Rencana dan keputusan Batch 3 ada di `docs/04_BATCH3_PLAN.md`.
+Rencana dan keputusan Batch 3 ada di `docs/04_BATCH3_PLAN.md`; Batch 4 di
+`docs/05_BATCH4_PLAN.md`.
 
 > Commit di atas masih **lokal** — belum di-push ke
 > `origin` (`https://github.com/gloomsgluyy/interviu`). Push adalah keputusan
@@ -60,10 +61,10 @@ Batch 3 dan Batch 4 bisa dikerjakan **paralel** setelah Batch 2 lolos gate. Batc
 | **1** | Fondasi | OPS, AUTH, DOC, PROF, JOB | 14 | `llm:smoke` hijau + login + upload CV + ekstrak profil + analisis lowongan | ✅ LULUS 26/26 |
 | **2** | Alur demo utama | PLAN, INT, EVAL, REP, DEMO | 13 | Wawancara teks 6 giliran + laporan + sesi contoh, tanpa suara | ✅ LULUS 28/28 |
 | **3** | Suara dan maskot | SPCH (+ MASC FE) | 2 | STT + TTS + pengucapan `en-US` bekerja | ✅ LULUS 23/23 |
-| **4** | Retensi dan polesan | HOME, SET, CAR (+ SYS) | 8 | Beranda, riwayat, hard delete, pengaturan privasi | ⏳ boleh paralel dgn Batch 3 |
+| **4** | Retensi dan polesan | HOME, SET, CAR (+ SYS) | 9 | Beranda, riwayat, hard delete, pengaturan privasi, ekspor data, saran karier | ✅ LULUS 26/26 |
 | **5** | Stretch | lintas modul | — | Tambahan opsional | ⏳ opsional |
 
-Total 37 endpoint inti + 6 endpoint batch 4/5 = **43 API** sesuai registri wiring `docs/00_SRS_INDEX.md` §5.
+Total 37 endpoint inti + 7 endpoint batch 4 = **44 API** sesuai registri wiring `docs/00_SRS_INDEX.md` §5 (naik dari 43 karena `API-SET-005` = `GET /api/me/export` ditambahkan pada Batch 4 untuk portabilitas data).
 
 ---
 
@@ -495,6 +496,9 @@ lint` + `npm run build` (`docs/EXECUTION_LOG.md` entri `EXEC-010`).
 
 ## 7. Batch 4 — Retensi dan Polesan
 
+**Status:** **LULUS** — gate **26/26 hijau** (`EXEC-011`), 15 Des 2026.
+Rencana rinci + keputusan terkunci: `docs/05_BATCH4_PLAN.md`.
+
 ### 7.1 Tujuan
 
 Beranda, riwayat, pengaturan, privasi, hard delete, dan arah karier. Modul yang membuat pengguna **kembali** — sering diabaikan di demo, tapi penentu nilai produk untuk anak SMK yang belajar berulang.
@@ -503,6 +507,7 @@ Beranda, riwayat, pengaturan, privasi, hard delete, dan arah karier. Modul yang 
 
 - Batch 2 lolos gate. **[TERPENUHI]** — 28/28 hijau (`EXEC-008`), commit `3d918bd`.
   Batch 3 boleh belum selesai (tidak ada ketergantungan).
+- Batch 3 lolos gate. **[TERPENUHI]** — 23/23 hijau (`EXEC-010`).
 
 ### 7.3 Deliverable per File
 
@@ -514,6 +519,7 @@ Beranda, riwayat, pengaturan, privasi, hard delete, dan arah karier. Modul yang 
 | `app/api/me/settings/route.ts` | API-SET-001 (GET), API-SET-002 (PATCH) |
 | `app/api/me/consent/revoke/route.ts` | API-SET-003 — cabut persetujuan, hentikan akses AI |
 | `app/api/me/route.ts` | API-SET-004 — **hard delete** user + seluruh cascade |
+| `app/api/me/export/route.ts` | **API-SET-005 (baru)** — ekspor seluruh data pengguna untuk halaman Privasi |
 | `lib/career/suggestions.ts` | Saran karier dari profil CV (bukan lowongan eksternal) |
 | `app/api/career/suggestions/route.ts` | API-CAR-001 |
 | `lib/privacy/export.ts` | Ekspor semua data user (JSON) untuk halaman Privasi |
@@ -524,16 +530,20 @@ Beranda, riwayat, pengaturan, privasi, hard delete, dan arah karier. Modul yang 
 ### 7.4 Gate Keluar Batch 4
 
 ```text
-[ ] GET  /api/home/summary       → 200, memuat sesi terbaru + kuota hari ini + catatan bahasa
-[ ] GET  /api/sessions           → 200, cursor pagination, hanya milik user
-[ ] DELETE /api/sessions/[id]    → 200, semua data sesi hilang (cascade)
-[ ] GET  /api/me/settings        → 200
-[ ] PATCH /api/me/settings      → 200, tersimpan
-[ ] POST /api/me/consent/revoke  → 200, setelahnya endpoint AI → 403 CONSENT_REQUIRED
-[ ] DELETE /api/me               → 200, user + semua data hilang (hard delete)
-[ ] Akses data user lain → 404 NOT_FOUND (bukan 403)
-[ ] npm run lint && build → 0 error
+[x] GET  /api/home/summary       → 200, memuat sesi terbaru + kuota hari ini + catatan bahasa
+[x] GET  /api/sessions           → 200, cursor pagination, hanya milik user
+[x] DELETE /api/sessions/[id]    → 200, semua data sesi hilang (cascade)
+[x] GET  /api/me/settings        → 200
+[x] PATCH /api/me/settings      → 200, tersimpan
+[x] POST /api/me/consent/revoke  → 200, setelahnya endpoint AI → 403 CONSENT_REQUIRED
+[x] DELETE /api/me               → 200, user + semua data hilang (hard delete)
+[x] Akses data user lain → 404 NOT_FOUND (bukan 403)
+[x] npm run lint && build → 0 error
 ```
+
+Rincian 23 pemeriksaan API + `test`/`lint`/`build` ada di
+`docs/05_BATCH4_PLAN.md` §7 dan dijalankan lewat
+`GATE_BASE=http://localhost:3100 npm run gate:batch4`.
 
 ### 7.5 Risiko Batch 4
 
@@ -641,7 +651,7 @@ Salin untuk tiap batch baru:
 
 | Dokumen | Dipakai untuk |
 |---|---|
-| `docs/00_SRS_INDEX.md` §5, §6, §7 | Registri 43 API, prioritas batch, aturan status |
+| `docs/00_SRS_INDEX.md` §5, §6, §7 | Registri 44 API, prioritas batch, aturan status |
 | `docs/00_TECH_STACK.md` | TS-01…TS-13, allowlist package, env var |
 | `docs/00_CODEBASE.md` | Struktur folder, konvensi nama, envelope API |
 | `docs/srs/be/*.md` (14 berkas) | Sumber kebenaran tiap endpoint |

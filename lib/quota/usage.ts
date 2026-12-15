@@ -157,6 +157,9 @@ export type UsageSummary = {
   sessionsLimit: number;
   aiCallsUsed: number;
   aiCallsLimit: number;
+  /** Detik audio suara yang terpakai hari ini (Batch 3). */
+  speechSecondsUsed: number;
+  speechSecondsLimit: number;
   demoOnly: boolean;
 };
 
@@ -165,10 +168,12 @@ export async function getUsageSummary(userId: string): Promise<UsageSummary> {
   const rows = await db.execute<{
     sessions_count: number;
     ai_calls_count: number;
+    speech_seconds: number;
   }>(sql`
     SELECT
       COALESCE(sessions_count, 0) AS sessions_count,
-      COALESCE(ai_calls_count, 0) AS ai_calls_count
+      COALESCE(ai_calls_count, 0) AS ai_calls_count,
+      COALESCE(speech_seconds, 0) AS speech_seconds
     FROM usage_counters
     WHERE scope_key = ${userId} AND date_wib = ${dateWib}
   `);
@@ -181,6 +186,8 @@ export async function getUsageSummary(userId: string): Promise<UsageSummary> {
     sessionsLimit: env.QUOTA_SESSIONS_PER_DAY,
     aiCallsUsed: row?.ai_calls_count ?? 0,
     aiCallsLimit: env.QUOTA_AI_CALLS_PER_DAY,
+    speechSecondsUsed: row?.speech_seconds ?? 0,
+    speechSecondsLimit: env.QUOTA_USER_SPEECH_SECONDS_PER_DAY,
     demoOnly: env.DEMO_ONLY,
   };
 }

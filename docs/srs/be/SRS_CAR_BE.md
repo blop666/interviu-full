@@ -1,8 +1,27 @@
 # SRS CAR — Backend
 **Modul:** Arah Karier (`CAR`) · **Feature PRD:** F-CAR-01—03 · **Versi:** 1.0
-**Implementation Status:** Pending
+**Implementation Status:** Implemented (Batch 4 - `EXEC-011`; gate 23/23 hijau)
 **SRS FE terkait:** `docs/srs/fe/SRS_CAR_FE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.12 & §9, `00_PROJECT_CONTEXT.md` §2, `00_CODEBASE.md` §4
+
+> **Catatan implementasi Batch 4** (keputusan terkunci di
+> `docs/05_BATCH4_PLAN.md`):
+>
+> 1. **K-11 — `matchedFacts` difilter di kode (R-12).** Model sering
+>    menulis fakta yang sebenarnya tidak ada di CV (mis. "pengalaman
+>    tim"). Setiap kutipan fakta dicocokkan per token dengan daftar fakta
+>    profil kanonik; yang tidak cocok **dibuang**, dan teks yang
+>    dipakai adalah **fakta asli profil**, bukan teks model. Saran tanpa
+>    fakta yang cocok ikut dibuang.
+> 2. **Minimal 2 saran.** Bila setelah difilter tersisa < 2 saran,
+>    keluaran dianggap tidak valid -> gateway mencoba model fallback ->
+>    `502 EVALUATION_INVALID_OUTPUT`.
+> 3. **Satu pintu LLM.** Modul `CAR` hanya boleh memanggil
+>    `runStructuredJson()` dari `lib/providers/llm/gateway.ts`. Prompt
+>    memakai `wrapUntrusted` supaya isi CV diperlakukan sebagai data,
+>    bukan instruksi.
+> 4. Rate limit 10 permintaan / 10 menit per pengguna; `id` dan
+>    `rationaleId` saran dibuat di kode (bukan dari model).
 
 ---
 
@@ -100,7 +119,7 @@ Kontrak envelope standar: `ApiSuccess<T>` (`{ data, meta: { requestId } }`) dan 
 
 ## 5. Functional Requirements
 
-### FR-CAR-BE-001: Rekomendasi Arah Karier Berbasis CV (Status: Pending)
+### FR-CAR-BE-001: Rekomendasi Arah Karier Berbasis CV (Status: Implemented)
 - **Feature:** F-CAR-01, F-CAR-02, F-CAR-03 · **Implements:** `API-CAR-001`
 - **Acceptance:** `AC-CAR-BE-001` — Mengembalikan 2–3 saran peran beserta `matchedFacts` dari CV, `sampleJobSummary`, dan `disclaimerId`.
 
@@ -116,6 +135,7 @@ Tidak memerlukan tabel baru (hasil saran bersifat *stateless* dan dipakai langsu
 ```text
 types/career.ts            # CareerSuggestionsDTO, CareerSuggestionItem, CareerSuggestionsRequest
 lib/domain/career.ts       # validasi CareerSuggestionsRequest & output schema 2..3 item
+lib/career/suggestions.ts  # orkestrasi: facts -> prompt -> LLM -> sanitasi DTO
 lib/prompts/career-suggestions.ts
 app/api/career/suggestions/route.ts
 ```
@@ -125,8 +145,10 @@ app/api/career/suggestions/route.ts
 ## 8. Edge Cases, Checklist & Open Issues (`[ISI]`)
 - **Edge Cases:** Profil dengan `skills: []` dan `experiences: []` (hanya `education`) tetap menghasilkan minimal 2 saran posisi magang/pemula yang jujur berbasis jurusan pendidikan tanpa mengarang skill.
 - **Checklist Implementasi:**
-  - [ ] Tidak ada pemanggilan LLM langsung di luar `lib/providers/llm/gateway.ts`.
-  - [ ] `sampleJobSummary` selalu memenuhi syarat minimal 30 karakter milik `VR-JOB-001`.
+  - [x] Tidak ada pemanggilan LLM langsung di luar `lib/providers/llm/gateway.ts`.
+  - [x] `sampleJobSummary` selalu memenuhi syarat minimal 30 karakter milik `VR-JOB-001`.
+  - [x] `matchedFacts` difilter terhadap fakta profil di kode (unit test + gate Batch 4 GATE 15).
+  - [x] Disclaimer "bukan tes bakat" selalu menyertai respons.
 - **Open Issues:** Tidak ada open issue khusus; bergantung pada `LLMProvider` (`OPS`).
 
 ---

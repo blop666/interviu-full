@@ -58,22 +58,22 @@ Rute dan prefix API bersifat `USULAN`; BE SRS menetapkan yang final. Kode layar 
 
 | No | Modul | SRS FE | SRS BE | Feature PRD | Rute FE | Prefix API (usulan) | Status FE | Status BE |
 |---:|---|---|---|---|---|---|---|---|
-| 01 | Akun dan Privasi | `SRS_AUTH_FE.md` | `SRS_AUTH_BE.md` | F-AUTH-01—08 | `/login`, `/register` | `/api/auth/*` | Pending | Pending |
-| 02 | Dokumen | `SRS_DOC_FE.md` | `SRS_DOC_BE.md` | F-DOC-01—06 | `/setup` | `/api/documents` | Pending | Pending |
-| 03 | Profil dan Memori | `SRS_PROF_FE.md` | `SRS_PROF_BE.md` | F-PROF-01—06 | `/understand/[sessionId]` | `/api/profile` | Pending | Pending |
-| 04 | Lowongan | `SRS_JOB_FE.md` | `SRS_JOB_BE.md` | F-JOB-01—05 | `/setup`, `/understand/[sessionId]` | `/api/job-postings` | Pending | Pending |
-| 05 | Rencana dan Briefing | `SRS_PLAN_FE.md` | `SRS_PLAN_BE.md` | F-PLAN-01—06 | `/understand/[sessionId]`, `/briefing/[sessionId]` | `/api/sessions/[id]/plan` | Pending | Pending |
-| 06 | Ruang Wawancara | `SRS_INT_FE.md` | `SRS_INT_BE.md` | F-INT-01—09 | `/room/[sessionId]` | `/api/sessions`, `/api/sessions/[id]/turns` | Pending | Pending |
+| 01 | Akun dan Privasi | `SRS_AUTH_FE.md` | `SRS_AUTH_BE.md` | F-AUTH-01—08 | `/login`, `/register` | `/api/auth/*` | Pending | **Verified** (`EXEC-007`) |
+| 02 | Dokumen | `SRS_DOC_FE.md` | `SRS_DOC_BE.md` | F-DOC-01—06 | `/setup` | `/api/documents` | Pending | **Verified** (`EXEC-007`) |
+| 03 | Profil dan Memori | `SRS_PROF_FE.md` | `SRS_PROF_BE.md` | F-PROF-01—06 | `/understand/[sessionId]` | `/api/profile` | Pending | **Verified** (`EXEC-007`) |
+| 04 | Lowongan | `SRS_JOB_FE.md` | `SRS_JOB_BE.md` | F-JOB-01—05 | `/setup`, `/understand/[sessionId]` | `/api/job-postings` | Pending | **Verified** (`EXEC-007`) |
+| 05 | Rencana dan Briefing | `SRS_PLAN_FE.md` | `SRS_PLAN_BE.md` | F-PLAN-01—06 | `/understand/[sessionId]`, `/briefing/[sessionId]` | `/api/sessions/[id]/plan` | Pending | **Verified** (`EXEC-008`) |
+| 06 | Ruang Wawancara | `SRS_INT_FE.md` | `SRS_INT_BE.md` | F-INT-01—09 | `/room/[sessionId]` | `/api/sessions`, `/api/sessions/[id]/turns` | Pending | **Verified** (`EXEC-008`) |
 | 07 | Suara | `SRS_SPCH_FE.md` | `SRS_SPCH_BE.md` | F-SPCH-01—08 | tertanam | `/api/speech/*` | Pending | **Verified** (`EXEC-010`) |
 | 08 | Maskot | `SRS_MASC_FE.md` | `SRS_MASC_BE.md` | F-MASC-01—07 | tertanam | N/A (isyarat `delivery` didefinisikan di INT BE) | Pending | N/A |
-| 09 | Penilaian | `SRS_EVAL_FE.md` | `SRS_EVAL_BE.md` | F-EVAL-01—08 | tertanam | `/api/answers/[id]/evaluation` | Pending | Pending |
-| 10 | Laporan dan Review | `SRS_REP_FE.md` | `SRS_REP_BE.md` | F-REP-01—07 | `/report/[sessionId]` | `/api/sessions/[id]/report` | Pending | Pending |
-| 11 | Beranda dan Riwayat | `SRS_HOME_FE.md` | `SRS_HOME_BE.md` | F-HOME-01—05 | `/home`, `/history` | `/api/sessions`, `/api/language-notes` | Pending | Pending |
-| 12 | Arah Karier | `SRS_CAR_FE.md` | `SRS_CAR_BE.md` | F-CAR-01—03 | `/career` | `/api/career` | Pending | Pending |
-| 13 | Pengaturan dan Privasi | `SRS_SET_FE.md` | `SRS_SET_BE.md` | F-SET-01—05 | `/privacy`, `/settings` | `/api/me/*` | Pending | Pending |
+| 09 | Penilaian | `SRS_EVAL_FE.md` | `SRS_EVAL_BE.md` | F-EVAL-01—08 | tertanam | `/api/answers/[id]/evaluation` | Pending | **Verified** (`EXEC-008`) |
+| 10 | Laporan dan Review | `SRS_REP_FE.md` | `SRS_REP_BE.md` | F-REP-01—07 | `/report/[sessionId]` | `/api/sessions/[id]/report` | Pending | **Verified** (`EXEC-008`) |
+| 11 | Beranda dan Riwayat | `SRS_HOME_FE.md` | `SRS_HOME_BE.md` | F-HOME-01—05 | `/home`, `/history` | `/api/sessions`, `/api/language-notes` | Pending | **Verified** (`EXEC-011`) |
+| 12 | Arah Karier | `SRS_CAR_FE.md` | `SRS_CAR_BE.md` | F-CAR-01—03 | `/career` | `/api/career` | Pending | **Verified** (`EXEC-011`) |
+| 13 | Pengaturan dan Privasi | `SRS_SET_FE.md` | `SRS_SET_BE.md` | F-SET-01—05 | `/privacy`, `/settings` | `/api/me/*` | Pending | **Verified** (`EXEC-011`) |
 | 14 | Sistem | `SRS_SYS_FE.md` | `SRS_SYS_BE.md` | F-SYS-01—04 | 404, error, modal | N/A (memakai kode galat bersama) | Pending | N/A |
-| 15 | Demo dan Juri | `SRS_DEMO_FE.md` | `SRS_DEMO_BE.md` | F-DEMO-01—04 | `/contoh` | `/api/demo/*` | Pending | Pending |
-| 16 | Operasional | `SRS_OPS_FE.md` | `SRS_OPS_BE.md` | F-OPS-01—07 | N/A | `/api/health`, `/api/usage` | N/A | Pending |
+| 15 | Demo dan Juri | `SRS_DEMO_FE.md` | `SRS_DEMO_BE.md` | F-DEMO-01—04 | `/contoh` | `/api/demo/*` | Pending | **Verified** (`EXEC-008`) |
+| 16 | Operasional | `SRS_OPS_FE.md` | `SRS_OPS_BE.md` | F-OPS-01—07 | N/A | `/api/health`, `/api/usage` | N/A | **Verified** (`EXEC-007`) |
 
 Berkas bertanda `N/A` tidak perlu dibuat selama memang tidak ada pekerjaan di sisi tersebut; bila ternyata ada, ubah status dan buat berkasnya.
 
@@ -85,13 +85,17 @@ Lokasi berkas: `docs/srs/be/` (Backend) dan `docs/srs/fe/` (Frontend).
 
 Satu baris per API ID. Diisi oleh agent BE saat mendefinisikan endpoint dan diperbarui oleh kedua agent saat menyambungkan. Daftar periksa wiring ada di `00_CODEBASE.md` §3.5.
 
+Jumlah API ID terdaftar: **44** (43 dari Batch 1-3 + `API-SET-005` yang
+ditambahkan pada Batch 4 untuk portabilitas data — lihat `EXECUTION_LOG`
+entri `EXEC-011`).
+
 | API ID | Method dan Route | SRS BE (FR) | SRS FE (FR) | Hook FE | DTO (`types/`) | Wiring | Catatan |
 |---|---|---|---|---|---|---|---|
 | `API-OPS-001` | `GET /api/health` | `FR-OPS-BE-004` | — | — | `HealthDTO` | Verified | Publik |
 | `API-OPS-002` | `GET /api/usage` | `FR-OPS-BE-003` | `FR-HOME-FE-001` | `use-home` | `UsageSummaryDTO` | Verified | Kuota WIB |
 | `API-AUTH-001` | `POST /api/auth/register` | `FR-AUTH-BE-001` | `FR-AUTH-FE-002` | `use-auth` | `RegisterRequest`, `AuthUserResponse` | Verified | + Consent |
 | `API-AUTH-002` | `POST /api/auth/login` | `FR-AUTH-BE-001` | `FR-AUTH-FE-001` | `use-auth` | `LoginRequest`, `AuthUserResponse` | Verified | — |
-| `API-AUTH-003` | `POST /api/auth/demo` | `FR-AUTH-BE-004` | `FR-AUTH-FE-001` | `use-auth` | `AuthUserResponse` | Not wired | Sandbox `DEMO_JUDGE` (Batch 4) |
+| `API-AUTH-003` | `POST /api/auth/demo` | `FR-AUTH-BE-004` | `FR-AUTH-FE-001` | `use-auth` | `AuthUserResponse` | Not wired | Route ada, tapi sandbox `DEMO_JUDGE` belum diuji gate (butuh `DEMO_JUDGE_ENABLED=true` + akun seed) |
 | `API-AUTH-004` | `POST /api/auth/logout` | `FR-AUTH-BE-001` | `FR-AUTH-FE-003` | `use-auth` | `LogoutResponse` | Verified | — |
 | `API-AUTH-005` | `GET /api/auth/me` | `FR-AUTH-BE-001` | `FR-AUTH-FE-003` | `use-auth` | `AuthUserResponse` | Verified | — |
 | `API-AUTH-006` | `POST /api/auth/consent` | `FR-AUTH-BE-003` | `FR-AUTH-FE-003` | `use-auth` | `ConsentRequest` | Verified | — |
@@ -120,14 +124,15 @@ Satu baris per API ID. Diisi oleh agent BE saat mendefinisikan endpoint dan dipe
 | `API-REP-001` | `GET /api/sessions/[sessionId]/report` | `FR-REP-BE-001`, `FR-REP-BE-002` | `FR-REP-FE-001`—`003` | `use-report` | `ReportDTO` | Verified | Idempoten · skor dihitung di kode |
 | `API-SPCH-001` | `POST /api/speech/transcribe` | `FR-SPCH-BE-001` | `FR-SPCH-FE-003` | `use-speech` | `TranscribeResponseDTO` | Verified | No audio stored · maks **4 MB** (kompresi client) · STT primer Groq · pronunciation `not_available` (K-1) |
 | `API-SPCH-002` | `POST /api/speech/tts` | `FR-SPCH-BE-002` | `FR-SPCH-FE-002` | `use-speech` | `TtsRequest`, `audio/mpeg` | Verified | Primer Azure Neural · fallback Edge TTS · cache memori per user (`X-Speech-Cache`) |
-| `API-HOME-001` | `GET /api/home/summary` | `FR-HOME-BE-001` | `FR-HOME-FE-001` | `use-home` | `HomeSummaryDTO` | Not wired | — |
-| `API-HOME-002` | `GET /api/sessions` | `FR-HOME-BE-002` | `FR-HOME-FE-002` | `use-home` | `SessionListItemDTO` | Verified | Cursor pagination · lazy check 2 jam |
-| `API-HOME-003` | `DELETE /api/sessions/[sessionId]` | `FR-HOME-BE-002` | `FR-HOME-FE-002` | `use-home` | `DeleteResponse` | Not wired | Cascade |
-| `API-CAR-001` | `POST /api/career/suggestions` | `FR-CAR-BE-001` | `FR-CAR-FE-001` | `use-career` | `CareerSuggestionsDTO` | Not wired | — |
-| `API-SET-001` | `GET /api/me/settings` | `FR-SET-BE-001` | `FR-SET-FE-002` | `use-settings` | `UserSettingsDTO` | Not wired | — |
-| `API-SET-002` | `PATCH /api/me/settings` | `FR-SET-BE-001` | `FR-SET-FE-002` | `use-settings` | `UserSettingsDTO` | Not wired | — |
-| `API-SET-003` | `POST /api/me/consent/revoke` | `FR-SET-BE-001` | `FR-SET-FE-002` | `use-settings` | `ConsentRevokeResponse` | Not wired | — |
-| `API-SET-004` | `DELETE /api/me` | `FR-SET-BE-002` | `FR-SET-FE-003` | `use-settings` | `DeleteResponse` | Not wired | Hard delete |
+| `API-HOME-001` | `GET /api/home/summary` | `FR-HOME-BE-001` | `FR-HOME-FE-001` | `use-home` | `HomeSummaryDTO` | Verified | Sesi aktif · tren skor 10 · kuota (K-11 tambah field suara) |
+| `API-HOME-002` | `GET /api/sessions` | `FR-HOME-BE-002` | `FR-HOME-FE-002` | `use-home` | `SessionListItemDTO` | Verified | Cursor pagination `createdAt|id` · lazy check 2 jam |
+| `API-HOME-003` | `DELETE /api/sessions/[sessionId]` | `FR-HOME-BE-002` | `FR-HOME-FE-002` | `use-home` | `DeleteResponse` | Verified | Cascade 6 tabel turunan · dokumen/lowongan tetap (K-10) |
+| `API-CAR-001` | `POST /api/career/suggestions` | `FR-CAR-BE-001` | `FR-CAR-FE-001` | `use-career` | `CareerSuggestionsDTO` | Verified | 2-3 saran · `matchedFacts` difilter di kode · disclaimer "bukan tes bakat" |
+| `API-SET-001` | `GET /api/me/settings` | `FR-SET-BE-001` | `FR-SET-FE-002` | `use-settings` | `UserSettingsDTO` | Verified | Preferensi default di `profiles` (K-8) |
+| `API-SET-002` | `PATCH /api/me/settings` | `FR-SET-BE-001` | `FR-SET-FE-002` | `use-settings` | `UserSettingsDTO` | Verified | Upsert profil bila belum ada |
+| `API-SET-003` | `POST /api/me/consent/revoke` | `FR-SET-BE-001` | `FR-SET-FE-002` | `use-settings` | `ConsentRevokeResponse` | Verified | Baris consent terakhir diperbarui (K-9) |
+| `API-SET-004` | `DELETE /api/me` | `FR-SET-BE-002` | `FR-SET-FE-003` | `use-settings` | `DeleteResponse` | Verified | Hard delete · konfirmasi persis `HAPUS` |
+| `API-SET-005` | `GET /api/me/export` | `FR-SET-BE-001` | `FR-SET-FE-003` | `use-settings` | `UserDataExport` | Verified | **API baru (K-6)** · portabilitas data · tanpa `passwordHash` |
 | `API-DEMO-001` | `GET /api/demo/sample` | `FR-DEMO-BE-001` | `FR-DEMO-FE-001` | `use-demo` | `SampleSessionDTO` | Verified | Publik statis · nol panggilan AI |
 | `API-DEMO-002` | `POST /api/demo/reset` | `FR-DEMO-BE-002` | `FR-DEMO-FE-002` | `use-demo` | `DemoResetResponse` | Verified | `DEMO_JUDGE` |
 
@@ -285,5 +290,12 @@ Pemetaan ID lama dokumen 01 (`BR-01…25`) ke ID modul ada di `01_PRD.md` §9. S
 | `CC-04` | Urutan topik adaptif (bukan statis); bobot per slot ditetapkan di kode — **dikonfirmasi 15 Des 2026** | `SRS_PLAN_BE.md`, `01_PRD.md` §9 |
 | `CC-05` | Penyedia database **Neon → Supabase** (free tier); driver `postgres` (postgres.js) + Drizzle ORM, **bukan** `@supabase/supabase-js`; koneksi lewat Supavisor pooler dengan `prepare: false`. Ditambah tabel ke-18 `rate_limit_buckets` untuk rate limit berbasis database | `00_TECH_STACK.md` TS-03, `SRS_OPS_BE.md`, `SRS_AUTH_BE.md` §8, `02_BATCH_ROADMAP.md` §3.2 |
 | `CC-06` | Field profil `organization`, `period`, `degreeOrMajor`, `selfLevel` menjadi **nullable** (`string \| null`); "tidak diketahui" direpresentasikan `null`, bukan string kosong | `types/profile.ts`, `SRS_PROF_BE.md` §5, `00_CODEBASE.md` §11 |
+| `CC-08` | `GET /api/sessions` naik ke **cursor pagination**: cursor base64url `createdAt\|id`, `limit` 1..30 (default 10), filter opsional `targetLang` & `status`. `SessionListItemDTO` adalah **superset** `SessionSummaryDTO` (field lama tidak berubah, tambah `contentScore` & `languageScore`). Client yang sebelumnya memakai offset harus pindah ke cursor | `SRS_HOME_BE.md` §4 (API-HOME-002), `types/home.ts`, `SRS_HOME_FE.md` |
+| `CC-09` | `HomeSummaryDTO.quota` dan `UsageSummaryDTO` **tambah 2 field**: `speechSecondsUsed` & `speechSecondsLimit` (menutup temuan `EXEC-010` butir 4). Perubahan aditif - field lama tidak berubah | `SRS_HOME_BE.md` §4, `SRS_OPS_BE.md` §4, `types/health.ts` |
+| `CC-10` | **API baru** `API-SET-005` = `GET /api/me/export` (portabilitas data). Registri wiring naik dari **43 menjadi 44** API ID. Penambahan endpoint, bukan perubahan kontrak lama | `SRS_SET_BE.md` §4, `SRS_SET_FE.md`, `docs/05_BATCH4_PLAN.md` (K-6) |
 
-Status wiring per 15 Des 2026 (`EXEC-007`): **21 API Batch 1 berstatus `Verified`** (sudah diimplementasikan dan diuji gate otomatis terhadap Supabase + LLM live). 22 API sisanya masih `Not wired` karena belum ada implementasi kode - 21 di antaranya milik Batch 2–5, dan `API-AUTH-003` (sandbox `DEMO_JUDGE`) milik Batch 4.
+Status wiring per 15 Des 2026 (`EXEC-011`): **42 dari 44 API ID berstatus
+`Verified`** (sudah diimplementasikan dan diuji gate otomatis terhadap
+Supabase + LLM live). API ID yang belum `Verified`: `API-AUTH-003`
+(sandbox `DEMO_JUDGE`) dan `API-AUTH-007` (OAuth Google - belum ada
+kredensial). `API-SET-005` adalah API ID ke-44 dan sudah `Verified`.

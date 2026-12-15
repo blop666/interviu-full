@@ -50,6 +50,16 @@ Pengguna di /setup klik "Belum punya lowongan? Lihat Arah Karier" → /career
   - *Disabled:* Tombol generate ulang disabled saat mutasi berjalan.
   - *Success:* Tampilkan banner disclaimer (`"Saran ini disusun dari isi CV Anda sebagai inspirasi latihan, bukan tes bakat resmi."`) + 2–3 kartu saran berisi `roleTitle`, `rationaleId`, chip `matchedFacts` dari CV, dan badge `suggestedTargetLang`.
 - **Query/Mutation:** `useCareerSuggestions()` (`retry: 0`).
+- **Catatan kontrak dari BE (`EXEC-011`):** `POST /api/career/suggestions`
+  mengembalikan `{ isEstimation: true, disclaimerId, suggestions[] }` dengan
+  **2–3** item. Tiap item: `{ id, roleTitle, rationaleId, matchedFacts[],
+  suggestedTargetLang, sampleJobSummary }`. `id` & `rationaleId` dibuat BE
+  (bukan dari model). `matchedFacts` **sudah difilter BE** terhadap fakta
+  profil — facts yang tidak ada di CV tidak pernah sampai ke FE, dan
+  `matchedFacts` tidak pernah kosong pada item yang lolos. `sampleJobSummary`
+  minimal **30 karakter** dan aman langsung dikirim ke `POST /api/job-postings`.
+  `disclaimerId` berisi kalimat disclaimer (bukan tes bakat) — FE tetap
+  menampilkan banner disclaimer sendiri.
 - **Acceptance:** `AC-CAR-FE-001` — Disclaimer bukan tes bakat selalu terlihat; kartu responsif 1 kolom di mobile (360px) dan 2–3 kolom di desktop (1280px).
 
 ### FR-CAR-FE-002: Lanjut Membuat Sesi dari Saran Karier (Status: Pending)

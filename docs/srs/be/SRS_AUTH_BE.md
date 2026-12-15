@@ -1,6 +1,6 @@
 # SRS AUTH — Backend
 **Modul:** Akun dan Privasi (`AUTH`) · **Feature PRD:** F-AUTH-01—08 · **Versi:** 1.0
-**Implementation Status:** Implemented (Batch 1 - `EXEC-006`; verifikasi runtime tertunda karena `DATABASE_URL` belum diisi)
+**Implementation Status:** Implemented (Batch 1 - `EXEC-006`; gate **26/26** hijau `EXEC-007`)
 **SRS FE terkait:** `SRS_AUTH_FE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.1, `00_PROJECT_CONTEXT.md` §3 & §10, `00_CODEBASE.md` §4–5
 

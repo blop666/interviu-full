@@ -1206,3 +1206,285 @@ free tier Azure F0 tidak tersentuh pada kondisi normal.
    paralel. Maskot (MASC) tetap 100% pekerjaan FE.
 8. **Commit lokal, belum di-push.** `main` sudah 4 commit di depan
    `origin/main`; push adalah keputusan pemilik repo.
+
+---
+
+## [EXEC-011] Batch 4 — Retensi & Polesan: Beranda, Riwayat Cursor, Pengaturan, Hard Delete, Arah Karier
+**Tanggal:** 2026-12-15
+**Agen:** BE (Implementation)
+**SRS:** `docs/srs/be/SRS_HOME_BE.md` (BR-HOME-001/002, VR-HOME-001, API-HOME-001/002/003), `docs/srs/be/SRS_SET_BE.md` (BR-SET-001, VR-SET-001, API-SET-001…005), `docs/srs/be/SRS_CAR_BE.md` (BR-CAR-001, VR-CAR-001, API-CAR-001), `docs/00_SRS_INDEX.md` §5 & §10, `docs/02_BATCH_ROADMAP.md` §7, `docs/05_BATCH4_PLAN.md`
+**Status:** Done - 7 route handler (6 baru + 1 di-upgrade), 12 berkas domain/service/type baru, 1 berkas test, 1 skrip gate, 1 dokumen rencana, gate **26/26 hijau**
+**Module:** HOME, SET, CAR (SYS tetap Pending - FE)
+**Tipe:** Implementation BE / Feature + Contract Change (`CC-08`, `CC-09`, `CC-10`)
+
+### Latar Belakang
+Batch 4 menutup tiga hal yang biasanya diabaikan tapi menentukan
+retensi pengguna: **beranda** yang bisa langsung dipakai, **riwayat** sesi
+yang bisa dicari & dihapus, **pengaturan & privasi** yang memberi kendali
+atas data sendiri, dan **arah karier** untuk pengguna yang belum punya
+lowongan (F-JOB-05).
+
+Audit awal terhadap kode yang ada menemukan empat ketidaksesuaian antara
+SRS dan implementasi:
+
+1. **`GET /api/sessions` (API-HOME-002) tidak memenuhi BR-HOME-002.**
+   Implementasi Batch 2 memakai offset sederhana (`limit` default 20),
+   tanpa filter, tanpa skor, dan menarik baris penuh. Itu bukan
+   "cursor pagination" seperti yang diminta SRS, dan tidak pernah bisa
+   menyaring riwayat per bahasa/status.
+2. **`DELETE /api/sessions/[sessionId]` (API-HOME-003) belum ada.**
+3. **Modul `SET` dan `CAR` belum punya kode sama sekali** - `lib/privacy/`,
+   `lib/career/`, dan seluruh route-nya masih kosong.
+4. **Kuota suara belum pernah dilaporkan** di respons mana pun (temuan
+   `EXEC-010` butir 4).
+
+Batch 4 ternyata **tidak butuh migrasi database**: seluruh cascade & `ON DELETE SET NULL`
+yang dibutuhkan sudah ada di skema (Batch 1).
+
+### Keputusan dan Alasan
+| Keputusan | Alasan | Alternatif yang dipertimbangkan |
+|---|---|---|
+| **K-5 — `app/error.tsx` & `app/not-found.tsx` TIDAK dibuat** | Keduanya adalah halaman FE (UI kit + maskot adalah pasangan FE). BE membuat file itu berarti menabrak batas ownership dan mengambil desain yang belum diputuskan | Membuatnya "biar lengkap" (menabrak batas), menunda seluruh Batch 4 (menunda pekerjaan yang tidak bergantung) |
+| **K-6 — `GET /api/me/export` dibuat sebagai API ID baru `API-SET-005`** | Roadmap §7.3 mewajibkan `lib/privacy/export.ts` (ekspor data untuk halaman Privasi). Kontrak lama tidak berubah - ini **penambahan** endpoint, dicatat sebagai Contract Change aditif. Registri wiring naik 43 → 44 | Menempelkan ekspor ke `GET /api/me/settings` (membuat respons pengaturan membengkak & membocorkan bentuk data), tidak membuat ekspor sama sekali (menggagalkan BR-SET-001) |
+| **K-7 — `GET /api/sessions` di-upgrade ke cursor pagination** | BR-HOME-002 eksplisit meminta cursor. Cursor `(created_at, id)` stabil walau data baru masuk di tengah scroll, berbeda dari offset yang bisa melompat-lompat. `limit` 1..30 (default 10) membatasi ukuran halaman | Offset pagination (sudah ada, tapi tidak memenuhi SRS & melompat-lompat), keyset tanpa base64 (cursor jadi panjang & mudah rusak di URL) |
+| **K-8 — `defaultTargetLang` & `defaultMode` disimpan di tabel `profiles`; `name` & `preferredUiLang` di `users`** | Preferensi default jadi bagian profil yang sudah diekstrak dari CV, bukan preferensi widget. `PATCH /api/me/settings` melakukan **upsert** baris profil (aman karena ada unique index `profiles_user_unique`) sehingga tidak butuh migrasi | Tabel preferensi baru (migrasi + join tambahan), simpan di `users` (mencampur profil dengan preferensi tampilan) |
+| **K-9 — Pencabutan persetujuan MEMPERBARUI baris consent terakhir** (`status` → `revoked`, `revokedAt` diisi, `version` dipertahankan), bukan menyisipkan baris baru | `hasConsent()` membaca baris terbaru. Menyisipkan baris baru berisiko menyisakan dua baris dengan `created_at` identik sehingga status jadi ambigu. Mempertahankan `version` membuat pengguna tetap bisa melihat versi kebijakan yang ia setujui | Menyisipkan baris baru (riwayat Versions membingungkan), menghapus baris (menghapus bukti persetujuan yang pernah diberikan) |
+| **K-10 — Hapus sesi cascade 6 tabel turunan, tapi `documents` & `job_postings` TETAP ada dengan `session_id` di-set `NULL`** | Turn/answer/evaluation/correction/pronunciation/report adalah turunan sesi - tidak berguna tanpa sesi. Dokumen & lowongan adalah **aset pengguna** yang berdiri sendiri; menghapus berarti pengguna kehilangan CV-nya karena menghapus satu sesi | Hapus semuanya (data pengguna hilang tanpa sengaja), soft delete (menambah status & jalur kode untuk tabel yang tidak perlu) |
+| **K-11 — `HomeSummaryDTO.quota` & `UsageSummaryDTO` tambah `speechSecondsUsed` & `speechSecondsLimit`** | Menutup temuan `EXEC-010` butir 4. Perubahan **aditif** - field lama tidak berubah, jadi FE lama tetap jalan | Tidak melaporkan kuota suara (pengguna tidak tahu sisa jatah suara), mengganti field lama (merusak FE) |
+| **R-7 — Hapus akun memakai konfirmasi persis `"HAPUS"` (case-sensitive)** | Kata kunci yang harus diketik adalah penalti ringan yang tetap harus diketik pengguna untuk mencegah penghapusan tidak sengaja, tanpa perlu modal berlapis | Konfirmasi biasa (`?confirm=true`) (kurang aman), tanpa konfirmasi (berbahaya) |
+| **R-8 — Hard delete menghapus baris `users`; cascade menangani seluruh tabel anak** | Satu baris yang dihapus = tidak ada data pribadi yang tersisa. Tabel `ai_runs` & `audit_events` sudah punya `ON DELETE SET NULL`, jadi jejak operasional tetap ada tanpa terhubung ke orangnya | Hapus tabel per tabel (lambat, rawan tabel terlewat), soft delete (bertentangan dengan hard delete yang diminta) |
+| **R-9 — Audit `account.deleted` ditulis dengan `actorId: null`, `resourceId: null`, metadata redacted** | Jejak audit tidak boleh menjadi jalan samping untuk menyimpan identitas orang yang menghapus akunnya | Menyimpan `actorId` (audit jadi PII - justru merusak tujuan hard delete) |
+| **R-10 — Tidak ada migrasi database di Batch 4** | Semua cascade & `SET NULL` sudah ada. Menambah migrasi hanya menambah risiko pada skema yang sudah terpakai Batch 1-3 | Menambah kolom/kolom baru (migrasi live + snapshot drizzle, tanpa kebutuhan nyata) |
+| **R-11 — `GET /api/sessions` hanya memilih kolom yang dipakai** | `plan_json` & `decision_trace_json` itu besar; membawanya ke daftar riwayat boros dan lambat | `select *` (cepat ditulis, lambat & boros) |
+| **R-12 — `matchedFacts` difilter DI KODE terhadap fakta profil yang ada** | Model sering menulis fakta yang sebenarnya tidak ada di CV ("pengalaman tim"). Kalau lewat begitu saja, produk berbohong tentang CV pengguna - padahal "koreksi tidak pernah dikirim tanpa verifikasi" adalah aturan repo. Pencocokan per token (containment, minimal 4/3 karakter) + teks yang dipakai adalah **fakta asli profil** | Percaya output model (risiko mengarang fakta), prompting ketat saja (tidak menjamin - model tetap bisa mengarang) |
+| **R-13 — `id` & `rationaleId` saran dibuat di kode, bukan dari model** | Menjamin unik & bisa dipakai FE sebagai key React tanpa validator tambahan | Minta id dari model (bisa duplikat / format tidak stabil) |
+| **R-14 — Saran karier lewat `runStructuredJson()` (satu pintu LLM)** | Semua panggilan LLM harus lewat `lib/providers/llm/gateway.ts`. Prompt membungkus CV dengan `wrapUntrusted` supaya isi CV diperlakukan sebagai data, bukan instruksi | Panggil penyedia LLM langsung di route (melanggar aturan "satu pintu LLM" & Observable) |
+| **R-15 — Rate limit 10 permintaan / 10 menit per pengguna untuk saran karier** | Endpoint ini memanggil LLM berbayar; tanpa batas, satu akun bisa menghabiskan kuota 40 panggilan/hari hanya dengan mengulang tombol | Tanpa rate limit (1 tombol = 1 panggilan AI) |
+
+### Routing
+| Jenis | Route / Endpoint | File | Akses |
+|---|---|---|---|
+| BARU | `GET /api/home/summary` | `app/api/home/summary/route.ts` | auth + consent |
+| DIUBAH | `GET /api/sessions` | `app/api/sessions/route.ts` | auth + consent |
+| BARU | `DELETE /api/sessions/[sessionId]` | `app/api/sessions/[sessionId]/route.ts` | auth + consent |
+| BARU | `GET /api/me/settings` | `app/api/me/settings/route.ts` | auth |
+| BARU | `PATCH /api/me/settings` | `app/api/me/settings/route.ts` | auth |
+| BARU | `POST /api/me/consent/revoke` | `app/api/me/consent/revoke/route.ts` | auth |
+| BARU | `DELETE /api/me` | `app/api/me/route.ts` | auth (role `LEARNER`) |
+| BARU | `GET /api/me/export` | `app/api/me/export/route.ts` | auth |
+| BARU | `POST /api/career/suggestions` | `app/api/career/suggestions/route.ts` | auth + consent + rate limit |
+
+Detail kontrak:
+
+- `GET /api/home/summary` -> **200** `{ activeSession, scoreTrend,
+  topLanguageNotesCount, quota }`. `quota` berisi `dateWib` (WIB), kuota
+  sesi/AI/suara. `activeSession` = sesi `in_progress` terbaru (lazy check
+  `markAbandonedSessions` dijalankan lebih dulu, jadi sesi idle > 2 jam
+  tidak muncul sebagai "Lanjutkan"). `scoreTrend` = 10 laporan terakhir,
+  dibalik menjadi kronologis. Galat: `401 UNAUTHENTICATED`,
+  `500 INTERNAL_ERROR`.
+- `GET /api/sessions?cursor&limit&targetLang&status` -> **200**
+  `{ items: SessionListItemDTO[], nextCursor: string | null }`.
+  `limit` 1..30 (default 10). Cursor = base64url `createdAt|id`.
+  `limit` di luar rentang / cursor rusak -> `400 VALIDATION_ERROR`.
+- `DELETE /api/sessions/[sessionId]` -> **200** `{ deleted: true, id }`.
+  Sesi milik user lain -> `404 NOT_FOUND` (bukan 403). Galat:
+  `401`, `404`, `500`.
+- `GET /api/me/settings` -> **200** `UserSettingsDTO` (termasuk
+  `consent.status` & `consent.version`). `PATCH /api/me/settings` -> **200**
+  `UserSettingsDTO`; body kosong -> `400 VALIDATION_ERROR`;
+  `name` < 2 karakter -> `400 VALIDATION_ERROR`.
+- `POST /api/me/consent/revoke` -> **200** `{ status: "revoked" }`.
+  Setelahnya endpoint AI -> `403 CONSENT_REQUIRED`.
+- `DELETE /api/me` -> **200** `{ deleted: true }`.
+  `confirmationText` selain persis `"HAPUS"` -> `400 VALIDATION_ERROR` +
+  `fieldErrors.confirmationText`. `DEMO_JUDGE` -> `403 FORBIDDEN`.
+- `GET /api/me/export` -> **200** JSON seluruh data pengguna
+  (`account`, `consents`, `documents`, `profiles`, `jobPostings`,
+  `languageNotes`, `sessions`, `turns`, `answers`, `evaluations`,
+  `corrections`, `pronunciationResults`, `reports`, `aiRuns`).
+  **Tidak pernah** memuat `password_hash`, token sesi, atau kunci API.
+- `POST /api/career/suggestions` -> **200**
+  `{ isEstimation: true, disclaimerId, suggestions[2..3] }`.
+  `matchedFacts` tiap saran tidak pernah kosong dan selalu berisi fakta yang
+  benar-benar ada di profil. `sampleJobSummary` minimal 30 karakter.
+  Profil milik user lain -> `404 NOT_FOUND`. Galat lain:
+  `400`, `401`, `403 CONSENT_REQUIRED`, `429 QUOTA_EXCEEDED` /
+  `429 RATE_LIMITED`, `502 EVALUATION_INVALID_OUTPUT` /
+  `502 PROVIDER_UNAVAILABLE`.
+
+### Files Changed
+- `types/home.ts` (**BARU**) - `HomeSummaryDTO`, `HomeQuotaDTO`,
+  `HomeScoreTrendItemDTO`, `HomeActiveSessionDTO`, `SessionListItemDTO`
+  (superset `SessionSummaryDTO`).
+- `types/settings.ts` (**BARU**) - `UserSettingsDTO`, `UpdateAccountRequest`,
+  `DeleteAccountRequest`, `ConsentRevokeResponse`, `AccountDeleteResponse`.
+- `types/career.ts` (**BARU**) - `CareerSuggestionsDTO`,
+  `CareerSuggestionItem`, `CareerSuggestionsRequest`.
+- `lib/domain/pagination.ts` (**BARU**) - `encodeCursor`/`decodeCursor`
+  (base64url `createdAt|id`), `normalizeLimit`, `LIST_LIMIT_DEFAULT = 10`,
+  `LIST_LIMIT_MAX = 30`.
+- `lib/domain/settings.ts` (**BARU**) - skema Zod `updateAccountSchema` &
+  `deleteAccountSchema`, `DELETE_CONFIRMATION_TEXT = "HAPUS"`.
+- `lib/domain/career.ts` (**BARU**) - `collectProfileFacts`,
+  `matchProfileFact`, `sanitizeCareerSuggestions`, skema keluaran 2..3 item,
+  `CAREER_DISCLAIMER_ID`.
+- `lib/prompts/career-suggestions.ts` (**BARU**) - system prompt + prompt
+  pengguna; CV dibungkus `wrapUntrusted` supaya diperlakukan sebagai data.
+- `lib/career/suggestions.ts` (**BARU**) - orkestrasi CAR: fakt profil ->
+  prompt -> `runStructuredJson` -> sanitasi DTO.
+- `lib/home/summary.ts` (**BARU**) - perakitan ringkasan beranda (sesi
+  aktif, tren skor kronologis, jumlah catatan bahasa, kuota).
+- `lib/sessions/list.ts` (**BARU**) - query daftar sesi cursor pagination
+  (hanya memilih kolom yang dipakai, tanpa `plan_json`).
+- `lib/privacy/export.ts` (**BARU**) - `exportUserData` +
+  `buildAccountExport`; `passwordHash` tidak pernah ikut.
+- `lib/privacy/purge.ts` (**BARU**) - `purgeUserAccount`, `PURGED_TABLES`
+  (14 tabel), `ANONYMIZED_TABLES` (`ai_runs`, `audit_events`).
+- `app/api/home/summary/route.ts`, `app/api/me/settings/route.ts`,
+  `app/api/me/consent/revoke/route.ts`, `app/api/me/route.ts`,
+  `app/api/me/export/route.ts`, `app/api/career/suggestions/route.ts`,
+  `app/api/sessions/[sessionId]/route.ts` (**BARU**) - 7 route handler.
+- `app/api/sessions/route.ts` (DIUBAH) - GET di-upgrade ke cursor
+  pagination + filter `targetLang`/`status`; POST (buat sesi) tidak berubah.
+- `lib/auth/session.ts` (DIUBAH) - `revokeConsent` kini memperbarui baris
+  consent terakhir (K-9), bukan menyisipkan baris baru.
+- `lib/quota/usage.ts` (DIUBAH) - `UsageSummary` tambah
+  `speechSecondsUsed` & `speechSecondsLimit` (K-11).
+- `types/health.ts` (DIUBAH) - `UsageSummaryDTO` ikut tambah 2 field yang
+  sama supaya tipe server & FE sinkron.
+- `scripts/gate-batch4.ts` (**BARU**) - gate keluar 23 pemeriksaan API +
+  `test`/`lint`/`build`.
+- `tests/domain-batch4.test.ts` (**BARU**) - 19 unit test logika murni
+  (cursor, validasi pengaturan, pencocokan fakta karier, sanitasi ekspor).
+- `docs/05_BATCH4_PLAN.md` (**BARU**) - rencana Batch 4 + keputusan terkunci
+  (K-5…K-11, R-7…R-13).
+- `package.json` (DIUBAH) - skrip `gate:batch4`.
+- `docs/00_SRS_INDEX.md` (DIUBAH) - registri wiring 44 API ID, status
+  `Verified` untuk HOME/SET/CAR, `API-SET-005` baru, ADR `CC-08`/`CC-09`/
+  `CC-10`, dan ringkasan status wiring.
+- `docs/srs/be/SRS_HOME_BE.md`, `SRS_SET_BE.md`, `SRS_CAR_BE.md` (DIUBAH) -
+  status `Implemented`, catatan keputusan terkunci, checklist implementasi.
+- `docs/srs/fe/SRS_HOME_FE.md`, `SRS_SET_FE.md`, `SRS_CAR_FE.md` (DIUBAH) -
+  **catatan kontrak dari BE** (CC-08/09/10). Status FE tetap `Pending` -
+  halaman FE belum dikerjakan pasangan FE.
+- `docs/srs/be/SRS_AUTH_BE.md`, `SRS_DOC_BE.md`, `SRS_PROF_BE.md`,
+  `SRS_JOB_BE.md`, `SRS_OPS_BE.md` (DIUBAH) - **koreksi status usang**:
+  header masih menulis "verifikasi runtime tertunda karena `DATABASE_URL`
+  belum diisi", padahal gate Batch 1 sudah hijau (`EXEC-007`, 26/26).
+  Sekarang: "gate **26/26** hijau `EXEC-007`".
+- `docs/00_SRS_INDEX.md` §4 (DIUBAH) - kolom "Status BE" pada tabel modul
+  disinkronkan untuk semua modul (sebelumnya hanya `SPCH` yang terisi).
+- `docs/02_BATCH_ROADMAP.md`, `docs/03_RUNBOOK.md`, `AGENTS.md` (DIUBAH) -
+  status batch, perintah baru, gotcha, diagnosis.
+
+### Acceptance Evidence
+- `GET /api/home/summary` -> `200`, `quota.dateWib = "2026-12-15"`,
+  `scoreTrend` terisi, `topLanguageNotesCount` numerik, kuota sesi/AI/suara
+  semua terbaca.
+- `GET /api/home/summary` tanpa login -> `401 UNAUTHENTICATED`.
+- `GET /api/sessions` -> `200`, `items` berisi sesi milik user saja,
+  `nextCursor` ada di payload.
+- `GET /api/sessions?limit=0` -> `400 VALIDATION_ERROR` "Parameter limit
+  harus antara 1 sampai 30."
+- `GET /api/sessions?cursor=rusak` -> `400 VALIDATION_ERROR` "Cursor tidak
+  valid. Muat ulang daftar dari halaman pertama."
+- `GET /api/sessions?status=completed` -> hanya sesi `completed`;
+  `?status=draft` -> kosong; `?targetLang=de-DE` -> hanya sesi Jerman.
+- `GET /api/sessions?limit=1` -> `200` dengan 1 item + `nextCursor`;
+  halaman kedua -> 1 item **berbeda** (tidak ada id duplikat).
+- `DELETE /api/sessions/[id]` milik user lain -> `404 NOT_FOUND` (bukan 403).
+- `DELETE /api/sessions/[id]` milik sendiri -> `200 { deleted: true, id }`.
+- Setelah sesi dihapus, `turns`, `answers`, `evaluations`, `corrections`,
+  `pronunciation_results`, `reports` = **0 baris** untuk id turunan sesi itu.
+- `GET /api/me/settings` -> `200` + `consent.status` terisi.
+- `PATCH /api/me/settings` -> `200`, nilai tersimpan (dicek lewat GET
+  berikutnya). `PATCH` dengan `name: "R"` -> `400 VALIDATION_ERROR`.
+- `GET /api/me/export` -> `200`, memuat `account` + `sessions` + `documents`;
+  pencarian teks mentah untuk `passwordHash`/`password_hash`/`tokenHash`
+  -> **nihil**.
+- `POST /api/career/suggestions` -> `200`, `isEstimation = true`,
+  `disclaimerId` terisi, **3 saran**, setiap saran punya `matchedFacts`
+  tidak kosong dan `sampleJobSummary` >= 30 karakter.
+- `POST /api/career/suggestions` dengan `profileId` milik user lain ->
+  `404 NOT_FOUND` (bukan 403).
+- `POST /api/me/consent/revoke` -> `200 { status: "revoked" }`.
+- Setelah pencabutan, `POST /api/sessions` -> `403 CONSENT_REQUIRED`
+  "Kamu harus menyetujui kebijakan privasi dan penggunaan AI terlebih dahulu."
+- `DELETE /api/me` dengan `confirmationText: "hapus"` -> `400
+  VALIDATION_ERROR` + `fieldErrors.confirmationText`.
+- `DELETE /api/me` dengan `confirmationText: "HAPUS"` -> `200
+  { deleted: true }`.
+- Setelah hard delete, 13 tabel milik user (users, auth_sessions, consents,
+  documents, profiles, job_postings, language_notes, sessions, answers,
+  reports, pronunciation_results, usage_counters, ai_runs) = **0 baris**.
+- `ai_runs` & `audit_events` tetap ada dengan `user_id`/`actor_id` **NULL**
+  (jejak metadata bertahan tanpa terhubung ke orangnya).
+- Cookie sesi ikut terhapus: permintaan berikutnya -> `401 UNAUTHENTICATED`.
+
+### Verification
+- `npm run typecheck` -> passed.
+- `npm run lint` -> passed (0 error, 0 warning).
+- `npm run test` -> **197/197 hijau** (23 berkas).
+- `npm run build` -> passed, exit 0 (`NEXT_DIST_DIR=.next-gate`).
+- `GATE_BASE=http://localhost:3100 npm run gate:batch4` -> **26/26 hijau**
+  (23 pemeriksaan API + `test` + `lint` + `build`).
+- Gate memakai **1 panggilan LLM** (saran karier) terhadap model live -
+  keluarannya lolos sanitasi fakta (3 saran, semua `matchedFacts` terisi).
+- Bukti tambahan dari unit test: 19 test Batch 4 menutup cursor
+  round-trip + charset base64url, `limit` di luar rentang, cursor rusak,
+  `confirmationText` case-sensitive + `fieldErrors`, body `PATCH` kosong,
+  pencocokan token fakta, fakta karangan yang dibuang, batas 3 saran, dan
+  keystroke `passwordHash` pada ekspor.
+
+### Temuan Selama Gate (jujur)
+- Run gate **pertama** gagal di langkah PERSIAPAN dengan
+  `400 VALIDATION_ERROR` "Nama minimal 2 karakter." - bukan bug Batch 4,
+  melainkan efek samping: `POST /api/auth/register` dibatasi 10 permintaan
+  / 15 menit per IP, dan gate sudah mendaftarkan akun beberapa kali.
+  Perbaikan: gate membersihkan bucket `auth:register:*` di
+  `rate_limit_buckets` sebelum mendaftarkan akun uji. Dicatat sebagai
+  gotcha di `docs/03_RUNBOOK.md` §5.6.
+- Run gate **kedua** gagal karena `corrections`, `pronunciation_results`,
+  dan `reports` tidak mengembalikan `id` (SQL `insert` tanpa `returning
+  id`), sehingga cascade tidak bisa diverifikasi per-id. Perbaikan: ketiga
+  `insert` memakai `returning id` dan gate memeriksa **id** turunan, bukan
+  cuma jumlah baris per sesi.
+
+### Skills dan Docs yang Dibaca
+- Skill: tidak ada skill domain yang dipakai. Tools: `patch`, `read`,
+  `grep`, `shell`, `execute`.
+- Docs yang dirujuk: `AI_RULES.md` §1, §2, §4, §5.1, §5.2,
+  `docs/00_SRS_INDEX.md` §4-§5 & §10, `docs/02_BATCH_ROADMAP.md` §7,
+  `docs/03_RUNBOOK.md`, `docs/05_BATCH4_PLAN.md`,
+  `docs/srs/be/SRS_HOME_BE.md`, `docs/srs/be/SRS_SET_BE.md`,
+  `docs/srs/be/SRS_CAR_BE.md`, `docs/srs/fe/SRS_HOME_FE.md`,
+  `docs/srs/fe/SRS_SET_FE.md`, `docs/srs/fe/SRS_CAR_FE.md`,
+  `docs/EXECUTION_LOG.md` (`EXEC-001`…`EXEC-010`), `docs/00_CODEBASE.md` §3.5
+  & §11, `docs/00_TECH_STACK.md` §3, `lib/db/schema.ts`, `lib/http.ts`,
+  `lib/auth/session.ts`, `lib/quota/usage.ts`, `scripts/gate-batch3.ts`.
+
+### Known Issues / Next Step
+1. **`GET /api/sessions` berubah dari offset ke cursor** (CC-08). FE yang
+   masih menyimpan `offset`/`page` harus pindah ke `nextCursor`. Sudah
+   dicatat di `docs/srs/fe/SRS_HOME_FE.md`.
+2. **Halaman FE belum ada.** `use-home`, `use-settings`, `use-career`,
+   halaman `/home`, `/history`, `/settings`, `/privacy`, `/career`, dan
+   `app/error.tsx` + `app/not-found.tsx` (K-5) adalah pekerjaan pasangan FE.
+   `SRS_HOME_FE`, `SRS_SET_FE`, `SRS_CAR_FE` tetap `Pending`.
+3. **Ekspor data belum streaming.** JSON dirakit di memori; untuk akun
+   berhistori besar ukurannya bisa besar. Batas praktik InterviU (300 sesi
+   per peserta) masih aman.
+4. **`sampleJobSummary` minimal 30 karakter** agar langsung bisa dikirim
+   ke `POST /api/job-postings` (VR-JOB-001). Ringkasan lebih pendek
+   ditolak sebagai keluaran tidak valid.
+5. **Saran karier bisa gagal dengan `502 EVALUATION_INVALID_OUTPUT`** bila
+   model menulis fakta yang tidak ada di CV sehingga tersisa < 2 saran
+   setelah disaring. Itu perilaku yang jujur, bukan bug.
+6. **Kuota AI 40 panggilan/hari per user** tetap menjadi pembatas; gate
+   memakai 1 panggilan saja, jadi aman dijalankan berulang.
+7. **Commit lokal, belum di-push.** `main` sudah 5 commit di depan
+   `origin/main`; push adalah keputusan pemilik repo.
+8. **Langkah berikutnya: Batch 5 (stretch)** atau penyempurnaan FE -
+   hanya bila waktu tersisa. `API-AUTH-003` (sandbox `DEMO_JUDGE`) dan
+   `API-AUTH-007` (OAuth Google) masih belum `Verified`.
