@@ -131,15 +131,15 @@ Answer tersimpan (status = 'pending')
 
 ## 5. Functional Requirements
 
-### FR-EVAL-BE-001: Evaluasi Dua Jalur Paralel & Skor di Kode (Status: Pending)
+### FR-EVAL-BE-001: Evaluasi Dua Jalur Paralel & Skor di Kode (Status: Implemented - Batch 2)
 - **Feature:** F-EVAL-01, F-EVAL-02, F-EVAL-04, F-EVAL-06, F-EVAL-08 · **Implements:** `API-EVAL-001`
 - **Acceptance:** `AC-EVAL-BE-001` — Skor aspek dihitung ulang di `lib/scoring/calculator.ts`; di mode Simulasi, endpoint menolak akses sebelum sesi selesai.
 
-### FR-EVAL-BE-002: Verifikasi Kutipan & Filter `dropped` (Status: Pending)
+### FR-EVAL-BE-002: Verifikasi Kutipan & Filter `dropped` (Status: Implemented - Batch 2)
 - **Feature:** F-EVAL-03 · **Implements:** `lib/verification/quote.ts`
 - **Acceptance:** `AC-EVAL-BE-002` — Kutipan yang tidak ada di `answer_text` ditandai `dropped` dan tidak muncul di `API-EVAL-001`.
 
-### FR-EVAL-BE-003: Retry Evaluasi Gagal & Pelaporan Koreksi (Status: Pending)
+### FR-EVAL-BE-003: Retry Evaluasi Gagal & Pelaporan Koreksi (Status: Implemented - Batch 2)
 - **Feature:** F-EVAL-05, F-EVAL-07 · **Implements:** `API-EVAL-002`, `API-EVAL-003`
 - **Acceptance:** `AC-EVAL-BE-003` — Retry hanya diizinkan saat `failed`; laporan pengguna mengubah status koreksi ke `reported`.
 

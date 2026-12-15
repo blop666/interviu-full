@@ -92,11 +92,11 @@ Juri login sebagai DEMO_JUDGE → klik Reset Sandbox → POST /api/demo/reset
 
 ## 5. Functional Requirements
 
-### FR-DEMO-BE-001: Endpoint Sesi Contoh Statis 3 Bahasa (Status: Pending)
+### FR-DEMO-BE-001: Endpoint Sesi Contoh Statis 3 Bahasa (Status: Implemented - Batch 2)
 - **Feature:** F-DEMO-01 · **Implements:** `API-DEMO-001`
 - **Acceptance:** `AC-DEMO-BE-001` — `GET /api/demo/sample` mengembalikan data lengkap 3 bahasa (`en-US`, `de-DE`, `ja-JP`) dengan 0 pemanggilan LLM dan 0 penulisan DB.
 
-### FR-DEMO-BE-002: Sandbox Reset & Flag `DEMO_ONLY` (Status: Pending)
+### FR-DEMO-BE-002: Sandbox Reset & Flag `DEMO_ONLY` (Status: Implemented - Batch 2)
 - **Feature:** F-DEMO-02, F-DEMO-03, F-DEMO-04 · **Implements:** `API-DEMO-002`
 - **Acceptance:** `AC-DEMO-BE-002` — `POST /api/demo/reset` hanya bisa dipanggil `DEMO_JUDGE` dan mengembalikan data sandbox awal dalam satu transaksi atomik.
 

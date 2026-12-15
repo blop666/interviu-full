@@ -18,8 +18,10 @@
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
+    "db:seed:demo": "tsx scripts/seed-demo-judge.ts",
     "llm:smoke": "tsx scripts/llm-smoke.ts",
-    "gate:batch1": "tsx scripts/gate-batch1.ts"
+    "gate:batch1": "tsx scripts/gate-batch1.ts",
+    "gate:batch2": "tsx scripts/gate-batch2.ts"
   },
   "dependencies": {
     "clsx": "^2.1.1",

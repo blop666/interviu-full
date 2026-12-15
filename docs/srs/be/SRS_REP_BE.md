@@ -116,11 +116,11 @@ GET /api/sessions/[sessionId]/report
 
 ## 5. Functional Requirements
 
-### FR-REP-BE-001: Penyusunan Laporan & Skor Terverifikasi (Status: Pending)
+### FR-REP-BE-001: Penyusunan Laporan & Skor Terverifikasi (Status: Implemented - Batch 2)
 - **Feature:** F-REP-01, F-REP-05, F-REP-06 · **Implements:** `API-REP-001`
 - **Acceptance:** `AC-REP-BE-001` — Laporan menyimpan ringkasan, skor kode, Jejak Keputusan, dan bersifat idempotent pada pemanggilan ulang (0 LLM call tambahan setelah `reports` tersimpan).
 
-### FR-REP-BE-002: Review per Jawaban & Kartu Pengucapan Pendamping (Status: Pending)
+### FR-REP-BE-002: Review per Jawaban & Kartu Pengucapan Pendamping (Status: Implemented - Batch 2)
 - **Feature:** F-REP-02, F-REP-03, F-REP-04 · **Implements:** `API-REP-001`
 - **Acceptance:** `AC-REP-BE-002` — Setiap jawaban hanya menampilkan koreksi `verified` / `reported` (tidak pernah `dropped`); `pronunciationCard` menampilkan maksimal 5 kata prioritas bila sesi memakai suara.
 

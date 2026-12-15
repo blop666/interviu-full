@@ -44,8 +44,19 @@ const serverEnvSchema = z.object({
     .number()
     .int()
     .min(1000)
-    .max(120_000)
-    .default(20_000),
+    .max(300_000)
+    .default(45_000),
+  /**
+   * Tingkat penalaran yang dikirim ke penyedia LLM.
+   *
+   * Model penalaran (gpt-6-luna) membutuhkan 50-70 detik pada `medium`
+   * sehingga melewati batas timeout server. `low` memangkas latensi menjadi
+   * +/- 15 detik dengan hasil yang tetap valid untuk keluaran JSON pendek
+   * yang kita butuhkan. Kosongkan bila penyedia menolak parameter ini.
+   */
+  LLM_REASONING_EFFORT: z
+    .enum(["minimal", "low", "medium", "high"])
+    .default("low"),
   LLM_MAX_OUTPUT_TOKENS: optionalPositiveInt,
   GROQ_API_KEY: optionalText,
   AZURE_SPEECH_KEY: optionalText,

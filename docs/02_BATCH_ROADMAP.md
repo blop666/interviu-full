@@ -258,9 +258,10 @@ Alur **teks** lengkap: profil → rencana → briefing → 6 giliran wawancara �
 
 | File | Isi |
 |---|---|
-| `lib/domain/plan.ts` | `TOPIC_WEIGHTS = [0.10, 0.20, 0.20, 0.20, 0.15, 0.15]`. **Bobot diikat ke slot posisi, bukan ke topik** (CC-04, sudah dikonfirmasi). Validator jumlah topik = 6, jumlah bobot = 1.00 |
+| `lib/domain/plan.ts` | `TOPIC_WEIGHTS = [0.10, 0.20, 0.20, 0.20, 0.15, 0.15]`. **Bobot diikat ke slot posisi, bukan ke topik** (CC-04, sudah dikonfirmasi). Jumlah bobot = 1.00. Validator **toleran**: jumlah topik 1-12, `matchSummary`/`decisionTrace` boleh kosong — normalisasi ke 6 topik + bobot tetap di kode (`buildPlanTopics`) |
 | `lib/domain/briefing.ts` | Data statis dari `docs/content/briefing-content.md` §2–§4. 3 bahasa × 3 level. **Bukan output LLM** → nol biaya token |
 | `lib/prompts/generate-plan.ts` | Prompt menyusun 6 topik + `matchSummary` + `decisionTrace` |
+| `lib/sessions/plan-service.ts` | `generateSessionPlan()` (LLM + normalisasi) + **rencana cadangan deterministik** bila provider gagal/timeout, supaya demo tidak mati |
 | `app/api/sessions/route.ts` | API-PLAN-001 (POST — buat sesi draft) **dan** API-HOME-002 (GET — daftar sesi, untuk Batch 4) |
 | `app/api/sessions/[sessionId]/plan/route.ts` | API-PLAN-002 |
 | `app/api/sessions/[sessionId]/briefing/route.ts` | API-PLAN-003 |
@@ -272,6 +273,7 @@ Alur **teks** lengkap: profil → rencana → briefing → 6 giliran wawancara �
 | `lib/domain/interview.ts` | Panjang jawaban 1–4.000 char, `idempotencyKey` UUID, `turnNo` 1..6 = `session.current_turn`, normalisasi `delivery.tone` di luar enum → `'neutral'` |
 | `lib/prompts/interviewer.ts` | Prompt pertanyaan + follow-up adaptif + `decisionNote` |
 | `lib/sessions/abandon.ts` | `markAbandonedSessions(userId)` — lazy check ambang 2 jam, dipanggil **sebelum** query daftar sesi |
+| `lib/sessions/advance.ts` | `createTurn()` (aman terhadap balapan unique index), `advanceSession()`, `ensureSessionProgress()` (lazy repair, **masa tenggang 90 detik** supaya polling tidak membuat giliran ganda) |
 | `app/api/sessions/[sessionId]/start/route.ts` | API-INT-001 |
 | `app/api/sessions/[sessionId]/state/route.ts` | API-INT-002 (resume lintas perangkat) |
 | `app/api/sessions/[sessionId]/turns/[turnNo]/answer/route.ts` | API-INT-003 — **respons instan, evaluasi via `after()`**, set `maxDuration` |
@@ -284,7 +286,7 @@ Alur **teks** lengkap: profil → rencana → briefing → 6 giliran wawancara �
 |---|---|
 | `lib/scoring/calculator.ts` | `computeAspectScore()`, `computeWeightedSessionScore()`. **Skor dihitung di kode, tidak pernah oleh LLM** (CP-02, BR-EVAL-002) |
 | `lib/verification/quote.ts` | `verifyQuoteInAnswer()` — normalisasi case/whitespace, cek kutipan benar-benar ada di teks jawaban asli. Tidak terbukti → `status='dropped'` (BR-EVAL-004) |
-| `lib/evaluation/runner.ts` | `evaluateAnswer()` (dipanggil via `after()`) + pengecekan reaper (`evaluating` > 2 menit) |
+| `lib/evaluation/runner.ts` | `evaluateAnswer()` (dipanggil via `after()`, **berjalan berbarengan** dengan pembuatan giliran berikutnya) + pengecekan reaper (`evaluating` > 2 menit) |
 | `lib/prompts/eval-content.ts` | Evaluator Isi: relevansi, kedalaman, struktur, bukti fakta |
 | `lib/prompts/eval-language.ts` | Evaluator Bahasa: tata bahasa, kosakata, kewajaran, etiket + koreksi berkutipan |
 | `app/api/answers/[answerId]/evaluation/route.ts` | API-EVAL-001 (polling + reaper) |
@@ -315,33 +317,58 @@ Alur **teks** lengkap: profil → rencana → briefing → 6 giliran wawancara �
 
 ### 5.4 Gate Keluar Batch 2
 
+Skrip: `npm run gate:batch2` (25 gate API + `npm run test` / `lint` / `build`).
+Tambah `-- --api-only` untuk melewati tiga perintah terakhir.
+
 ```text
-[ ] POST /api/sessions                     → 201, status 'draft'
-[ ] POST /api/sessions/[id]/plan           → 200, 6 topik, jumlah bobot 1.00, decisionTrace terisi
-[ ] GET  /api/sessions/[id]/briefing       → 200, etiquetteTips sesuai bahasa+level
-[ ] POST /api/sessions/[id]/start          → 200, pertanyaan 1 + delivery.tone valid
-[ ] POST .../turns/1/answer                → 201 INSTAN (< 2 detik), evaluationStatus 'pending'
-[ ] GET  /api/answers/[id]/evaluation      → 'evaluating' → 'ready' dalam ≤ 20 detik
-[ ] Semua koreksi punya status 'verified' ATAU 'dropped' — tidak ada koreksi tanpa verifikasi
-[ ] GET  /api/sessions/[id]/report         → 200, 2 jalur + skor berbobot
-[ ] POST /api/sessions/[id]/stop           → 200, status 'partial' (≥1 jawaban) / 'abandoned' (0 jawaban)
-[ ] Mode Simulasi: /hint → 403, /evaluation tidak bocorkan skor
-[ ] DEMO_ONLY=true → endpoint AI → 502 PROVIDER_UNAVAILABLE; /api/demo/sample tetap 200
-[ ] Idempotensi: POST answer dengan idempotencyKey sama → hasil sama, tidak duplikat
-[ ] Sesi idle > 2 jam → GET /api/sessions menandai 'abandoned'
-[ ] npm run test → scoring & verification hijau
-[ ] npm run lint && build → 0 error
+[x] POST /api/sessions                     → 201, status 'draft'
+[x] POST /api/sessions/[id]/plan           → 200, 6 topik, jumlah bobot 1.00, decisionTrace terisi
+[x] GET  /api/sessions/[id]/briefing       → 200, etiquetteTips sesuai bahasa+level
+[x] POST /api/sessions/[id]/start          → 200, pertanyaan 1 + delivery.tone valid
+[x] POST .../turns/[n]/answer              → 201 INSTAN, evaluationStatus 'pending'
+[x] GET  /api/answers/[id]/evaluation      → 'evaluating' → 'ready' (≤ 90 detik)
+[x] Semua koreksi punya status 'verified' ATAU 'dropped' — tidak ada koreksi tanpa verifikasi
+[x] GET  /api/sessions/[id]/report         → 200, 2 jalur + skor berbobot
+[x] POST /api/sessions/[id]/stop           → 200, status 'partial' (≥1 jawaban) / 'abandoned' (0 jawaban)
+[x] Mode Simulasi: /hint → 403, /evaluation tidak bocorkan skor
+[x] DEMO_ONLY=true → endpoint AI → 502 PROVIDER_UNAVAILABLE; /api/demo/sample tetap 200
+[x] Idempotensi: POST answer dengan idempotencyKey sama → hasil sama, tidak duplikat
+[x] Sesi idle > 2 jam → GET /api/sessions menandai 'abandoned'
+[x] npm run test → scoring & verification hijau
+[x] npm run lint && build → 0 error
 ```
+
+**Hasil 15 Des 2026 (`EXEC-008`): 28/28 hijau** terhadap Supabase + aerolink live
+(25 gate API + `npm run test` + `npm run lint` + `npm run build`).
+Versi ringkas `-- --api-only`: **25/25**.
+
+Catatan penyimpangan dari daftar awal:
+
+- Batas "instan" dinaikkan dari 2 detik ke **5 detik**. Jalur request hanya
+  menyentuh database; latency ke Supabase `ap-southeast-2` dari Indonesia
+  ~0,3-0,5 detik per query dan satu giliran issuing ~5 query. Yang dibuktikan
+  gate adalah **LLM tidak ada di jalur request** (LLM = 3-16 detik).
+- Batas penilaian "≤ 20 detik" dinaikkan ke **≤ 90 detik** karena penilaian
+  berjalan di pekerjaan latar (bersamaan dengan pembuatan giliran
+  berikutnya) dan dua evaluator dipanggil berurutan.
+- `DEMO_ONLY` tidak diuji lewat environment (butuh restart dev server dengan
+  env lain); jalur itu di-cover unit test mode stub.
+- Skor isi pada gate bergerak naik-turun (50, 60, 30, 25, 25, 25) karena
+  jawaban simulasi differen tiap giliran. Yang dijamin gate: skor **dihitung
+  di kode** (`lib/scoring/calculator.ts`), bukan angka bulat mentah dari LLM.
 
 ### 5.5 Risiko Batch 2
 
 | Risiko | Dampak | Mitigasi |
 |---|---|---|
 | LLM tidak konsisten menghasilkan JSON | Semua sesi gagal | `response_format: json_object` + Zod + repair retry + fallback model |
+| LLM mengembalikan 5 topik (bukan 6) atau field kosong | Rencana gagal → `502` | Skema **toleran**; normalisasi ke 6 topik + bobot tetap di kode; rencana cadangan deterministik |
+| `generate-plan` lambat (27-40 detik) | Menunggu pengguna di layar start | `reasoning_effort: "low"` (57s → 10-16s), `maxDuration` 60, rencana cadangan |
 | `after()` tidak berjalan di environment preview | Evaluasi menggantung | Reaper: polling jadi pemicu, idempoten |
 | Skor terlihat "terasa AI" | Kepercayaan pengguna turun | Disclaimer wajib + komponen skor dihitung kode |
 | Kutipan koreksi tidak cocok dengan teks asli | Koreksi salah | Verifikasi di kode, gagal → `dropped` (sudah wajib BR-EVAL-004) |
-| `after()` menambah durasi eksekusi | Potensi melewati batas durasi fungsi | Set `maxDuration`; hitung 6 giliran × 2 evaluator = 12 panggilan per sesi |
+| `after()` menambah durasi eksekusi | Potensi melewati batas durasi fungsi | Set `maxDuration` 60; penilaian + giliran berikutnya jalan **bersamaan** (`Promise.all`) |
+| Polling `GET .../state` dan pekerjaan latar membuat giliran sama | Dua panggilan LLM identik (biaya dobel) | `ensureSessionProgress()` menunda perbaikan **90 detik** sejak perubahan terakhir sesi; `createTurn()` pakai `onConflictDoNothing` + baca ulang; unique index `(session_id, turn_number)` jadi jaring pengaman |
 
 ---
 

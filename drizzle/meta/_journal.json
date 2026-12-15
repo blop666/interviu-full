@@ -8,6 +8,20 @@
       "when": 1797295182898,
       "tag": "0000_mixed_sentry",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797300730644,
+      "tag": "0001_batch2_add_columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797300805819,
+      "tag": "0002_batch2_drop_legacy_columns",
+      "breakpoints": true
     }
   ]
 }

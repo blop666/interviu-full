@@ -14,7 +14,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 /* ------------------------------------------------------------------ *
- * Tipe enum (disimpan sebagai varchar + check约束 di level aplikasi)  *
+ * Tipe enum (disimpan sebagai varchar + check constraint di level aplikasi) *
  * ------------------------------------------------------------------ */
 
 export type UserRole = "LEARNER" | "DEMO_JUDGE" | "ADMIN";
@@ -45,6 +45,7 @@ export type PronunciationMetricStatus = "available" | "not_available";
 export type AiRunStatus = "success" | "error" | "invalid_output";
 export type AnswerInputMode = "text" | "voice";
 export type DeliveryTone = "warm" | "neutral" | "probing" | "closing";
+export type InterviewLevel = "beginner" | "intermediate" | "advanced";
 
 const createdAt = () =>
   timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -296,6 +297,7 @@ export const sessions = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     targetLang: varchar("target_lang", { length: 10 }).notNull().default("en-US"),
+    level: varchar("level", { length: 20 }).notNull().default("intermediate"),
     mode: varchar("mode", { length: 20 }).notNull().default("practice"),
     status: varchar("status", { length: 20 }).notNull().default("draft"),
     currentTurn: integer("current_turn").notNull().default(0),
@@ -330,8 +332,21 @@ export type SessionPlanPayload = {
     weight: number;
     focus: string;
   }>;
-  matchSummary: string;
-  decisionTrace: string;
+  matchSummary: {
+    level: string;
+    matchedSkills: string[];
+    gaps: string[];
+    note: string;
+  };
+  decisionTrace: {
+    cvFactsUsed: string[];
+    jobRequirementsUsed: string[];
+    languageNotesApplied: string[];
+    rationaleId: string;
+  };
+  targetLang: TargetLang;
+  level: InterviewLevel;
+  mode: SessionMode;
 };
 
 /* ------------------------------------------------------------------ *
@@ -349,9 +364,11 @@ export const turns = pgTable(
     topicTitle: varchar("topic_title", { length: 160 }).notNull(),
     topicWeight: numeric("topic_weight", { precision: 5, scale: 4 }).notNull(),
     questionText: text("question_text").notNull(),
+    isFollowUp: boolean("is_follow_up").notNull().default(false),
     deliveryTone: varchar("delivery_tone", { length: 20 })
       .notNull()
       .default("neutral"),
+    decisionNote: text("decision_note"),
     createdAt: createdAt(),
   },
   (table) => [
@@ -384,9 +401,6 @@ export const answers = pgTable(
     charCount: integer("char_count").notNull().default(0),
     inputMode: varchar("input_mode", { length: 10 }).notNull().default("text"),
     idempotencyKey: varchar("idempotency_key", { length: 80 }).notNull(),
-    evaluationStatus: varchar("evaluation_status", { length: 20 })
-      .notNull()
-      .default("pending"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -397,7 +411,6 @@ export const answers = pgTable(
       table.idempotencyKey,
     ),
     index("answers_user_created_idx").on(table.userId, table.createdAt),
-    index("answers_evaluation_status_idx").on(table.evaluationStatus),
   ],
 );
 
@@ -412,29 +425,31 @@ export const evaluations = pgTable(
     answerId: uuid("answer_id")
       .notNull()
       .references(() => answers.id, { onDelete: "cascade" }),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    status: varchar("status", { length: 20 }).notNull().default("pending"),
     contentScore: integer("content_score"),
-    languageScore: integer("language_score"),
-    aspectScores: jsonb("aspect_scores")
+    contentAspects: jsonb("content_aspects_json")
       .$type<Record<string, number>>()
       .notNull()
       .default(sql`'{}'::jsonb`),
-    strengths: jsonb("strengths_json")
-      .$type<string[]>()
+    contentFeedback: text("content_feedback"),
+    languageScore: integer("language_score"),
+    languageAspects: jsonb("language_aspects_json")
+      .$type<Record<string, number>>()
       .notNull()
-      .default(sql`'[]'::jsonb`),
-    improvements: jsonb("improvements_json")
-      .$type<string[]>()
-      .notNull()
-      .default(sql`'[]'::jsonb`),
-    prosodyStatus: varchar("prosody_status", { length: 20 })
-      .notNull()
-      .default("not_available"),
-    model: varchar("model", { length: 80 }).notNull(),
-    status: varchar("status", { length: 20 }).notNull().default("ready"),
+      .default(sql`'{}'::jsonb`),
+    errorCode: varchar("error_code", { length: 50 }),
+    model: varchar("model", { length: 80 }).notNull().default(""),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (table) => [uniqueIndex("evaluations_answer_unique").on(table.answerId)],
+  (table) => [
+    uniqueIndex("evaluations_answer_unique").on(table.answerId),
+    index("evaluations_session_idx").on(table.sessionId),
+    index("evaluations_status_idx").on(table.status),
+  ],
 );
 
 /* ------------------------------------------------------------------ *
@@ -452,17 +467,24 @@ export const corrections = pgTable(
       .notNull()
       .references(() => answers.id, { onDelete: "cascade" }),
     category: varchar("category", { length: 30 }).notNull(),
-    originalText: text("original_text").notNull(),
-    correctedText: text("corrected_text").notNull(),
-    /** Kutipan dari jawaban asli — diverifikasi di lib/verification. */
-    quoteText: text("quote_text").notNull(),
+    /** Kutipan dari jawaban asli — diverifikasi di lib/verification/quote.ts. */
+    originalQuote: text("original_quote").notNull(),
+    /** Saran perbaikan dalam bahasa target. */
+    suggestedFix: text("suggested_fix").notNull(),
+    /** Penjelasan dalam Bahasa Indonesia. */
+    explanationId: text("explanation_id").notNull(),
     status: varchar("status", { length: 20 }).notNull().default("dropped"),
+    reportReason: text("report_reason"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (table) => [
     index("corrections_evaluation_idx").on(table.evaluationId),
     index("corrections_answer_idx").on(table.answerId),
+    index("corrections_evaluation_status_idx").on(
+      table.evaluationId,
+      table.status,
+    ),
   ],
 );
 
@@ -505,18 +527,37 @@ export const reports = pgTable(
     sessionId: uuid("session_id")
       .notNull()
       .references(() => sessions.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    isPartial: boolean("is_partial").notNull().default(false),
     contentScore: integer("content_score"),
     languageScore: integer("language_score"),
     overallScore: numeric("overall_score", { precision: 5, scale: 2 }),
-    summary: text("summary"),
-    decisionTrace: jsonb("decision_trace")
+    /** Ringkasan Bahasa Indonesia hasil Penyusun Laporan. */
+    summaryId: text("summary_id"),
+    topPriorities: jsonb("top_priorities_json")
       .$type<string[]>()
       .notNull()
       .default(sql`'[]'::jsonb`),
+    decisionTrace: jsonb("decision_trace")
+      .$type<{
+        turnsEvaluated: number;
+        verifiedCorrectionsCount: number;
+        droppedCorrectionsCount: number;
+        notesUpdatedCount: number;
+      }>()
+      .notNull()
+      .default(
+        sql`'{"turnsEvaluated":0,"verifiedCorrectionsCount":0,"droppedCorrectionsCount":0,"notesUpdatedCount":0}'::jsonb`,
+      ),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (table) => [uniqueIndex("reports_session_unique").on(table.sessionId)],
+  (table) => [
+    uniqueIndex("reports_session_unique").on(table.sessionId),
+    index("reports_user_created_idx").on(table.userId, table.createdAt),
+  ],
 );
 
 /* ------------------------------------------------------------------ *

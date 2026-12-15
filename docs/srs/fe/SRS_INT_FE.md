@@ -66,6 +66,7 @@ Masuk /room/[sessionId]
   - Draf jawaban disimpan di `localStorage` per `(sessionId, turnNo)` agar aman bila sesi login kedaluwarsa (`SYS`).
   - Setiap percobaan submit menghasilkan `idempotencyKey` UUID yang sama jika terjadi retry jaringan pada jawaban yang sama; tombol kirim `isDisabled` saat mutation berjalan.
 - **Query/Mutation:** `useSubmitAnswer(sessionId)` (`retry: 0`, invalidate `queryKeys.session(sessionId)` & `queryKeys.turns(sessionId)`).
+- **Catatan kontrak dari BE (`EXEC-008`, `CC-07`):** respons `201` **selalu** berisi `nextTurn: null` + `nextTurnPending: true` - pertanyaan giliran berikutnya dibuat di pekerjaan latar server, bukan di respons. FE **tidak** membaca `nextTurn` dari respons; ia polling `GET /api/sessions/[sessionId]/state` (hook `useInterviewState`, `refetchInterval` ~2 detik) sampai giliran berikutnya muncul. `nextTurnPending` menandakan polling itu harus berjalan.
 - **Acceptance:** `AC-INT-FE-002` — Jawaban > 4.000 karakter dicegah; klik ganda tidak mengirim dua kali; draf aman saat 401.
 
 ### FR-INT-FE-003: Kerangka Jawaban (Latihan) & Umpan Balik Langsung (Status: Pending)

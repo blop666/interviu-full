@@ -106,30 +106,30 @@ Satu baris per API ID. Diisi oleh agent BE saat mendefinisikan endpoint dan dipe
 | `API-PROF-005` | `PATCH/DELETE /api/language-notes/[noteId]` | `FR-PROF-BE-003` | `FR-PROF-FE-002` | `use-language-notes` | `LanguageNoteDTO` | Verified | — |
 | `API-JOB-001` | `POST /api/job-postings` | `FR-JOB-BE-001`, `FR-JOB-BE-002` | `FR-JOB-FE-001` | `use-job-posting` | `CreateJobPostingRequest`, `JobPostingDTO` | Verified | SSRF guard |
 | `API-JOB-002` | `GET /api/job-postings/[jobId]` | `FR-JOB-BE-003` | `FR-JOB-FE-002` | `use-job-posting` | `JobPostingDTO` | Verified | — |
-| `API-PLAN-001` | `POST /api/sessions` | `FR-PLAN-BE-001` | `FR-PLAN-FE-001` | `use-plan` | `SessionSummaryDTO` | Not wired | Kuota sesi |
-| `API-PLAN-002` | `POST /api/sessions/[sessionId]/plan` | `FR-PLAN-BE-002` | `FR-PLAN-FE-001`, `FR-PLAN-FE-002` | `use-plan` | `SessionPlanDTO` | Not wired | 6 topik bobot |
-| `API-PLAN-003` | `GET /api/sessions/[sessionId]/briefing` | `FR-PLAN-BE-003` | `FR-PLAN-FE-003` | `use-plan` | `BriefingDTO` | Not wired | — |
-| `API-INT-001` | `POST /api/sessions/[sessionId]/start` | `FR-INT-BE-001` | `FR-INT-FE-001` | `use-interview` | `InterviewStateDTO` | Not wired | — |
-| `API-INT-002` | `GET /api/sessions/[sessionId]/state` | `FR-INT-BE-002` | `FR-INT-FE-001` | `use-interview` | `InterviewStateDTO` | Not wired | Resume |
-| `API-INT-003` | `POST /api/sessions/[sessionId]/turns/[turnNo]/answer` | `FR-INT-BE-001` | `FR-INT-FE-002` | `use-interview` | `SubmitAnswerRequest`, `SubmitAnswerResponse` | Not wired | Idempotent |
-| `API-INT-004` | `POST /api/sessions/[sessionId]/turns/[turnNo]/hint` | `FR-INT-BE-003` | `FR-INT-FE-003` | `use-interview` | `HintDTO` | Not wired | Practice only |
-| `API-INT-005` | `POST /api/sessions/[sessionId]/stop` | `FR-INT-BE-002` | `FR-INT-FE-004` | `use-interview` | `StopSessionResponse` | Not wired | Partial/abandoned |
-| `API-EVAL-001` | `GET /api/answers/[answerId]/evaluation` | `FR-EVAL-BE-001`, `FR-EVAL-BE-002` | `FR-EVAL-FE-001`, `FR-EVAL-FE-002` | `use-evaluation` | `EvaluationDTO` | Not wired | Polling 3s · reaper bila `evaluating` > 2 menit |
-| `API-EVAL-002` | `POST /api/answers/[answerId]/evaluation/retry` | `FR-EVAL-BE-003` | `FR-EVAL-FE-001` | `use-evaluation` | `RetryEvaluationResponse` | Not wired | — |
-| `API-EVAL-003` | `POST /api/corrections/[correctionId]/report` | `FR-EVAL-BE-003` | `FR-EVAL-FE-003` | `use-evaluation` | `CorrectionDTO` | Not wired | — |
-| `API-REP-001` | `GET /api/sessions/[sessionId]/report` | `FR-REP-BE-001`, `FR-REP-BE-002` | `FR-REP-FE-001`—`003` | `use-report` | `ReportDTO` | Not wired | — |
+| `API-PLAN-001` | `POST /api/sessions` | `FR-PLAN-BE-001` | `FR-PLAN-FE-001` | `use-plan` | `SessionSummaryDTO` | Verified | Kuota sesi 3/hari |
+| `API-PLAN-002` | `POST /api/sessions/[sessionId]/plan` | `FR-PLAN-BE-002` | `FR-PLAN-FE-001`, `FR-PLAN-FE-002` | `use-plan` | `SessionPlanDTO` | Verified | 6 topik bobot · `decisionTrace` terisi |
+| `API-PLAN-003` | `GET /api/sessions/[sessionId]/briefing` | `FR-PLAN-BE-003` | `FR-PLAN-FE-003` | `use-plan` | `BriefingDTO` | Verified | Statis 3 bahasa × 3 level · nol token |
+| `API-INT-001` | `POST /api/sessions/[sessionId]/start` | `FR-INT-BE-001` | `FR-INT-FE-001` | `use-interview` | `InterviewStateDTO` | Verified | — |
+| `API-INT-002` | `GET /api/sessions/[sessionId]/state` | `FR-INT-BE-002` | `FR-INT-FE-001` | `use-interview` | `InterviewStateDTO` | Verified | Resume · lazy repair (tunda 90 detik) |
+| `API-INT-003` | `POST /api/sessions/[sessionId]/turns/[turnNo]/answer` | `FR-INT-BE-001` | `FR-INT-FE-002` | `use-interview` | `SubmitAnswerRequest`, `SubmitAnswerResponse` | Verified | Idempotent · `nextTurn: null` + `nextTurnPending` (`CC-07`) |
+| `API-INT-004` | `POST /api/sessions/[sessionId]/turns/[turnNo]/hint` | `FR-INT-BE-003` | `FR-INT-FE-003` | `use-interview` | `HintDTO` | Verified | Practice only · simulasi → 403 |
+| `API-INT-005` | `POST /api/sessions/[sessionId]/stop` | `FR-INT-BE-002` | `FR-INT-FE-004` | `use-interview` | `StopSessionResponse` | Verified | Partial/abandoned |
+| `API-EVAL-001` | `GET /api/answers/[answerId]/evaluation` | `FR-EVAL-BE-001`, `FR-EVAL-BE-002` | `FR-EVAL-FE-001`, `FR-EVAL-FE-002` | `use-evaluation` | `EvaluationDTO` | Verified | Polling 3s · reaper bila `evaluating` > 2 menit |
+| `API-EVAL-002` | `POST /api/answers/[answerId]/evaluation/retry` | `FR-EVAL-BE-003` | `FR-EVAL-FE-001` | `use-evaluation` | `RetryEvaluationResponse` | Verified | — |
+| `API-EVAL-003` | `POST /api/corrections/[correctionId]/report` | `FR-EVAL-BE-003` | `FR-EVAL-FE-003` | `use-evaluation` | `CorrectionDTO` | Verified | Koreksi `dropped` tidak pernah sampai user |
+| `API-REP-001` | `GET /api/sessions/[sessionId]/report` | `FR-REP-BE-001`, `FR-REP-BE-002` | `FR-REP-FE-001`—`003` | `use-report` | `ReportDTO` | Verified | Idempoten · skor dihitung di kode |
 | `API-SPCH-001` | `POST /api/speech/transcribe` | `FR-SPCH-BE-001` | `FR-SPCH-FE-003` | `use-speech` | `TranscribeResponseDTO` | Not wired | No audio stored · maks **4 MB** (kompresi client) · STT primer Groq |
 | `API-SPCH-002` | `POST /api/speech/tts` | `FR-SPCH-BE-002` | `FR-SPCH-FE-002` | `use-speech` | `TtsRequest`, `audio/mpeg` | Not wired | Primer Azure Neural · fallback Edge TTS |
 | `API-HOME-001` | `GET /api/home/summary` | `FR-HOME-BE-001` | `FR-HOME-FE-001` | `use-home` | `HomeSummaryDTO` | Not wired | — |
-| `API-HOME-002` | `GET /api/sessions` | `FR-HOME-BE-002` | `FR-HOME-FE-002` | `use-home` | `SessionListItemDTO` | Not wired | Cursor pagination |
+| `API-HOME-002` | `GET /api/sessions` | `FR-HOME-BE-002` | `FR-HOME-FE-002` | `use-home` | `SessionListItemDTO` | Verified | Cursor pagination · lazy check 2 jam |
 | `API-HOME-003` | `DELETE /api/sessions/[sessionId]` | `FR-HOME-BE-002` | `FR-HOME-FE-002` | `use-home` | `DeleteResponse` | Not wired | Cascade |
 | `API-CAR-001` | `POST /api/career/suggestions` | `FR-CAR-BE-001` | `FR-CAR-FE-001` | `use-career` | `CareerSuggestionsDTO` | Not wired | — |
 | `API-SET-001` | `GET /api/me/settings` | `FR-SET-BE-001` | `FR-SET-FE-002` | `use-settings` | `UserSettingsDTO` | Not wired | — |
 | `API-SET-002` | `PATCH /api/me/settings` | `FR-SET-BE-001` | `FR-SET-FE-002` | `use-settings` | `UserSettingsDTO` | Not wired | — |
 | `API-SET-003` | `POST /api/me/consent/revoke` | `FR-SET-BE-001` | `FR-SET-FE-002` | `use-settings` | `ConsentRevokeResponse` | Not wired | — |
 | `API-SET-004` | `DELETE /api/me` | `FR-SET-BE-002` | `FR-SET-FE-003` | `use-settings` | `DeleteResponse` | Not wired | Hard delete |
-| `API-DEMO-001` | `GET /api/demo/sample` | `FR-DEMO-BE-001` | `FR-DEMO-FE-001` | `use-demo` | `SampleSessionDTO` | Not wired | Publik statis |
-| `API-DEMO-002` | `POST /api/demo/reset` | `FR-DEMO-BE-002` | `FR-DEMO-FE-002` | `use-demo` | `DemoResetResponse` | Not wired | `DEMO_JUDGE` |
+| `API-DEMO-001` | `GET /api/demo/sample` | `FR-DEMO-BE-001` | `FR-DEMO-FE-001` | `use-demo` | `SampleSessionDTO` | Verified | Publik statis · nol panggilan AI |
+| `API-DEMO-002` | `POST /api/demo/reset` | `FR-DEMO-BE-002` | `FR-DEMO-FE-002` | `use-demo` | `DemoResetResponse` | Verified | `DEMO_JUDGE` |
 
 **Status wiring:** `Not wired` → `Wired (stub)` → `Wired (live)` → `Verified`.
 

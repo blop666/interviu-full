@@ -134,15 +134,15 @@ Client (POST /api/sessions) → buat sesi draft (cek kuota 3 sesi/hari WIB)
 
 ## 5. Functional Requirements
 
-### FR-PLAN-BE-001: Pembuatan Sesi & Penegakan Kuota Harian (Status: Pending)
+### FR-PLAN-BE-001: Pembuatan Sesi & Penegakan Kuota Harian (Status: Implemented - Batch 2)
 - **Feature:** F-PLAN-04 · **Implements:** `API-PLAN-001`
 - **Acceptance:** `AC-PLAN-BE-001` — Sesi draft terbuat dengan ownership `user_id`; sesi ke-4 pada hari WIB yang sama ditolak `429 QUOTA_EXCEEDED`.
 
-### FR-PLAN-BE-002: Penyusunan Rencana 6 Topik, Kecocokan & Jejak Keputusan (Status: Pending)
+### FR-PLAN-BE-002: Penyusunan Rencana 6 Topik, Kecocokan & Jejak Keputusan (Status: Implemented - Batch 2)
 - **Feature:** F-PLAN-01, F-PLAN-02, F-PLAN-03, F-PLAN-06 · **Implements:** `API-PLAN-002`
 - **Acceptance:** `AC-PLAN-BE-002` — Output rencana selalu memiliki 6 topik dengan jumlah bobot tepat `1.00` dan `decisionTrace` terisi.
 
-### FR-PLAN-BE-003: Briefing Etiket Budaya per Bahasa (Status: Pending)
+### FR-PLAN-BE-003: Briefing Etiket Budaya per Bahasa (Status: Implemented - Batch 2)
 - **Feature:** F-PLAN-05 · **Implements:** `API-PLAN-003`
 - **Acceptance:** `AC-PLAN-BE-003` — Briefing `de-DE` menekankan *Sie* formal, `ja-JP` menekankan *keigo*, `en-US` menekankan kejelasan STAR.
 

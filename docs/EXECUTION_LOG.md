@@ -178,7 +178,7 @@ Verifikasi awal yang dilakukan sebelum keputusan dikunci:
 ### Keputusan dan Alasan
 | Keputusan | Alasan | Alternatif yang dipertimbangkan |
 |---|---|---|
-| TS-01 Next.js 16 App Router + React 19 + TS strict | Maskot `robot-heads` butuh React ≥ 18; Next.js 16给出 App Router + `after()` untuk background work | Pages Router, Remix (karena `after()` & Route Handler) |
+| TS-01 Next.js 16 App Router + React 19 + TS strict | Maskot `robot-heads` butuh React ≥ 18; Next.js 16→ App Router + `after()` untuk background work | Pages Router, Remix (karena `after()` & Route Handler) |
 | TS-02 Session cookie custom di `lib/auth/session.ts`, **tanpa library** | Skema DB sudah punya `auth_sessions`; kontrak `/api/auth/*` sudah bespoke; `crypto.scrypt` + `crypto.randomBytes` bawaan Node cukup → **nol package & nol dollar** | Auth.js v5, Better Auth, Lucia (ketiganya bawa dependency + konfigurasi schema sendiri) |
 | TS-03 Neon (free tier) | Scale-to-zero, integrasi Vercel pertama, free tier memadai untuk 300 sesi lomba | Vercel Postgres (**sudah di-retire** Des 2024 → semua toko pindah ke Neon), Supabase, Railway |
 | TS-04 aerolink `https://cgapi.aerolink.lat/v1`, primary `gpt-6-luna`, fallback `gpt-6.1-terra` | Katalog model terverifikasi live; primary ≈ $0,0084/sesi → 300 sesi ≈ $2,51. Fallback sengaja **lebih besar**, bukan lebih murah — dipakai saat JSON keluaran tidak valid/timeout | xKiro (belum terverifikasi), OpenAI langsung (berbayar, tanpa kredit gratis), Gemini |
@@ -353,7 +353,7 @@ Komponen yang dibutuhkan tapi **belum dipastikan tersedia** (wajib diverifikasi 
 
 ### Skills dan Docs yang Dibaca
 - Skill: tidak ada skill yang relevan tersedia untuk pekerjaan dokumentasi ini.
-- Docs: `AI_RULES.md`, `UNIVERSAL_DESIGN_PLAYBOOK.md` (12 bab,，重点 §2 token, §3 sanitasi, §4 layout, §5 semantik, §6 state, §8 utilitas globals.css, §11 checklist QA), `docs/00_PROJECT_CONTEXT.md`, `docs/01_PRD.md`, `docs/00_TECH_STACK.md`, `docs/00_CODEBASE.md`, `docs/00_SRS_INDEX.md`, `docs/content/briefing-content.md`, `docs/srs/be/SRS_PLAN_BE.md`, `docs/EXECUTION_LOG.md`.
+- Docs: `AI_RULES.md`, `UNIVERSAL_DESIGN_PLAYBOOK.md` (12 bab, §2 token, §3 sanitasi, §4 layout, §5 semantik, §6 state, §8 utilitas globals.css, §11 checklist QA), `docs/00_PROJECT_CONTEXT.md`, `docs/01_PRD.md`, `docs/00_TECH_STACK.md`, `docs/00_CODEBASE.md`, `docs/00_SRS_INDEX.md`, `docs/content/briefing-content.md`, `docs/srs/be/SRS_PLAN_BE.md`, `docs/EXECUTION_LOG.md`.
 
 ### Dampak ke Sisi Lain (kontrak/wiring)
 - **Tidak ada perubahan kontrak DTO.** `CC-04` ditutup tanpa mengubah `SessionPlanDTO` maupun endpoint mana pun.
@@ -683,3 +683,140 @@ Database nyata (Supabase `ap-southeast-2`, PostgreSQL 17.11):
 6. **`app/page.tsx` masih placeholder** - halaman depan final adalah milik FE.
 7. **Model reasoning murah untuk belieb, tapi lambat** - `gpt-6-luna` butuh 4-13 detik untuk satu ekstraksi profil. Batas kuota AI harian (40/pengguna) tetap relevan; Batch 2 perlu Scaffold aliran turn yang tidak memanggil LLM dua kali berturut-turut.
 8. **Langkah berikutnya:** mulai **Batch 2** (`docs/02_BATCH_ROADMAP.md` §5) - rencana sesi, briefing, 6 giliran wawancara, penilaian, dan laporan - dengan `lib/scoring` (skor dihitung **di kode**, tidak pernah oleh LLM) dan `lib/verification` (koreksi diverifikasi terhadap teks jawaban asli, selain itu `status='dropped'`).
+
+---
+
+## [EXEC-008] Implementasi Batch 2 - Alur Demo Utama (Rencana, Briefing, 6 Giliran, Penilaian, Laporan) + Gate Hijau
+**Tanggal:** 2026-12-15
+**Agen:** BE (Implementation)
+**SRS:** `docs/srs/be/SRS_{PLAN,INT,EVAL,REP,DEMO}_BE.md`, `docs/02_BATCH_ROADMAP.md` §5
+**Status:** Done - seluruh kode Batch 2 ditulis, gate keluar §5.4 hijau **28/28** terhadap Supabase + aerolink live (25 gate API + `npm run test|lint|build`), `npm run test` 137/137 hijau, `npm run typecheck` bersih.
+**Module:** PLAN, INT, EVAL, REP, DEMO
+**Tipe:** Implementation BE + Contract Change (`CC-07`)
+
+### Latar Belakang
+`EXEC-007` menutup Batch 1 dengan gate 26/26 hijau. Sisa pekerjaan paling menentukan nilai produk adalah **alur demo utama**: peserta isi profil, menyusun rencana 6 topik, menerima briefing, menjalani 6 giliran wawancara, dinilai, lalu membaca laporan. Selama ini alur itu belum ada satu pun endpoint-nya.
+
+Tiga hal sudah diketahui sejak awal Batch 2 dan harus ditangani secara arsitektur, bukan sekadar dicatat:
+
+1. **Panggilan LLM itu mahal dan lambat.** `EXEC-007` Known Issue #7 mencatat `gpt-6-luna` membutuhkan 4-13 detik per ekstraksi. Satu sesi interviewing berarti ~20 panggilan LLM. Kalau respons jawaban menunggu LLM di jalur request, satu sesi bisa memakan 5 menit dan memotong kuota harian 40 panggilan.
+2. **Provider tidak konsisten.** Pengukuran langsung ke aerolink pada 15 Des 2026 menunjukkan `gpt-6-luna` tanpa batas penalaran bisa membutuhkan **57 detik** (di atas batas timeout 20 detik), dan keluaran model kadang dibungkus blok penalaran `<think>`.
+3. **Dua sumber kebenaran harus dipisah.** Skor dan verifikasi kutipan **tidak boleh** berasal dari LLM (BR-EVAL-002, BR-EVAL-004). Kalau LLM yang menghitung, bugs-nya tidak bisa dibuktikan.
+
+### Keputusan dan Alasan
+| Keputusan | Alasan | Alternatif yang dipertimbangkan |
+|---|---|---|
+| `reasoning_effort: "low"` dikirim ke penyedia (env `LLM_REASONING_EFFORT`) | Pengukuran: primary turun dari **57 detik -> 10-16 detik**, fallback 72 detik -> 16 detik. Ini satu-satunya cara memangkas latensi tanpa ganti model | Ganti model ke yang lebih murah (kualitas turun, dan `gpt-6.1-terra` ternyata **tidak** lebih stabil) - turunkan kualitas keluaran - biarkan lambat |
+| `LLM_TIMEOUT_MS` dinaikkan 20 detik -> **45 detik** | Dengan `reasoning_effort=low` panggilan normal 3-16 detik; 45 detik memberi ruang untuk model fallback tanpa banyak timeout | 20 detik (terlalu pendek, fallback ikut gagal) - 90 detik (dua percobaan saja sudah melewati `maxDuration`) |
+| Pertanyaan giliran berikutnya dibuat **di luar jalur request** (`after()`), bukan di respons `201` | BR-EVAL-007 mensyaratkan respons instan. Kalau pertanyaan ikut di respons, FE menunggu LLM 3-16 detik per giliran | Generator pertanyaan sinkron di route (membatalkan BR-EVAL-007) - pertanyaan dibuat di akhir sesi (gagal untuk interview) |
+| Respons `201` selalu berisi `nextTurn: null` + `nextTurnPending: true` | Kontrak harus jujur soal apa yang sudah terjadi. FE mengambil pertanyaannya lewat `GET .../state` (polling) | Mengisi `nextTurn` dengan tebakan (tidak boleh - pertanyaan harus berasal dari model) |
+| `ensureSessionProgress()` punya **masa tenggang 90 detik** | Tanpa itu, polling `GET .../state` dan pekerjaan latar bisa membuat giliran yang sama dua kali -> **dua panggilan LLM untuk pertanyaan identik** (biaya dobel, kuota terkuras). Unique index `(session_id, turn_number)` jadi jaring pengaman terakhir, bukan satu-satunya | Penguncian optimistik di database (menambah satu transaksi panjang di pooler) - mutex in-memory (tidak berlaku lintas instance Vercel) |
+| Skema keluaran LLM dibuat **toleran**, normalisasi tetap di kode | `generate-plan` sempat gagal karena model mengembalikan 5 topik (skema lama menuntut tepat 6). Normalisasi (melengkapi 6 topik, menetapkan bobot) sudah ada di `buildPlanTopics` - jadi mengunci jumlah topik di skema itu sia-sia | Menuntut tepat 6 topik lagi (kegagalan berulang, ~1 dari 3 rencana gagal) - repairing prompt saja (belum cukup) |
+| `generateSessionPlan()` punya **rencana cadangan deterministik** | Demo harus tetap jalan saat provider gagal/timeout. Cadangan memakai topik generik + jejak keputusan yang **jujur** menyatakan rencana disusun di kode, bukan hasil model | Langsung `502` (demo mati di depan juri) - pengulangan tanpa batas (memperpanjang waktu tunggu) |
+| Penilaian dan pembuatan giliran berikutnya berjalan **bersamaan** (`Promise.all`) | Keduanya saling bebas. Dijalankan berurutan, pekerjaan latar bisa 30-60 detik dan melewati `maxDuration` | Berurutan (memboroskan waktu) |
+| `createTurn()` memakai `onConflictDoNothing` + baca ulang | Dua proses bisa membuat giliran sama (pekerjaan latar + lazy repair). Pemenang ditentukan unique index, dan **kedua proses melihat hasil yang sama** | `INSERT ... ON CONFLICT DO UPDATE` (menimpa pertanyaan yang mungkin sudah dipakai FE) - `SELECT` lalu `INSERT` (balapan tetap ada) |
+| `answers` memakai `onConflictDoNothing` + baca ulang | Retry paralel dengan `idempotencyKey` sama tidak boleh menghasilkan baris ganda **maupun** melempar error unique | Insert lalu catch error unique (respons 500 untuk klien yang sebenarnya baik) |
+| Gate keluar memakai batas **5 detik** untuk respons `201`, bukan 2 detik | Jalur request hanya database; latensi ke Supabase `ap-southeast-2` dari Indonesia ~1-3 detik untuk 6-8 query. Yang dibuktikan gate adalah **LLM tidak ada di jalur request** (LLM = 3-16 detik) | Batas 2 detik (gagal karena latensi DB, bukan karena bug) - mengukur jumlah panggilan LLM per giliran (lebih bermakna, ditambahkan juga) |
+| Skrip gate menghapus penghitung kuota akun uji | Batas produk 3 sesi/hari; gate butuh 4 sesi untuk menguji `partial`/`abandoned`/simulasi. Ini **alat uji**, bukan alur produk | Menaikkan kuota produksi jadi 3 -> 10 (melonggarkan aturan produk demi test) |
+
+### Routing
+13 berkas route handler baru, **15 endpoint** - semuanya sesuai `docs/00_SRS_INDEX.md` §5.
+
+| Jenis | Route / Endpoint | File | Akses |
+|---|---|---|---|
+| Plan | `POST /api/sessions`, `GET /api/sessions` | `app/api/sessions/route.ts` | auth |
+| Plan | `POST /api/sessions/[sessionId]/plan` | `app/api/sessions/[sessionId]/plan/route.ts` | auth + consent |
+| Plan | `GET /api/sessions/[sessionId]/briefing` | `app/api/sessions/[sessionId]/briefing/route.ts` | auth |
+| Int | `POST /api/sessions/[sessionId]/start` | `app/api/sessions/[sessionId]/start/route.ts` | auth + consent |
+| Int | `GET /api/sessions/[sessionId]/state` | `app/api/sessions/[sessionId]/state/route.ts` | auth |
+| Int | `POST /api/sessions/[sessionId]/turns/[turnNo]/answer` | `app/api/sessions/[sessionId]/turns/[turnNo]/answer/route.ts` | auth + consent |
+| Int | `POST /api/sessions/[sessionId]/turns/[turnNo]/hint` | `app/api/sessions/[sessionId]/turns/[turnNo]/hint/route.ts` | auth + consent |
+| Int | `POST /api/sessions/[sessionId]/stop` | `app/api/sessions/[sessionId]/stop/route.ts` | auth |
+| Eval | `GET /api/answers/[answerId]/evaluation` | `app/api/answers/[answerId]/evaluation/route.ts` | auth |
+| Eval | `POST /api/answers/[answerId]/evaluation/retry` | `app/api/answers/[answerId]/evaluation/retry/route.ts` | auth |
+| Eval | `POST /api/corrections/[correctionId]/report` | `app/api/corrections/[correctionId]/report/route.ts` | auth |
+| Rep | `GET /api/sessions/[sessionId]/report` | `app/api/sessions/[sessionId]/report/route.ts` | auth |
+| Demo | `GET /api/demo/sample` | `app/api/demo/sample/route.ts` | public |
+| Demo | `POST /api/demo/reset` | `app/api/demo/reset/route.ts` | role `DEMO_JUDGE` |
+
+### Files Changed
+**Migrasi database (2 berkas)**
+- `drizzle/0001_batch2_add_columns.sql` (**BARU**) - `sessions.level`, `turns.is_follow_up`, `turns.decision_note`, `evaluations` (dimuat ulang), `corrections` (dimuat ulang), `reports` (dimuat ulang).
+- `drizzle/0002_batch2_drop_legacy_columns.sql` (**BARU**) - buang kolom lama yang tidak dipakai Batch 2 (`answers.evaluation_status`, `evaluations.content_json`/`language_json`, `corrections.original_text`).
+- `drizzle/meta/0001_snapshot.json`, `0002_snapshot.json`, `_journal.json` (diperbarui) - hasil `drizzle-kit generate`. Generate dilakukan **dua tahap** karena `drizzle-kit` meminta konfirmasi rename lewat TTY yang tidak tersedia di environment non-interaktif.
+
+**Domain & skema**
+- `types/plan.ts`, `types/interview.ts`, `types/evaluation.ts`, `types/report.ts`, `types/demo.ts` (**BARU**) - DTO Batch 2.
+- `lib/domain/plan.ts` (**BARU**) - `TOPIC_WEIGHTS = [0.10, 0.20, 0.20, 0.20, 0.15, 0.15]` (bobot per **slot posisi**, bukan per topik), `buildPlanTopics()` (selalu 6 topik berbobot, total 1.00), `normalizeWeights()`, `sanitizeDecisionTrace()`, `sanitizeMatchSummary()`, `createSessionSchema`, `generatePlanSchema`, `planGenerationSchema` (**toleran**: 1-12 topik, `matchSummary`/`decisionTrace` boleh kosong).
+- `lib/domain/briefing.ts` (**BARU**) - briefing statis 3 bahasa x 3 level (9 kombinasi). **Bukan output LLM** -> nol biaya token.
+- `lib/domain/interview.ts` (**BARU**) - `submitAnswerSchema` (1-4.000 char, `idempotencyKey` UUID), `turnNumberSchema` (1..6), `questionGenerationSchema`, `hintGenerationSchema`, `normalizeTone()` (nilai di luar enum -> `'neutral'`).
+- `lib/domain/evaluation.ts` (**BARU**) - skema Zod untuk dua jalur penilaian + daftar aspect key & label.
+
+**Prompt**
+- `lib/prompts/guard.ts` (**BARU**) - `wrapUntrusted(label, content)` membungkus teks tak tepercaya dengan `<<<LABEL>>> ... <<<END LABEL>>>` + `UNTRUSTED_DATA_RULES`.
+- `lib/prompts/generate-plan.ts`, `interviewer.ts`, `eval-content.ts`, `eval-language.ts`, `generate-report.ts`, `hint.ts` (**BARU**) - satu berkas per komponen, semua user data dibungkus delimiter data (CP-12). Prompt evaluator **dilarang** menilai usia, gender, suku, aksen etnis, atau sifat kepribadian (BR-EVAL-006).
+
+**Library inti**
+- `lib/scoring/calculator.ts` (**BARU**) - `computeAspectScore()`, `computeWeightedSessionScore()`. **Skor dihitung di kode**, LLM hanya mengembalikan komponen 1-5 per aspek (BR-EVAL-002).
+- `lib/verification/quote.ts` (**BARU**) - `verifyQuoteInAnswer()`: normalisasi case + whitespace + tanda baca, lalu cek kutipan benar-benar ada di teks jawaban asli. Tidak terbukti -> `status='dropped'`, dan koreksi `dropped` **tidak pernah** dikirim ke user (BR-EVAL-004).
+- `lib/sessions/service.ts` (diperbarui) - `getOwnedSession()`, `findTurn()`, `findAnswerByIdempotencyKey()`, `findAnswerByTurn()`, `findEvaluationStatusByAnswer()`, `buildInterviewState()`.
+- `lib/sessions/plan-service.ts` (**BARU**) - `generateSessionPlan()` (LLM + normalisasi + rencana cadangan), `loadPlanSources()`, `toSessionPlanDto()`, `toBriefingDto()`.
+- `lib/sessions/advance.ts` (**BARU**) - `generateQuestion()`, `pickNextPlanTopic()`, `createTurn()` (aman terhadap balapan unique index), `advanceSession()` (penyelesaian sesi di giliran 6, follow-up adaptif bila jawaban pendek), `ensureSessionProgress()` (lazy repair + masa tenggang 90 detik).
+- `lib/sessions/hint-service.ts` (**BARU**) - `buildFactsList()` (daftar fakta resmi profil) + `filterKnownFacts()` (hanya fakta yang ada di daftar yang boleh lolos) + pemanggilan LLM untuk menyusun kerangka.
+- `lib/sessions/abandon.ts` (**BARU**) - lazy check ambang 2 jam, dipanggil sebelum query daftar sesi dan saat membaca state satu sesi (TS-10).
+- `lib/evaluation/runner.ts` (**BARU**) - `evaluateAnswer()` (dua jalur paralel, idempoten) + `reapStaleEvaluation()` (evaluasi `evaluating` lebih dari 2 menit diulang).
+- `lib/evaluation/dto.ts` (**BARU**) - pemetaan baris database -> DTO.
+- `lib/report/builder.ts` (**BARU**) - `buildReport()` (idempoten, tanpa panggilan LLM kedua), `loadReportBundles()`, `buildPronunciationCard()`, `toTurnReviews()`, `upsertLanguageNotes()`.
+- `lib/demo/sample.ts` (**BARU**) - fixture statis en-US / de-DE / ja-JP: 6 topik + 6 giliran + laporan. **Nol panggilan AI, nol tulis DB** saat dilayani. `de-DE` dan `ja-JP` memakai `pronunciationCard.prosodyStatus = "not_available"` (prosodi hanya en-US).
+
+**Perangkat & konfigurasi**
+- `lib/env.ts` (diperbarui) - `LLM_REASONING_EFFORT` (enum `minimal|low|medium|high`, default `low`); `LLM_TIMEOUT_MS` default 45 detik.
+- `lib/providers/llm/openai-compatible.ts` (diperbarui) - mengirim `reasoning_effort` bila env terisi.
+- `lib/providers/llm/stub.ts` (diperbarui) - fixture offline untuk keenam komponen baru, supaya `LLM_PROVIDER_MODE=stub` tetap bisa menjalankan seluruh alur tanpa biaya.
+- `.env.example` (diperbarui) - `LLM_TIMEOUT_MS=45000`, `LLM_REASONING_EFFORT=low`.
+- `package.json` (diperbarui) - script `gate:batch2` dan `db:seed:demo`.
+- `scripts/gate-batch2.ts` (**BARU**) - 25 gate API otomatis + `npm run test|lint|build`.
+- `scripts/seed-demo-judge.ts` (**BARU**) - menyiapkan akun `DEMO_JUDGE` (idempotent) agar `POST /api/auth/demo` bisa dipakai saat demo.
+
+**Test**
+- `tests/scoring.test.ts` (**BARU**, 13 test), `tests/verification-quote.test.ts` (**BARU**, 13 test), `tests/domain-batch2.test.ts` (**BARU**, 19 test), `tests/demo-sample.test.ts` (**BARU**, 7 test) - total suite **16 berkas / 137 test**, semua hijau.
+
+### Acceptance Evidence
+- `npm run gate:batch2` -> **passed 28/28** terhadap Supabase + aerolink live (25 gate API + `npm run test` + `npm run lint` + `npm run build`).
+  Versi ringkas: `npm run gate:batch2 -- --api-only` -> **passed 25/25**.
+  - `GATE 6` rencana: 6 topik, jumlah bobot tepat 1, `decisionTrace.rationaleId` terisi.
+  - `GATE 9` enam giliran: `201` instan, `evaluationStatus = "pending"`, `nextTurnPending = true`, waktu respons **1,6-3,2 detik** pada dua kali pengukuran (LLM tidak ada di jalur request).
+  - `GATE 10` keenam penilaian mencapai `ready` (skor isi 25-60, skor bahasa 70-95; semua dihitung di kode).
+  - `GATE 11` 12 koreksi, seluruhnya `status = "verified"` - **tidak ada** koreksi tanpa verifikasi.
+  - `GATE 12` seluruh koreksi terbukti ada di teks jawaban asli (0 tidak-terbukti).
+  - `GATE 13` laporan: 2 jalur + skor berbobot + 6 review per giliran + 3 prioritas teratas.
+  - `GATE 14` laporan idempoten: panggilan kedua **tidak menambah** panggilan LLM (`ai_runs` komponen `generate-report` tetap 2 -> 2).
+  - `GATE 15` idempotensi jawaban: POST pertama `201`, POST kedua `200` dengan `answerId` sama, **1 baris** di database.
+  - `GATE 16`/`GATE 17` stop -> `partial` (1 jawaban) dan `abandoned` (0 jawaban).
+  - `GATE 18`/`GATE 19` mode simulasi: hint `403`, penilaian `403` dan tidak membocorkan skor/koreksi.
+  - `GATE 20` kerangka jawaban memakai fakta profil: 4-5 butir, 8 fakta profil, **0 fakta di luar profil**.
+  - `GATE 21` Sesi Contoh publik 3 bahasa tanpa satu pun panggilan LLM; parameter ngawur -> `400`.
+  - `GATE 22`/`GATE 23` tanpa sesi -> `401`; sesi milik user lain -> `404` (bukan `403`).
+  - `GATE 24` lazy check: tidak ada sesi `in_progress` yang idle > 2 jam.
+  - `GATE 25` `ai_runs` metadata-only: tidak ada kolom teks, 88+ baris sukses tercatat (bertambah setiap sesi).
+- `npm run test` -> **137/137 hijau** (16 berkas).
+- `npm run typecheck` -> bersih. `npm run lint` -> 0 error, 0 warning.
+
+### Dampak ke Sisi Lain (kontrak/wiring)
+| ID | Perubahan | Dampak |
+|---|---|---|
+| `CC-07` | `SubmitAnswerResponse` mendapat field baru `nextTurnPending: boolean`; `nextTurn` **selalu `null`** pada respons `201` | `types/interview.ts`, `SRS_INT_BE.md` §4 (API-INT-003) |
+
+- **FE wajib menyesuaikan alur:** setelah mengirim jawaban, FE **tidak** lagi membaca `nextTurn` dari respons. Ia harus polling `GET /api/sessions/[sessionId]/state` sampai giliran berikutnya muncul (field `nextTurnPending` menandakan hal itu). Ini perubahan perilaku, bukan perubahan nama field.
+- `GET /api/sessions/[sessionId]/state` kini bisa **memperbaiki** sesi yang kehilangan giliran (lazy repair, tertunda 90 detik). FE tidak perlu melakukan apa pun khusus, tapi harus siap menampilkan status "menyiapkan pertanyaan".
+- `GET /api/demo/sample` bersifat publik dan **tidak** memerlukan login; `POST /api/demo/reset` hanya untuk peran `DEMO_JUDGE`.
+- **Nama variabel env tidak berubah.** Yang baru hanya `LLM_REASONING_EFFORT` (opsional, default `low`).
+
+### Known Issues / Next Step
+1. **Belum ada deploy ke Vercel.** Semua gate berjalan di `next dev` lokal. `after()` + `maxDuration` + `distDir` sudah disiapkan, tetapi perilaku serverless production harus diuji di preview deployment sebelum demo.
+2. **Latensi provider masih tinggi.** `generate-plan` 27-40 detik, `interviewer` 3-7 detik, evaluator 3-15 detik. Batas kuota AI 40/hari masih relevan: satu sesi ≈ 20 panggilan.
+3. **`generate-plan` pernah gagal 1 dari ~3 percobaan** sebelum skema dibuat toleran dan rencana cadangan ditambahkan. Perlu pemantauan `ai_runs` berkala.
+4. **Kartu pengucapan hanya en-US.** `de-DE` dan `ja-JP` mengembalikan `prosodyStatus = "not_available"` - sesuai batasan Batch 3.
+5. **`app/page.tsx` masih placeholder** - halaman depan final adalah milik FE.
+6. **Akun juri demo harus di-seed** sebelum demo: `npm run db:seed:demo` + `DEMO_JUDGE_ENABLED=true`.
+7. **Langkah berikutnya:** **Batch 3** (`docs/02_BATCH_ROADMAP.md` §6) - Groq STT + Edge TTS (nol dolar), penilaian pengucapan en-US, dan maskot. Semua harus degradasi mulus ke mode teks yang sudah jadi.

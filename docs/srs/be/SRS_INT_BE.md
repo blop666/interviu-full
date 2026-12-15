@@ -120,21 +120,16 @@ Client mengirim jawaban (POST /api/sessions/[sessionId]/turns/[turnNo]/answer + 
     "answerId": "uuid",
     "turnNumber": 1,
     "evaluationStatus": "pending",
-    "nextTurn": {
-      "id": "uuid",
-      "turnNumber": 2,
-      "topicTitle": "Proyek Teknis Utama",
-      "questionText": "Tell me about a React project you built recently.",
-      "isFollowUp": false,
-      "delivery": { "tone": "probing" },
-      "decisionNote": "Masuk ke topik teknis React (bobot 20%) sesuai CV."
-    },
+    "nextTurn": null,
+    "nextTurnPending": true,
     "sessionStatus": "in_progress"
   },
   "meta": { "requestId": "req_..." }
 }
 ```
 - **Idempotency:** Jika `idempotencyKey` sama sudah tersimpan pada `(sessionId, turnNo)`, kembalikan hasil yang sama (`200 OK`) tanpa memanggil LLM ulang.
+- **Pembuatan pertanyaan berikutnya DI LUAR jalur request.** Pertanyaan giliran berikutnya dibuat di pekerjaan latar (bersamaan dengan penilaian), jadi respons `201` **selalu** berisi `nextTurn: null` dan `nextTurnPending: true`. Klien mengambil pertanyaannya lewat `GET /api/sessions/[sessionId]/state` (polling). *Refinement 15 Des 2026 (`EXEC-008`):* bentuk awal dokumen ini menuliskan objek `nextTurn` terisi; bentuk itu tidak lagi terjadi karena akan menunda respons sampai LLM selesai - bertentangan dengan BR-EVAL-007.
+- **Lazy repair.** `GET /api/sessions/[sessionId]/state` memperbaiki sesi yang kehilangan giliran (pekerjaan latar mati). Perbaikan ditunda 90 detik sejak perubahan terakhir pada sesi, supaya tidak menghasilkan pertanyaan ganda selagi polling masih berjalan.
 - **Asinkron (BR-EVAL-007):** respons `201` dikirim **segera** dengan `evaluationStatus = 'pending'`; pekerjaan evaluasi dijalankan di luar jalur request lewat Next.js `after()`. Route handler yang memanggil `after()` wajib menetapkan `maxDuration`.
 - **Error mapping:** `400 VALIDATION_ERROR`, `409 SESSION_STATE_INVALID`, `429 QUOTA_EXCEEDED`, `502 PROVIDER_UNAVAILABLE`.
 
@@ -153,15 +148,15 @@ Client mengirim jawaban (POST /api/sessions/[sessionId]/turns/[turnNo]/answer + 
 
 ## 5. Functional Requirements
 
-### FR-INT-BE-001: Orkestrasi 6 Giliran & Pertanyaan Adaptif (Status: Pending)
+### FR-INT-BE-001: Orkestrasi 6 Giliran & Pertanyaan Adaptif (Status: Implemented - Batch 2)
 - **Feature:** F-INT-01, F-INT-02, F-INT-03, F-INT-08 · **Implements:** `API-INT-001`, `API-INT-003`
 - **Acceptance:** `AC-INT-BE-001` — Pertanyaan 1–6 tergenerate berurutan dengan `delivery.tone` valid dan `decisionNote`; retry dengan `idempotencyKey` sama tidak menggandakan jawaban.
 
-### FR-INT-BE-002: Resume Lintas Perangkat & Stop Parsial (Status: Pending)
+### FR-INT-BE-002: Resume Lintas Perangkat & Stop Parsial (Status: Implemented - Batch 2)
 - **Feature:** F-INT-05, F-INT-06 · **Implements:** `API-INT-002`, `API-INT-005`
 - **Acceptance:** `AC-INT-BE-002` — `GET /state` mengembalikan progres terakhir; `stop` dengan ≥ 1 jawaban menghasilkan status `partial`.
 
-### FR-INT-BE-003: Kerangka Jawaban Mode Latihan (Status: Pending)
+### FR-INT-BE-003: Kerangka Jawaban Mode Latihan (Status: Implemented - Batch 2)
 - **Feature:** F-INT-07 · **Implements:** `API-INT-004`
 - **Acceptance:** `AC-INT-BE-003` — Ditolak `403` di mode Simulasi; di mode Latihan menyertakan `basedOnFacts` dari CV.
 

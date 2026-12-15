@@ -34,6 +34,13 @@ export async function callOpenAICompatible(
     body.response_format = { type: "json_object" };
   }
 
+  // Provider ini memakai model penalaran (gpt-6-luna). Tanpa batas penalaran
+  // eksplisit, satu panggilan bisa memakan 50-70 detik dan melewati
+  // `LLM_TIMEOUT_MS`. `low` memangkas latensi menjadi +/- 15 detik.
+  if (env.LLM_REASONING_EFFORT) {
+    body.reasoning_effort = env.LLM_REASONING_EFFORT;
+  }
+
   const maxOutputTokens = options.maxOutputTokens ?? env.LLM_MAX_OUTPUT_TOKENS;
   if (maxOutputTokens) {
     body.max_completion_tokens = maxOutputTokens;
