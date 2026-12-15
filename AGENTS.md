@@ -1,3 +1,63 @@
+<!-- ORIENTASI-PROYEK: di luar marker Next.js, jangan dihapus -->
+
+# InterviU — Orientasi untuk AI Agent
+
+Web app latihan wawancara kerja berbahasa Inggris/Jerman/Jepang untuk siswa SMK
+dan lulusan baru Indonesia (Web Design & Development Competition, IDN
+International Festival 2026). Backend Next.js 16 App Router + PostgreSQL
+Supabase, satu pintu LLM, skor dihitung di kode.
+
+## Baca ini dulu (jangan berasumsi isi dokumen)
+
+1. `docs/03_RUNBOOK.md` — **run book**: status batch, cara jalan, cara gate, gotcha.
+2. `docs/EXECUTION_LOG.md` — entri `EXEC-001`…`EXEC-009`: keputusan + alasan + bukti.
+3. `docs/00_SRS_INDEX.md` §5 — registri wiring 43 API ID + status `Verified`.
+4. `docs/srs/be/<MODUL>_BE.md` — kontrak endpoint modul yang sedang dikerjakan.
+5. `docs/02_BATCH_ROADMAP.md` — urutan batch + gate keluar per batch.
+6. `docs/00_CODEBASE.md` — standar kode, kontrak API, jebakan driver DB.
+7. `docs/00_TECH_STACK.md` — TS-01…TS-13 + tabel environment variable.
+
+Aturan `AI_RULES.md` §1 tetap berlaku: kalau ada yang tidak terbaca, laporkan
+ke user — jangan menebak.
+
+## Status saat ini (15 Des 2026)
+
+| Batch | Status | Bukti |
+|---|---|---|
+| 1 — Fondasi (OPS, AUTH, DOC, PROF, JOB) | **LULUS** | gate 26/26 (`EXEC-007`) |
+| 2 — Alur demo utama (PLAN, INT, EVAL, REP, DEMO) | **LULUS** | gate 28/28 (`EXEC-008`) |
+| 3 — Suara & maskot (SPCH) | **BERIKUTNYA** | belum dikerjakan |
+| 4 — Retensi & polesan (HOME, SET, CAR) | boleh paralel dengan Batch 3 | belum |
+
+Commit lokal: Batch 1 = `cffec6b`, Batch 2 = `3d918bd`. Belum di-push ke
+`origin` — push adalah keputusan pemilik repo, bukan default agent.
+
+## Perintah yang sering dipakai
+
+```bash
+npm run dev -- --port 3100                                  # dev server
+npm run typecheck && npm run lint && npm run test            # wajib hijau
+GATE_BASE=http://localhost:3100 npm run gate:batch2          # gate penuh (~6-8 menit)
+GATE_BASE=http://localhost:3100 npm run gate:batch2 -- --api-only
+```
+
+Timeout shell untuk gate minimal **1.500.000 ms**. Gate memakai user baru
+setiap run (kuota 3 sesi/hari + 40 panggilan AI/hari per user).
+
+## Larangan yang tidak bisa ditawar
+
+- Skor **tidak pernah** berasal dari LLM (hitung di `lib/scoring/`).
+- Koreksi **tidak pernah** dikirim tanpa verifikasi kutipan ke teks jawaban asli.
+- Prompt evaluator **dilarang** menilai usia, gender, suku, aksen, atau sifat.
+- Query wajib di-scope `user_id`; sumber daya user lain -> **404**, bukan 403.
+- `ai_runs` metadata saja. Teks saja yang disimpan. Tidak ada kolom audio/berkas.
+- Tidak ada rahasia di sisi client; tidak ada prefix `NEXT_PUBLIC_` untuk rahasia.
+- Nama environment variable **tidak boleh** berubah tanpa update
+  `docs/00_TECH_STACK.md` + entri `EXECUTION_LOG`.
+- `tes-api/` bukan bagian dari repo ini — jangan disentuh, jangan di-ignore.
+
+<!-- /ORIENTASI-PROYEK -->
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
@@ -15,3 +75,4 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+

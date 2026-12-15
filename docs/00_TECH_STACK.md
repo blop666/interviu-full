@@ -1,8 +1,8 @@
 # InterviU — Tech Stack, Package Allowlist, dan Rencana TanStack Query
 
-**Versi:** 1.0
+**Versi:** 1.1 (15 Des 2026 — §4 disinkronkan dengan `lib/env.ts`)
 **Tanggal:** 11 Desember 2026
-**Status:** **Keputusan tech stack sudah final** (14 Des 2026) dan dicatat sebagai ADR di `docs/EXECUTION_LOG.md` entri `EXEC-004`. Belum ada source code InterviU yang diverifikasi.
+**Status:** **Keputusan tech stack sudah final** (14 Des 2026) dan dicatat sebagai ADR di `docs/EXECUTION_LOG.md` entri `EXEC-004`. Source code Batch 1–2 sudah terimplementasi dan gate-nya hijau (`EXEC-007` 26/26, `EXEC-008` 28/28). Tabel environment variable §4 kini **sinkron dengan `lib/env.ts`**.
 
 > Tanda `[ISI]` berarti belum diputuskan. Versi tepat ditulis saat scaffolding (`[verifikasi saat npm install]`); jangan menebak nomor versi.
 
@@ -32,7 +32,7 @@ Setiap keputusan dicatat sebagai ADR dan dirujuk di EXECUTION_LOG.
 
 ---
 
-## 2. Tech Stack (USULAN)
+## 2. Tech Stack (FINAL — sudah dipakai Batch 1–2)
 
 ### Core
 - Language: TypeScript (strict)
@@ -138,31 +138,78 @@ Hanya package berikut yang boleh dipakai. Package di luar daftar harus dicatat d
 
 ---
 
-## 4. Environment Variable (nama USULAN)
+## 4. Environment Variable (nama FINAL — tidak diubah)
 
 Hanya di server; `.env.example` berisi nama tanpa nilai.
 
-| Variabel | Fungsi |
-|---|---|
-| `DATABASE_URL` | Koneksi PostgreSQL Supabase **lewat pooler** (`postgresql://postgres.<REF>:<pw>@aws-0-ap-southeast-2.pooler.supabase.com:6543/postgres`) |
-| `AUTH_SECRET` | Penandatanganan token sesi (random ≥ 32 byte) |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | OAuth Google (opsional, Batch 5) |
-| `LLM_BASE_URL` | `https://cgapi.aerolink.lat/v1` |
-| `LLM_API_KEY` | API key aerolink |
-| `LLM_MODEL_PRIMARY` | `gpt-6-luna` |
-| `LLM_MODEL_FALLBACK` | `gpt-6.1-terra` |
-| `GROQ_API_KEY` | STT primer (Whisper) |
-| `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION` | Azure Speech (TTS + Pronunciation + STT fallback) |
-| `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID_EN`, `_DE`, `_JA` | TTS premium opsional (tidak dipakai MVP) |
-| `SPEECH_ENABLED` | Toggle seluruh layanan suara |
-| `PRONUNCIATION_ENABLED` | Toggle Pronunciation Assessment (hanya `en-US`) |
-| `QUOTA_SESSIONS_PER_DAY`, `QUOTA_AI_CALLS_PER_DAY` | Kuota (default 3 dan 40) |
-| `QUOTA_GLOBAL_TOKENS_PER_DAY` | **10.000.000** — ≈ 240 sesi/hari global (TS-12) |
-| `QUOTA_GLOBAL_SPEECH_SECONDS_PER_DAY` | **28.800** (8 jam) — selaras free tier Groq |
-| `QUOTA_SPEECH_SECONDS_PER_MONTH` | **18.000** (5 jam) — selaras free tier Azure F0 |
-| `DEMO_ONLY` | Tombol darurat mode demo |
+> Status tabel ini: **sinkron dengan `lib/env.ts`** (26 variabel terbaca di
+> `EXEC-009`, 15 Des 2026). Sumber kebenaran untuk nilai default tetap
+> `lib/env.ts`; tabel ini dokumentasi. **Nama variabel tidak boleh diganti**
+> tanpa update dokumen ini + entri `EXECUTION_LOG`.
 
-Variabel divalidasi saat startup di `lib/env.ts`; aplikasi gagal cepat bila ada yang hilang. Tidak ada variabel rahasia yang diawali `NEXT_PUBLIC_`.
+### 4.1 Inti (wajib)
+
+| Variabel | Default | Fungsi |
+|---|---|---|
+| `NODE_ENV` | `development` | Mode runtime Next.js (`development` / `test` / `production`) |
+| `DATABASE_URL` | — (wajib) | Koneksi PostgreSQL Supabase **lewat pooler** (`postgresql://postgres.<REF>:<pw>@aws-0-ap-southeast-2.pooler.supabase.com:6543/postgres`) |
+| `AUTH_SECRET` | — (wajib, ≥ 32 char) | Penandatanganan token sesi (`openssl rand -base64 48`) |
+| `AUTH_SESSION_TTL_DAYS` | `30` | Masa berlaku cookie sesi (1–365 hari) |
+
+### 4.2 LLM
+
+| Variabel | Default | Fungsi |
+|---|---|---|
+| `LLM_BASE_URL` | `https://cgapi.aerolink.lat/v1` | Base URL penyedia OpenAI-compatible (aerolink) |
+| `LLM_API_KEY` | — (wajib) | API key aerolink |
+| `LLM_MODEL_PRIMARY` | `gpt-6-luna` | Model utama |
+| `LLM_MODEL_FALLBACK` | `gpt-6.1-terra` | Model cadangan bila model utama gagal |
+| `LLM_PROVIDER_MODE` | `live` | `live` = memanggil penyedia; `stub` =answered deterministik untuk test (**tidak** menulis ke `ai_runs`) |
+| `LLM_TIMEOUT_MS` | `45000` | Batas waktu satu panggilan LLM (1.000–300.000). **Tambahan Batch 2** — dinaikkan dari 20.000 karena model penalaran butuh lebih lama |
+| `LLM_REASONING_EFFORT` | `low` | Tingkat penalaran (`minimal` / `low` / `medium` / `high`). **Tambahan Batch 2** — `low` memangkas latensi 57 s -> 10–16 s |
+| `LLM_MAX_OUTPUT_TOKENS` | *(kosong)* | Batas token keluaran; **hanya dikirim** bila diisi (beberapa model menolak parameter ini) |
+
+### 4.3 Suara (Batch 3 — belum dipakai Batch 1–2)
+
+| Variabel | Default | Fungsi |
+|---|---|---|
+| `GROQ_API_KEY` | *(kosong)* | STT primer (Whisper, gratis) |
+| `AZURE_SPEECH_KEY` | *(kosong)* | Azure Speech — TTS + Pronunciation + STT fallback |
+| `AZURE_SPEECH_REGION` | *(kosong)* | Region Azure Speech (wajib bila `AZURE_SPEECH_KEY` diisi) |
+| `SPEECH_ENABLED` | `false` | Toggle seluruh layanan suara |
+| `PRONUNCIATION_ENABLED` | `false` | Toggle Pronunciation Assessment (hanya `en-US`) |
+
+### 4.4 Kuota & rate limit
+
+| Variabel | Default | Fungsi |
+|---|---|---|
+| `QUOTA_SESSIONS_PER_DAY` | `3` | Sesi interview per user per hari |
+| `QUOTA_AI_CALLS_PER_DAY` | `40` | Panggilan LLM per user per hari |
+| `QUOTA_GLOBAL_TOKENS_PER_DAY` | `10000000` | ≈ 240 sesi/hari global (TS-12) |
+| `QUOTA_GLOBAL_SPEECH_SECONDS_PER_DAY` | `28800` | 8 jam — selaras free tier Groq |
+| `QUOTA_SPEECH_SECONDS_PER_MONTH` | `18000` | 5 jam — selaras free tier Azure F0 |
+| `RATE_LIMIT_ENABLED` | `true` | Toggle rate limit per IP/rute. **Tambahan Batch 2** |
+
+### 4.5 Mode demo
+
+| Variabel | Default | Fungsi |
+|---|---|---|
+| `DEMO_ONLY` | `false` | Tombol darurat mode demo (semua endpoint AI menyalin jawaban statis) |
+| `DEMO_JUDGE_ENABLED` | `false` | Mengaktifkan `POST /api/auth/demo` (akun juri). **Tambahan Batch 2** |
+| `DEMO_JUDGE_EMAIL` | `demo@interviu.local` | Email akun juri demo. **Tambahan Batch 2** |
+
+### 4.6 Terencana (belum ada di `lib/env.ts`)
+
+| Variabel | Rencana | Catatan |
+|---|---|---|
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Batch 5 | OAuth Google — belum ada di kode; jangan diisi dulu |
+| `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID_EN` / `_DE` / `_JA` | MVP+ | TTS premium opsional — tidak dipakai MVP |
+| `DEMO_JUDGE_PASSWORD` | skrip seed | Dipakai **hanya** `scripts/seed-demo-judge.ts`, bukan oleh `lib/env.ts` |
+
+Variabel divalidasi saat startup di `lib/env.ts` (**fail-fast** saat module
+load); aplikasi gagal cepat bila ada yang hilang, dan pesan error hanya
+menyebut **nama** variabel — nilainya tidak pernah dicetak. Tidak ada variabel
+rahasia yang diawali `NEXT_PUBLIC_`.
 
 ---
 

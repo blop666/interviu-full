@@ -1,11 +1,31 @@
 # InterviU — Roadmap Implementasi Backend per Batch
 
-**Status:** Baseline v1 — rencana kerja BE
+**Status:** Living document — Batch 1 & 2 **SELESAI** (gate hijau), Batch 3 **berikutnya**
 **Tanggal:** 15 Desember 2026
 **Sumber:** `docs/00_SRS_INDEX.md` §5–§7 · `docs/00_TECH_STACK.md` (TS-01…TS-13) · `docs/00_CODEBASE.md` · 14 SRS Backend di `docs/srs/be/` · `docs/01_PRD.md`
 **Pemakai:** BE Agent (urutan pengerjaan) · FE Agent (meny anticipating kontrak yang akan tiba)
 
 > Dokumen ini **bukan** spesifikasi. Specifikasi tetap di `docs/srs/be/*.md`. Dokumen ini menjawab pertanyaan: *kapan* setiap endpoint dikerjakan, *dengan urutan apa*, dan *apa syarat untuk boleh lanjut ke batch berikutnya*.
+
+---
+
+## 0. Status Terkini (15 Des 2026)
+
+| Batch | Nama | Status | Bukti | Commit |
+|---|---|---|---|---|
+| **1** | Fondasi (OPS, AUTH, DOC, PROF, JOB) | ✅ **LULUS** | gate **26/26** | `cffec6b` |
+| **2** | Alur demo utama (PLAN, INT, EVAL, REP, DEMO) | ✅ **LULUS** | gate **28/28** | `3d918bd` |
+| **3** | Suara dan maskot (SPCH + MASC FE) | ⏭ **BERIKUTNYA** | belum dikerjakan | — |
+| **4** | Retensi dan polesan (HOME, SET, CAR + SYS) | ⏳ menunggu | boleh paralel dengan Batch 3 | — |
+| **5** | Stretch (lintas modul) | ⏳ opsional | hanya bila waktu tersisa | — |
+
+Detail entri: `docs/EXECUTION_LOG.md` entri `EXEC-006` (Batch 1), `EXEC-007`
+(gate Batch 1 + perbaikan), `EXEC-008` (Batch 2), `EXEC-009` (run book +
+penutupan dokumentasi). Cara menjalankan: `docs/03_RUNBOOK.md`.
+
+> Commit di atas masih **lokal** — belum di-push ke
+> `origin` (`https://github.com/gloomsgluyy/interviu`). Push adalah keputusan
+> pemilik repo, bukan default agent.
 
 ---
 
@@ -32,13 +52,13 @@ Batch 3 dan Batch 4 bisa dikerjakan **paralel** setelah Batch 2 lolos gate. Batc
 
 ## 2. Peta Batch (Ringkasan)
 
-| Batch | Nama | Modul SRS BE | Endpoint | Gatekeluar |
-|---|---|---|---|---|
-| **1** | Fondasi | OPS, AUTH, DOC, PROF, JOB | 14 | `llm:smoke` hijau + login + upload CV + ekstrak profil + analisis lowongan |
-| **2** | Alur demo utama | PLAN, INT, EVAL, REP, DEMO | 13 | Wawancara teks 6 giliran + laporan + sesi contoh, tanpa suara |
-| **3** | Suara dan maskot | SPCH (+ MASC FE) | 2 | STT + TTS + pengucapan `en-US` bekerja |
-| **4** | Retensi dan polesan | HOME, SET, CAR (+ SYS) | 8 | Beranda, riwayat, hard delete, pengaturan privasi |
-| **5** | Stretch | lintas modul | — | Tambahan opsional |
+| Batch | Nama | Modul SRS BE | Endpoint | Gate keluar | Status |
+|---|---|---|---|---|---|
+| **1** | Fondasi | OPS, AUTH, DOC, PROF, JOB | 14 | `llm:smoke` hijau + login + upload CV + ekstrak profil + analisis lowongan | ✅ LULUS 26/26 |
+| **2** | Alur demo utama | PLAN, INT, EVAL, REP, DEMO | 13 | Wawancara teks 6 giliran + laporan + sesi contoh, tanpa suara | ✅ LULUS 28/28 |
+| **3** | Suara dan maskot | SPCH (+ MASC FE) | 2 | STT + TTS + pengucapan `en-US` bekerja | ⏭ BERIKUTNYA |
+| **4** | Retensi dan polesan | HOME, SET, CAR (+ SYS) | 8 | Beranda, riwayat, hard delete, pengaturan privasi | ⏳ boleh paralel dgn Batch 3 |
+| **5** | Stretch | lintas modul | — | Tambahan opsional | ⏳ opsional |
 
 Total 37 endpoint inti + 6 endpoint batch 4/5 = **43 API** sesuai registri wiring `docs/00_SRS_INDEX.md` §5.
 
@@ -54,10 +74,15 @@ Semua variabel **wajib** ada di `.env.example` (tanpa nilai) sejak Batch 1. Nila
 |---|---|---|
 | `DATABASE_URL` | Batch 1 | Ya |
 | `AUTH_SECRET` | Batch 1 | Ya |
+| `AUTH_SESSION_TTL_DAYS` | Batch 1 | Tidak (ada default `30`) |
 | `LLM_BASE_URL` | Batch 1 | Ya |
 | `LLM_API_KEY` | Batch 1 | Ya |
 | `LLM_MODEL_PRIMARY` | Batch 1 | Ya |
 | `LLM_MODEL_FALLBACK` | Batch 1 | Ya |
+| `LLM_PROVIDER_MODE` | Batch 1 | Tidak (ada default `live`; `stub` untuk test) |
+| `LLM_TIMEOUT_MS` | Batch 2 | Tidak (ada default `45000`) |
+| `LLM_REASONING_EFFORT` | Batch 2 | Tidak (ada default `low`) - jangan diubah, latensi naik 3-5x bila `medium` |
+| `LLM_MAX_OUTPUT_TOKENS` | Batch 2 | Tidak (kosong = tidak dikirim) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Batch 5 | Tidak |
 | `GROQ_API_KEY` | Batch 3 | Tidak (Batch 3 bisa jalan mode teks tanpa itu) |
 | `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION` | Batch 3 | Tidak |
@@ -69,6 +94,11 @@ Semua variabel **wajib** ada di `.env.example` (tanpa nilai) sejak Batch 1. Nila
 | `QUOTA_SPEECH_SECONDS_PER_MONTH` | Batch 3 | Tidak (default `18000`) |
 | `DEMO_ONLY` | Batch 2 | Tidak (default `false`) |
 | `DEMO_JUDGE_ENABLED` | Batch 2 | Tidak (default `false`) |
+| `DEMO_JUDGE_EMAIL` | Batch 2 | Tidak (default `demo@interviu.local`) |
+| `RATE_LIMIT_ENABLED` | Batch 2 | Tidak (default `true`) |
+
+Nama variabel di atas **final** dan tidak boleh diubah. Sumber kebenaran:
+`lib/env.ts` (fail-fast saat module load) dan `docs/00_TECH_STACK.md` §4.
 
 ### 3.2 Akun Provider
 
@@ -249,7 +279,7 @@ Alur **teks** lengkap: profil → rencana → briefing → 6 giliran wawancara �
 
 ### 5.2 Prasyarat
 
-- Batch 1 lolos gate.
+- Batch 1 lolos gate. **[TERPENUHI]** — 26/26 hijau (`EXEC-007`), commit `cffec6b`.
 - `DEMO_ONLY` dan `DEMO_JUDGE_ENABLED` bisa di-set untuk uji fallback.
 
 ### 5.3 Deliverable per File
@@ -380,7 +410,7 @@ Menambahkan lapisan suara: TTS pertanyaan, STT jawaban, dan penilaian pengucapan
 
 ### 6.2 Prasyarat
 
-- Batch 2 lolos gate.
+- Batch 2 lolos gate. **[TERPENUHI]** — 28/28 hijau (`EXEC-008`), commit `3d918bd`.
 - `GROQ_API_KEY` terisi (opsional — tanpa itu, STT fallback ke Azure).
 - `AZURE_SPEECH_KEY` + `AZURE_SPEECH_REGION` terisi (opsional — tanpa itu, TTS fallback ke Edge TTS).
 
@@ -437,7 +467,8 @@ Beranda, riwayat, pengaturan, privasi, hard delete, dan arah karier. Modul yang 
 
 ### 7.2 Prasyarat
 
-- Batch 2 lolos gate. Batch 3 boleh belum selesai (tidak ada ketergantungan).
+- Batch 2 lolos gate. **[TERPENUHI]** — 28/28 hijau (`EXEC-008`), commit `3d918bd`.
+  Batch 3 boleh belum selesai (tidak ada ketergantungan).
 
 ### 7.3 Deliverable per File
 

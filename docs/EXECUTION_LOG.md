@@ -820,3 +820,150 @@ Tiga hal sudah diketahui sejak awal Batch 2 dan harus ditangani secara arsitektu
 5. **`app/page.tsx` masih placeholder** - halaman depan final adalah milik FE.
 6. **Akun juri demo harus di-seed** sebelum demo: `npm run db:seed:demo` + `DEMO_JUDGE_ENABLED=true`.
 7. **Langkah berikutnya:** **Batch 3** (`docs/02_BATCH_ROADMAP.md` §6) - Groq STT + Edge TTS (nol dolar), penilaian pengucapan en-US, dan maskot. Semua harus degradasi mulus ke mode teks yang sudah jadi.
+---
+
+## [EXEC-009] Penutupan Dokumentasi Batch 1-2: Run Book, Sinkronisasi Env, Status Batch, dan Orientasi Sesi Baru
+**Tanggal:** 2026-12-15
+**Agen:** BE (Documentation)
+**SRS:** `docs/00_SRS_INDEX.md` §5, `docs/02_BATCH_ROADMAP.md` §2-§6, `docs/00_TECH_STACK.md` §4, `AI_RULES.md` §1 & §5
+**Status:** Done - 5 artefak dokumentasi dibuat/diperbarui, **tanpa perubahan kode aplikasi**.
+**Module:** OPS (Cross-module Documentation)
+**Tipe:** Documentation / Knowledge Transfer
+
+### Latar Belakang
+Audit terhadap dokumen repo setelah `EXEC-008` menyimpulkan satu hal yang tidak
+boleh dibiarkan: **kode Batch 1-2 sudah lengkap dan gate-nya hijau, tetapi
+pengetahuan cara menjalankan dan melanjutkan pekerjaan itu tidak tersimpan
+di repo dengan benar.** Empat celah nyata:
+
+1. **Tidak ada titik masuk untuk sesi baru.** `AGENTS.md` hanya berisi blok
+   auto-generated Next.js. Sesi AI berikutnya tidak akan tahu bahwa Batch 1-2
+   selesai, bahwa berikutnya adalah Batch 3, bahwa dev server berjalan di port
+   3100, atau bagaimana cara menjalankan gate. Semua itu hanya ada di
+   percakapan.
+2. **Tabel environment variable di `docs/00_TECH_STACK.md` §4 basi.**
+   `LLM_REASONING_EFFORT` - env yang justru menyelamatkan latensi dari 57
+   detik ke 10-16 detik - **tidak tercatat** di sana; hanya ada di
+   `.env.example` dan `lib/env.ts`. Itu persis risiko yang paling ingin
+   dihindari: nama env berubah-ubah antar sesi.
+3. **`docs/02_BATCH_ROADMAP.md` tidak menandai batch yang sudah DONE.**
+   Prasyarat Batch 3 tertulis "Batch 2 lolos gate" tanpa menyatakan bahwa itu
+   sudah terjadi, sehingga sesi baru bisa salah paham soal urutan.
+4. **Run book operasional tersebar.** Gateway pooler, kuota gate, timeout gate,
+   jebakan `postgres` v4, fail-fast `lib/env.ts`, kebutuhan TTY untuk
+   `drizzle-kit`, dan belanja token PowerShell ada di beberapa dokumen
+   berbeda - atau tidak ada sama sekali.
+
+Sesi baru seharusnya cukup **membaca**, bukan **mengingat**. Empat celah itu
+ditutup di entri ini.
+
+### Keputusan dan Alasan
+| Keputusan | Alasan | Alternatif yang dipertimbangkan |
+|---|---|---|
+| Membuat `docs/03_RUNBOOK.md` sebagai halaman "cara pakai repo ini" | Satu halaman reduces context switch; run book adalah artefak yang paling sering dibutuhkan sesi baru (setup, gate, diagnosis) | Menambahkan semua isi ke `EXECUTION_LOG.md` (terlalu panjang, sulit dicari) -Menyebar di banyak dokumen (mempertahankan masalah yang ada) |
+| Menulis run book **tanpa kode** - nol perubahan aplikasi | Entri ini murni knowledge transfer; menyentuh kode berisiko memunculkan regresi tanpa perlu | Sekalian menyederhanakan `scripts/gate-batch*.ts` (di luar scope permintaan user) |
+| Menuliskan `AGENTS.md` **di luar marker Next.js** | `next dev` hanya menulis ulang isi antara `<!-- BEGIN:nextjs-agent-rules -->` dan `<!-- END:nextjs-agent-rules -->`; isi di luar marker dipertahankan (diverifikasi di `node_modules/next/dist/server/lib/generate-agent-files.js`, fungsi `upsertAgentRulesBlock`/`upsertManagedBlock`) | Menaruh blok di dalam marker (akan ditimpa `next dev`) - membuat `CLAUDE.md`/`GEMINI.md` (tidak dibaca harness ini) |
+| Tabel env §4 dipecah menjadi 5 sub-tabel (Inti / LLM / Suara / Kuota / Demo) | 26 variabel dalam satu tabel membuatnya sulit dibaca; pemelompokan mengikuti "kapan dipakai" sehingga sesi baru tahu mana yang boleh kosong | Satu tabel panjang dengan kolom "Default" (sama saja tapi lebih padat) - mengganti tabel lama dan menambahi Append (duplikasi) |
+| Menandai `LLM_REASONING_EFFORT` sebagai **jangan diubah** | Nilai `medium`/`high` menaikkan latensi 3-5x dan melewati `LLM_TIMEOUT_MS`; default `low` yang membuat demo muat | Hanya mencatat "default `low`" tanpa peringatan (bisa diubah diam-diam lalu demo lambat) |
+| Env yang belum ada di `lib/env.ts` dipisah ke sub-tabel "Terencana" | `GOOGLE_CLIENT_ID`/`ELEVENLABS_*`/`DEMO_JUDGE_PASSWORD` **belum** dibaca kode; menyatukannya dengan env aktif menyesatkan | Menghapusnya dari dokumen (kehilangan rencana Batch 5) |
+| Menambah blok `§0 Status Terkini` di roadmap + kolom Status di §2 | Peta batch tanpa status memaksa sesi baru membaca log panjang untuk tahu posisi sekarang | Hanya menandai di teks paragraf (kurang terlihat saat scan tabel) |
+| Tidak menambah entri `EXEC-010` terpisah per dokumen | Satu pekerjaan closure = satu entri, sesuai `AI_RULES.md` §5.1 | Satu entri per dokumen (5 entri untuk satu pekerjaan closure) |
+
+### Routing
+Tidak ada perubahan routing. Tidak ada file route handler, schema, service,
+prompt, test, atau environment variable yang disentuh. Semua perubahan berada
+di layer dokumentasi (`docs/`, `AGENTS.md`).
+
+### Files Changed
+- `docs/03_RUNBOOK.md` (**BARU**, 8 seksi) - run book operasional: status
+  batch (§0), setup (§1), menjalankan aplikasi (§2), perintah harian (§3),
+  menjalankan gate + 5 aturan (§4), 4 kelompok gotcha DB/LLM/script/Windows
+  (§5), alur menambah fitur + 8 larangan yang tidak bisa ditawar (§6), tabel
+  diagnosis gejala-gejala (§7), riwayat (§8).
+- `docs/00_TECH_STACK.md` - §4 diubah dari "Environment Variable (nama
+  USULAN)" menjadi "nama FINAL - tidak diubah"; tabel dipecah menjadi §4.1
+  Inti, §4.2 LLM, §4.3 Suara, §4.4 Kuota & rate limit, §4.5 Mode demo, §4.6
+  Terencana. Semua 26 variabel `lib/env.ts` kini punya baris + kolom default.
+  Versi dokumen dinaikkan ke 1.1 dan header "Belum ada source code
+  InterviU yang diverifikasi" diganti dengan status faktual (Batch 1-2 gate
+  hijau).
+- `docs/02_BATCH_ROADMAP.md` - §0 "Status Terkini" baru (tabel batch + bukti +
+  commit + catatan belum di-push); §2 Peta Batch diberi kolom Status; §3.1
+  tabel env dilengkapi 9 variabel yang sebelumnya hilang (`AUTH_SESSION_TTL_DAYS`,
+  `LLM_PROVIDER_MODE`, `LLM_TIMEOUT_MS`, `LLM_REASONING_EFFORT`,
+  `LLM_MAX_OUTPUT_TOKENS`, `DEMO_JUDGE_EMAIL`, `RATE_LIMIT_ENABLED`) + catatan
+  nama final.
+- `AGENTS.md` - blok orientasi 63 baris **di luar** marker Next.js: tautan ke
+  7 dokumen yang wajib dibaca, status batch, 4 perintah harian, 8 larangan
+  yang tidak bisa ditawar.
+- `docs/EXECUTION_LOG.md` - entri `EXEC-009` ini (disisipkan sebagai entri
+  append di akhir file).
+
+### Acceptance Evidence
+- `docs/03_RUNBOOK.md` bisa dibaca **tanpa** membaca `EXECUTION_LOG.md`: dari
+  situ diketahui batch mana yang sudah LULUS, cara start dev server, cara
+  menjalankan gate (versi penuh + ringkas + timeout minimum), kenapa gate
+  butuh user baru tiap run, dan apa yang harus dicek saat ada gejala error.
+- Setiap variabel yang dibaca `lib/env.ts` punya baris di `docs/00_TECH_STACK.md`
+  §4 - **26 dari 26** (sebelumnya 16 dari 26).
+- `docs/02_BATCH_ROADMAP.md` §0 dan §2 sama-sama menyebut Batch 1 = LULUS
+  26/26 dan Batch 2 = LULUS 28/28, dan §6 (Batch 3) sekarang bisa dibaca
+  tanpa menebak apakah prasyaratnya sudah terpenuhi.
+- `AGENTS.md` memuat pointer ke `docs/03_RUNBOOK.md`; isi marker Next.js
+  **tidak berubah** (block `nextjs-agent-rules` dan `nextjs-agent-upgrade`
+  tetap persis seperti hasil generator).
+- `git status` bersih kecuali `tes-api/` (untracked, disengaja).
+
+### Verification
+- `npm run typecheck` -> passed (tidak ada file `.ts`/`.tsx` yang diubah, tetapi
+  tetap dijalankan).
+- `npm run lint` -> passed (0 error, 0 warning).
+- `npm run test` -> **137/137 hijau** (16 berkas).
+- `npm run build` -> passed, exit 0.
+- Verifikasi marker `AGENTS.md`: isi antara `<!-- BEGIN:nextjs-agent-rules -->`
+  dan `<!-- END:nextjs-agent-rules -->` dibandingkan byte-per-byte dengan
+  `buildAgentRulesBlock()` di
+  `node_modules/next/dist/server/lib/generate-agent-files.js` - identik, jadi
+  `next dev` tidak akan menandai file sebagai berubah.
+- Gate API **tidak** dijalankan ulang: tidak ada kode aplikasi yang berubah,
+  dan gate penuh memakan ~31 panggilan LLM (6-8 menit). Bukti gate tetap
+  merujuk ke `EXEC-008` (28/28).
+
+### Skills dan Docs yang Dibaca
+- Skill: tidak ada skill domain yang dipakai (pekerjaan dokumentasi murni).
+  Tools yang dipakai: `patch` (edit file), `read`, `grep`, `shell`
+  (verifikasi env/tes/marker).
+- Docs yang dirujuk: `AI_RULES.md` §1, §2.9, §4, §5.1, §5.2 (format entri dan
+  aturan jangan berasumsi isi dokumen), `docs/EXECUTION_LOG.md` (`EXEC-001`
+  s.d. `EXEC-008`), `docs/00_SRS_INDEX.md` §5, `docs/02_BATCH_ROADMAP.md` §2,
+  §3, §4, §5, §6, `docs/00_TECH_STACK.md` §1, §4, `docs/00_CODEBASE.md` §11,
+  `lib/env.ts` (26 variabel + aturan fail-fast), `lib/providers/llm/openai-compatible.ts`
+  (pemakaian `reasoning_effort` dan `LLM_MAX_OUTPUT_TOKENS`),
+  `scripts/gate-batch2.ts` (jumlah gate, reset kuota, identitas user uji),
+  `scripts/seed-demo-judge.ts` (perilaku `DEMO_JUDGE_PASSWORD`),
+  `node_modules/next/dist/server/lib/generate-agent-files.js` (perilaku
+  upsert marker `AGENTS.md`).
+
+### Known Issues / Next Step
+1. **Belum ada deploy ke Vercel** - seluruh gate berjalan di `next dev` lokal.
+   Perilaku `after()` + `maxDuration` pada serverless production **wajib**
+   diuji di preview deployment sebelum demo. Ini batas khas serverless yang
+   tidak bisa dibuktikan lokal.
+2. **Nilai default env diduplikasi** di `lib/env.ts` dan
+   `docs/00_TECH_STACK.md` §4. Sumber kebenaran tetap `lib/env.ts`; kalau
+   suatu saat default berubah, **dua tempat** harus diperbarui. Belum ada
+   uji otomatis yang memverifikasi tabel ini terhadap Zod schema - kandidat
+   test yang murah dan berguna untuk Batch 3.
+3. **Commit masih lokal.** Entri ini ditulis sebelum commit-nya dibuat, jadi
+   hash-nya ada di `git log`, bukan di dalam dokumen. Push ke `origin`
+   (`https://github.com/gloomsgluyy/interviu`) **adalah keputusan pemilik
+   repo** dan belum diberikan - jangan push tanpa diminta.
+4. **Dokumen FE belum di-update menyeluruh untuk contract change `CC-07`.**
+   Yang sudah disesuaikan baru `docs/srs/fe/SRS_INT_FE.md` (FR-INT-FE-002);
+   modul FE lain (`SRS_EVAL_FE.md`, `SRS_REP_FE.md`, `SRS_DEMO_FE.md`) masih
+   memakai kontrak lama. Penyesuaian menyeluruh adalah pekerjaan pasangan FE,
+   bukan BE.
+5. **Langkah berikutnya: Batch 3** (`docs/02_BATCH_ROADMAP.md` §6) - Groq STT +
+   Edge TTS (nol dolar), penilaian pengucapan `en-US`, dan maskot. Semua
+   harus degradasi mulus ke mode teks yang sudah jadi dan hijau. **Belum
+   ada kode Batch 3 yang ditulis** - entri ini hanya menutup dokumentasi.
