@@ -1,0 +1,115 @@
+import { env, isGroqConfigured } from "@/lib/env";
+import {
+  deriveConfidence,
+  STT_LANGUAGE_CODES,
+  SttProviderError,
+  type SpeechToTextProvider,
+  type SttRequest,
+  type SttResult,
+} from "@/lib/providers/stt/types";
+
+const GROQ_TRANSCRIPTION_URL =
+  "https://api.groq.com/openai/v1/audio/transcriptions";
+const GROQ_MODEL = "whisper-large-v3-turbo";
+const GROQ_TIMEOUT_MS = 15_000;
+
+type GroqSegment = {
+  avg_logprob?: number;
+  no_speech_prob?: number;
+};
+
+type GroqVerboseResponse = {
+  text?: string;
+  language?: string;
+  duration?: number;
+  segments?: GroqSegment[];
+};
+
+function extensionForMime(mimeType: string): string {
+  if (mimeType.includes("webm")) return "webm";
+  if (mimeType.includes("ogg")) return "ogg";
+  if (mimeType.includes("wav")) return "wav";
+  if (mimeType.includes("mp4")) return "mp4";
+  if (mimeType.includes("mpeg")) return "mp3";
+  return "bin";
+}
+
+/**
+ * Adapter STT Groq Whisper - primer tanpa biaya (BR-SPCH-001).
+ *
+ * Audio dikirim sebagai multipart dan **tidak pernah** ditulis ke disk
+ * atau database (BR-SPCH-004).
+ */
+export const groqSttProvider: SpeechToTextProvider = {
+  name: "groq",
+
+  isConfigured() {
+    return isGroqConfigured();
+  },
+
+  async transcribe(request: SttRequest): Promise<SttResult> {
+    if (!isGroqConfigured()) {
+      throw new SttProviderError("groq", "Kunci Groq belum diisi.");
+    }
+
+    const form = new FormData();
+    form.append(
+      "file",
+      new Blob([request.audio as unknown as BlobPart], {
+        type: request.mimeType,
+      }),
+      `rekaman.${extensionForMime(request.mimeType)}`,
+    );
+    form.append("model", GROQ_MODEL);
+    form.append("response_format", "verbose_json");
+    form.append("language", STT_LANGUAGE_CODES[request.targetLang]);
+    form.append("temperature", "0");
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), GROQ_TIMEOUT_MS);
+
+    try {
+      const response = await fetch(GROQ_TRANSCRIPTION_URL, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${env.GROQ_API_KEY as string}`,
+        },
+        body: form,
+        signal: controller.signal,
+      });
+
+      if (!response.ok) {
+        throw new SttProviderError(
+          "groq",
+          `Layanan menolak permintaan (HTTP ${response.status}).`,
+        );
+      }
+
+      const payload = (await response.json()) as GroqVerboseResponse;
+      const segments = payload.segments ?? [];
+      const first = segments[0];
+
+      return {
+        transcript: (payload.text ?? "").trim(),
+        detectedLanguage: payload.language ?? request.targetLang,
+        confidence: deriveConfidence({
+          avgLogprob: first?.avg_logprob,
+          noSpeechProb: first?.no_speech_prob,
+        }),
+        durationSeconds:
+          typeof payload.duration === "number" &&
+          Number.isFinite(payload.duration)
+            ? payload.duration
+            : 0,
+        provider: "groq",
+      };
+    } catch (error) {
+      if (error instanceof SttProviderError) throw error;
+      const reason =
+        error instanceof Error ? error.message : "Kesalahan tidak diketahui.";
+      throw new SttProviderError("groq", reason);
+    } finally {
+      clearTimeout(timer);
+    }
+  },
+};

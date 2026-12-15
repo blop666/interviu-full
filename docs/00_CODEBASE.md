@@ -297,6 +297,25 @@ Setiap endpoint di SRS BE wajib mendefinisikan: method, route, auth, role, owner
 
 Setiap adapter: timeout, penanganan galat aman, pemetaan ke `PROVIDER_UNAVAILABLE`, konfigurasi dari environment, dan stub untuk pengembangan.
 
+Status implementasi Batch 3 (`EXEC-010`):
+
+- **TTS:** rantai `Azure Neural` → `Edge TTS` → `502 PROVIDER_UNAVAILABLE`.
+  Edge memakai endpoint *unofficial* (protokol reverse-engineered) dan
+  **tidak** memakai paket npm baru - `WebSocket` bawaan Node (undici).
+  Edge hanya mendukung format `audio-24khz-48kbitrate-mono-mp3`;
+  format lain menghasilkan 0 byte tanpa error.
+- **STT:** rantai `Groq Whisper` → `Azure AI Speech` → `502
+  PROVIDER_UNAVAILABLE`. Groq tidak mengirim `confidence`; nilainya
+  diturunkan dari `avg_logprob` & `no_speech_prob` (heuristik, bukan
+  probabilitas kalibrasi).
+- **Pronunciation:** adapter Azure ada tapi **dorman** selama
+  `AZURE_SPEECH_KEY` kosong (hanya menerima WAV PCM 16 kHz, sedangkan
+  rekaman browser WebM/Opus). Hasilnya `available: false` +
+  `prosodyStatus: "not_available"` - **bukan** skor 0 dan **bukan** error.
+- **Audio tidak pernah disimpan:** buffer audio diproses di memori lalu
+  dibuang. Tidak ada kolom/tabel audio; dijaga otomatis oleh
+  `tests/speech-guardrails.test.ts`.
+
 ### Maskot (FE)
 - Komponen menerima `state` dan `level` saja; tidak mengetahui vendor.
 - `state` berasal dari kejadian nyata (permintaan menunggu, event audio, mic, galat), bukan tebakan.

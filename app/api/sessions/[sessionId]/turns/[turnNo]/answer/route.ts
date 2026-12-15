@@ -12,6 +12,7 @@ import {
 import { evaluateAnswer } from "@/lib/evaluation/runner";
 import { fail, handleError, newRequestId, ok, parseJsonBody } from "@/lib/http";
 import { advanceSession } from "@/lib/sessions/advance";
+import { linkPronunciationToAnswer } from "@/lib/speech/pronunciation";
 import {
   findAnswerByIdempotencyKey,
   findAnswerByTurn,
@@ -168,15 +169,21 @@ export async function POST(
     // (BR-EVAL-007). Respons 201 terkirim lebih dulu.
     after(async () => {
       try {
-        // Keduanya saling bebas: penilaian jawaban dan pembuatan pertanyaan
-        // berikutnya tidak bergantung satu sama lain, jadi dijalankan
-        // bersamaan agar pekerjaan latar tidak melebihi maxDuration.
+        // Ketiganya saling bebas: penilaian jawaban, pembuatan pertanyaan
+        // berikutnya, dan penautan hasil pengucapan ke baris jawaban.
+        // Semuanya dijalankan bersamaan agar pekerjaan latar tidak
+        // melebihi maxDuration.
         await Promise.all([
           evaluateAnswer(answer.id),
           advanceSession({
             session,
             answeredTurn: turn,
             answerCharCount: answer.charCount,
+          }),
+          linkPronunciationToAnswer({
+            sessionId,
+            turnNumber: turn.turnNumber,
+            answerId: answer.id,
           }),
         ]);
       } catch (error) {

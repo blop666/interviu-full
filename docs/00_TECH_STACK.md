@@ -1,8 +1,8 @@
 # InterviU — Tech Stack, Package Allowlist, dan Rencana TanStack Query
 
-**Versi:** 1.1 (15 Des 2026 — §4 disinkronkan dengan `lib/env.ts`)
+**Versi:** 1.2 (15 Des 2026 — §3 & §4 disinkronkan dengan Batch 3 / `lib/env.ts`)
 **Tanggal:** 11 Desember 2026
-**Status:** **Keputusan tech stack sudah final** (14 Des 2026) dan dicatat sebagai ADR di `docs/EXECUTION_LOG.md` entri `EXEC-004`. Source code Batch 1–2 sudah terimplementasi dan gate-nya hijau (`EXEC-007` 26/26, `EXEC-008` 28/28). Tabel environment variable §4 kini **sinkron dengan `lib/env.ts`**.
+**Status:** **Keputusan tech stack sudah final** (14 Des 2026) dan dicatat sebagai ADR di `docs/EXECUTION_LOG.md` entri `EXEC-004`. Source code Batch 1–3 sudah terimplementasi dan gate-nya hijau (`EXEC-007` 26/26, `EXEC-008` 28/28, `EXEC-010` 20/20). Tabel environment variable §4 kini **sinkron dengan `lib/env.ts`** (27 variabel).
 
 > Tanda `[ISI]` berarti belum diputuskan. Versi tepat ditulis saat scaffolding (`[verifikasi saat npm install]`); jangan menebak nomor versi.
 
@@ -122,7 +122,7 @@ Hanya package berikut yang boleh dipakai. Package di luar daftar harus dicatat d
 | `mammoth` | Baca DOCX | **Diputuskan** (TS-08) |
 | REST langsung (`fetch`) ke Azure Speech | TTS + Pronunciation + STT fallback | **Diputuskan** (TS-09) |
 | REST langsung (`fetch`) ke Groq Whisper | STT primer | **Diputuskan** (TS-13) |
-| Edge TTS (protokol unofficial) | TTS fallback | `[ISI]` — dipakai hanya bila Azure F0 habis; catat di log sebelum ditambahkan |
+| Edge TTS (protokol unofficial) | TTS fallback | **Diputuskan (Batch 3)** — dipakai sebagai fallback tanpa kunci API. Dicatat di `docs/EXECUTION_LOG.md` entri `EXEC-010`; **tanpa package npm baru** (WebSocket bawaan Node) |
 | REST langsung (`fetch`) ke ElevenLabs | TTS premium opsional | Tidak dipakai di MVP |
 | `eslint`, `eslint-config-next` | Lint | Diusulkan |
 | `vitest` | Test | **Diputuskan** (TS-11) |
@@ -142,8 +142,8 @@ Hanya package berikut yang boleh dipakai. Package di luar daftar harus dicatat d
 
 Hanya di server; `.env.example` berisi nama tanpa nilai.
 
-> Status tabel ini: **sinkron dengan `lib/env.ts`** (26 variabel terbaca di
-> `EXEC-009`, 15 Des 2026). Sumber kebenaran untuk nilai default tetap
+> Status tabel ini: **sinkron dengan `lib/env.ts`** (27 variabel terbaca di
+> `EXEC-010`, 15 Des 2026). Sumber kebenaran untuk nilai default tetap
 > `lib/env.ts`; tabel ini dokumentasi. **Nama variabel tidak boleh diganti**
 > tanpa update dokumen ini + entri `EXECUTION_LOG`.
 
@@ -169,14 +169,14 @@ Hanya di server; `.env.example` berisi nama tanpa nilai.
 | `LLM_REASONING_EFFORT` | `low` | Tingkat penalaran (`minimal` / `low` / `medium` / `high`). **Tambahan Batch 2** — `low` memangkas latensi 57 s -> 10–16 s |
 | `LLM_MAX_OUTPUT_TOKENS` | *(kosong)* | Batas token keluaran; **hanya dikirim** bila diisi (beberapa model menolak parameter ini) |
 
-### 4.3 Suara (Batch 3 — belum dipakai Batch 1–2)
+### 4.3 Suara (dipakai Batch 3)
 
 | Variabel | Default | Fungsi |
 |---|---|---|
 | `GROQ_API_KEY` | *(kosong)* | STT primer (Whisper, gratis) |
 | `AZURE_SPEECH_KEY` | *(kosong)* | Azure Speech — TTS + Pronunciation + STT fallback |
 | `AZURE_SPEECH_REGION` | *(kosong)* | Region Azure Speech (wajib bila `AZURE_SPEECH_KEY` diisi) |
-| `SPEECH_ENABLED` | `false` | Toggle seluruh layanan suara |
+| `SPEECH_ENABLED` | `false` | Toggle seluruh layanan suara. **Batch 3 mengisi `true`** |
 | `PRONUNCIATION_ENABLED` | `false` | Toggle Pronunciation Assessment (hanya `en-US`) |
 
 ### 4.4 Kuota & rate limit
@@ -188,6 +188,7 @@ Hanya di server; `.env.example` berisi nama tanpa nilai.
 | `QUOTA_GLOBAL_TOKENS_PER_DAY` | `10000000` | ≈ 240 sesi/hari global (TS-12) |
 | `QUOTA_GLOBAL_SPEECH_SECONDS_PER_DAY` | `28800` | 8 jam — selaras free tier Groq |
 | `QUOTA_SPEECH_SECONDS_PER_MONTH` | `18000` | 5 jam — selaras free tier Azure F0 |
+| `QUOTA_USER_SPEECH_SECONDS_PER_DAY` | `900` | 15 menit audio suara per user per hari. **Tambahan Batch 3** — tanpa batas per user, satu akun bisa menghabiskan kuota global harian Groq |
 | `RATE_LIMIT_ENABLED` | `true` | Toggle rate limit per IP/rute. **Tambahan Batch 2** |
 
 ### 4.5 Mode demo

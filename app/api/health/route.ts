@@ -2,11 +2,7 @@ import { sql } from "drizzle-orm";
 
 import { withTimeout } from "@/lib/async";
 import { db } from "@/lib/db";
-import {
-  env,
-  isAzureSpeechConfigured,
-  isGroqConfigured,
-} from "@/lib/env";
+import { env } from "@/lib/env";
 import {
   fail,
   getClientIp,
@@ -15,6 +11,9 @@ import {
   ok,
 } from "@/lib/http";
 import { assertRateLimit } from "@/lib/rate-limit";
+import { isPronunciationConfigured } from "@/lib/providers/pronunciation";
+import { isSttConfigured } from "@/lib/providers/stt";
+import { isTtsConfigured } from "@/lib/providers/tts";
 import type { HealthDTO, ProviderState } from "@/types/health";
 
 export const dynamic = "force-dynamic";
@@ -53,20 +52,19 @@ export async function GET(request: Request) {
 
     const databaseUp = await pingDatabase();
 
-    const speechEnabled = env.SPEECH_ENABLED;
-    const pronunciationEnabled = env.PRONUNCIATION_ENABLED;
-
     const health: HealthDTO = {
       status: databaseUp ? "ok" : "degraded",
       database: databaseUp ? "up" : "down",
       demoOnly: env.DEMO_ONLY,
       providers: {
         llm: providerState(Boolean(env.LLM_API_KEY)),
-        stt: providerState(speechEnabled && isGroqConfigured()),
-        tts: providerState(speechEnabled && isAzureSpeechConfigured()),
-        pronunciation: providerState(
-          pronunciationEnabled && isAzureSpeechConfigured(),
-        ),
+        // STT terkonfigurasi bila ada Groq **atau** Azure (STT chain).
+        stt: providerState(env.SPEECH_ENABLED && isSttConfigured()),
+        // TTS terkonfigurasi bila ada Azure **atau** Edge (Edge tidak
+        // butuh kunci, jadi selalu tersedia saat `SPEECH_ENABLED`).
+        tts: providerState(env.SPEECH_ENABLED && isTtsConfigured()),
+        // Penilaian pengucapan hanya bisa lewat Azure.
+        pronunciation: providerState(isPronunciationConfigured()),
       },
       timestamp: new Date().toISOString(),
     };

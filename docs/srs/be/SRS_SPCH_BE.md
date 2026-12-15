@@ -1,8 +1,25 @@
 # SRS SPCH — Backend
-**Modul:** Suara (`SPCH`) · **Feature PRD:** F-SPCH-01—08 · **Versi:** 1.0
-**Implementation Status:** Pending
+**Modul:** Suara (`SPCH`) · **Feature PRD:** F-SPCH-01—08 · **Versi:** 1.1
+**Implementation Status:** Implemented (Batch 3 - `EXEC-010`; gate 20/20 hijau)
 **SRS FE terkait:** `docs/srs/fe/SRS_SPCH_FE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.7, §4 & §9, `00_PROJECT_CONTEXT.md` §6, `00_CODEBASE.md` §10
+
+> **Perubahan kontrak v1.0 → v1.1** (semua konsekuensi keputusan terkunci
+> di `docs/04_BATCH3_PLAN.md`):
+>
+> 1. **K-1 — Pronunciation Assessment ditunda.** Adapter Azure tetap ada
+>    (`lib/providers/pronunciation/`), tapi **dorman** selama
+>    `AZURE_SPEECH_KEY` kosong. Kontrak respons tidak berubah: field
+>    `pronunciation` tetap ada dengan nilai `available: false` +
+>    `prosodyStatus: "not_available"`. Yang berubah hanya **nilai
+>    default** (bukan lagi `available: true` dengan `words[]` terisi).
+> 2. **K-2 — Voice `ja-JP`.** Edge memakai `ja-JP-KeitaNeural`; Azure
+>    (nantinya) memakai `ja-JP-DaichiNeural`. Katalog Edge tidak punya
+>    `ja-JP-DaichiNeural`. Kontrak API **tidak berubah**.
+> 3. Kuota suara per pengguna ditambahkan
+>    (`QUOTA_USER_SPEECH_SECONDS_PER_DAY`, default 900 detik/hari).
+> 4. TTS punya cache memori per pengguna; header `X-Speech-Cache: HIT|MISS`
+>    dan `X-Speech-Provider: azure|edge` ditambahkan.
 
 ---
 
@@ -41,8 +58,9 @@ Client (POST /api/speech/transcribe)
 ### BR-SPCH-002: Azure Neural TTS dengan Edge TTS sebagai Fallback *(ex BR-21)*
 - Audio pertanyaan dan `"Dengar contoh"` kata dihasilkan lewat `lib/providers/tts` melalui endpoint server (kunci API tidak pernah dikirim ke browser).
 - **Primer:** Azure AI Speech Neural — free tier 500.000 karakter/bulan (cukup untuk ± 500 sesi). **Fallback:** Edge TTS (tanpa kuota). ElevenLabs hanya opsional premium dan **tidak dipakai di MVP** (free tier hanya ± 8 sesi).
-- **Voice interviewer** — satu jenis kelamin konsisten lintas bahasa: `en-US-AndrewNeural`, `de-DE-ConradNeural`, `ja-JP-DaichiNeural`. Nada interviewer diturunkan lewat SSML `<prosody rate="-10%" pitch="-2%">` agar tidak terdengar robot.
+- **Voice interviewer** — satu jenis kelamin konsisten lintas bahasa: `en-US-AndrewNeural`, `de-DE-ConradNeural`, dan untuk Jepang **dua nama berbeda** (K-2): Edge `ja-JP-KeitaNeural`, Azure `ja-JP-DaichiNeural`. Katalog Edge **tidak punya** `ja-JP-DaichiNeural`, jadi memakai nama itu di Edge akan gagal. Nada interviewer diturunkan lewat SSML `<prosody rate="-10%" pitch="-2%">` agar tidak terdengar robot.
 - Untuk `purpose = 'pronunciation_example'`, gunakan cache memori/HTTP (`Cache-Control: private, max-age=3600`) agar pemutaran ulang kata yang sama tidak membebani kuota provider (`RK-NEW-04`).
+- **Cache memori per pengguna** (`lib/speech/tts-cache.ts`): TTL 1 jam, maksimum 200 entri, kunci = SHA-256 dari teks + bahasa + tujuan + id user. Audio cache **tidak pernah** ditulis ke disk.
 
 ### BR-SPCH-003: Kontrak Provider Ternormalisasi *(ex BR-23)*
 - Route Handler hanya mengenal interface `SpeechToTextProvider`, `PronunciationAssessmentProvider`, dan `TextToSpeechProvider` (bukan SDK vendor langsung).
@@ -126,11 +144,11 @@ Client (POST /api/speech/transcribe)
 
 ## 5. Functional Requirements
 
-### FR-SPCH-BE-001: Adapter STT & Pronunciation Tanpa Simpan Audio (Status: Pending)
+### FR-SPCH-BE-001: Adapter STT & Pronunciation Tanpa Simpan Audio (Status: Implemented)
 - **Feature:** F-SPCH-02, F-SPCH-04, F-SPCH-05, F-SPCH-06, F-SPCH-07 · **Implements:** `API-SPCH-001`
 - **Acceptance:** `AC-SPCH-BE-001` — Audio diproses di memori dan dibuang; `prosodyStatus = "not_available"` untuk `de-DE` & `ja-JP`; kegagalan vendor dipetakan ke `502 PROVIDER_UNAVAILABLE`.
 
-### FR-SPCH-BE-002: Adapter TTS Server-Side (Status: Pending)
+### FR-SPCH-BE-002: Adapter TTS Server-Side (Status: Implemented)
 - **Feature:** F-SPCH-03, F-SPCH-05 · **Implements:** `API-SPCH-002`
 - **Acceptance:** `AC-SPCH-BE-002` — Audio TTS dikembalikan dari server tanpa mengekspos `ELEVENLABS_API_KEY` ke client.
 
@@ -148,9 +166,10 @@ Client (POST /api/speech/transcribe)
 
 ```text
 types/speech.ts
-lib/providers/stt/           # SpeechToTextProvider + Azure adapter + stub
-lib/providers/pronunciation/ # PronunciationAssessmentProvider + Azure adapter + stub
-lib/providers/tts/           # TextToSpeechProvider + ElevenLabs adapter + stub
+lib/providers/stt/           # SpeechToTextProvider + Groq (aktif) + Azure (dorman)
+lib/providers/pronunciation/ # PronunciationAssessmentProvider + Azure (dorman, K-1)
+lib/providers/tts/           # TextToSpeechProvider + Edge (aktif) + Azure (dorman) + token DRM
+lib/speech/                  # validasi audio, kuota suara, cache TTS, tautan jawaban
 app/api/speech/transcribe/route.ts
 app/api/speech/tts/route.ts
 ```
@@ -160,9 +179,14 @@ app/api/speech/tts/route.ts
 ## 8. Edge Cases, Checklist & Open Issues (`[ISI]`)
 - **Edge Cases:** Audio hening tanpa ucapan (STT mengembalikan transkrip kosong → `400 VALIDATION_ERROR` `"Suara tidak terdengar, silakan ulangi atau ketik teks"`), `DEMO_ONLY=true` membuat TTS/STT mengembalikan `502 PROVIDER_UNAVAILABLE` agar tidak memakan biaya.
 - **Checklist Implementasi:**
-  - [ ] Tidak ada `ELEVENLABS_API_KEY` atau `AZURE_SPEECH_KEY` yang dikirim ke client.
+  - [x] Tidak ada `ELEVENLABS_API_KEY` atau `AZURE_SPEECH_KEY` yang dikirim ke client.
 - **TS-09 (Pola Akses Azure Speech):** **SELESAI** — Route Handler (`API-SPCH-001`) agar kunci permanen tetap di server.
-- **`[ISI]` Paket Edge TTS (fallback TTS):** Endpoint Edge TTS bersifat *unofficial* (protokol reverse-engineered). Bila dipakai, package baru wajib dicatat di `docs/EXECUTION_LOG.md` beserta alasannya (aturan allowlist `00_TECH_STACK.md` §3). Alternatif resmi: ElevenLabs (berbayar) atau menaikkan kuota Azure.
-- **`[ISI]` Stabilitas free tier:** kuota Groq (8 jam/hari) dan Azure F0 (5 jam/bulan) dapat berubah sewaktu-waktu; `QUOTA_GLOBAL_SPEECH_SECONDS_PER_DAY` dan `QUOTA_SPEECH_SECONDS_PER_MONTH` wajib diverifikasi ulang setiap kali provider diganti.
+- **Paket Edge TTS (fallback TTS):** **DIPUTUSKAN (Batch 3)** — Endpoint Edge TTS bersifat *unofficial* (protokol reverse-engineered). Dicatat di `docs/EXECUTION_LOG.md` entri `EXEC-010` sesuai aturan allowlist `00_TECH_STACK.md` §3. **Tidak ada package npm baru** — memakai `WebSocket` bawaan Node (undici). Alternatif resmi: ElevenLabs (berbayar) atau menaikkan kuota Azure.
+- **Stabilitas free tier:** kuota Groq dan Azure F0 dapat berubah sewaktu-waktu; `QUOTA_GLOBAL_SPEECH_SECONDS_PER_DAY` dan `QUOTA_SPEECH_SECONDS_PER_MONTH` wajib diverifikasi ulang setiap kali provider diganti. Angka Groq yang dipakai: 20 RPM, 2.000 permintaan/hari, 28.800 detik audio/hari, dan **setiap permintaan ditagih minimal 10 detik**.
+- **K-1 (Pronunciation ditunda):** Azure Pronunciation Assessment hanya menerima **WAV PCM 16 kHz**, sedangkan rekaman browser berformat WebM/Opus. Menambah konverter audio di server berarti menambah dependensi + storage sementara - di luar Batch 3. Selama Azure kosong, hasilnya `available: false` + `prosodyStatus: "not_available"` (**bukan** skor 0, **bukan** error).
+- **Confidence STT:** Groq/Whisper tidak mengirim `confidence`. Nilai turunan =
+  `e^(avg_logprob) * (1 - no_speech_prob)`, dibatasi 0..1. Ini **heuristik**,
+  bukan probabilitas kalibrasi. Aturan main tetap: `confidence < 0.65` tidak
+  boleh dipakai untuk menghakimi pengucapan user.
 - **`[ISI]` Uji Golden Set Ucapan Bebas (`01_PRD.md` §4):** Memastikan `completeness` tidak menyesatkan pada ucapan bebas.
 - **`[ISI]` F-SPCH-08 (Timestamp TTS):** Berprioritas `Low` (Batch 5 Stretch).

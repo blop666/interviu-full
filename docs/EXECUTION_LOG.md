@@ -967,3 +967,242 @@ di layer dokumentasi (`docs/`, `AGENTS.md`).
    Edge TTS (nol dolar), penilaian pengucapan `en-US`, dan maskot. Semua
    harus degradasi mulus ke mode teks yang sudah jadi dan hijau. **Belum
    ada kode Batch 3 yang ditulis** - entri ini hanya menutup dokumentasi.
+
+---
+
+## [EXEC-010] Batch 3 — Suara: TTS + STT (Groq/Edge, Nol Dolar), Skema Skor Pengucapan Ditunda
+**Tanggal:** 2026-12-15
+**Agen:** BE (Implementation)
+**SRS:** `docs/srs/be/SRS_SPCH_BE.md` (BR-SPCH-001…005, VR-SPCH-001/002, API-SPCH-001/002), `docs/00_SRS_INDEX.md` §5, `docs/02_BATCH_ROADMAP.md` §6, `docs/00_TECH_STACK.md` §3 & §4
+**Status:** Done - 2 endpoint baru, 13 berkas implementasi, 6 berkas test, 1 migrasi, gate **23/23 hijau**
+**Module:** SPCH (Suara)
+**Tipe:** Implementation BE / Feature
+
+### Latar Belakang
+Batch 3 menambahkan lapisan suara ke InterviU: TTS untuk
+membacakan pertanyaan interviewer dan tombol "Dengar contoh", STT untuk
+mengubah rekaman jawaban menjadi teks yang bisa diedit user, dan penilaian
+pengucapan. Batasan yang paling mengikat: **biaya harus nol dolar** dan
+**alur teks yang sudah hijau (Batch 1-2) tidak boleh regresi**.
+
+Empat fakta yang ditemukan saat implementasi dan menentukan bentuk
+akhirnya:
+
+1. **Azure Pronunciation Assessment tidak bisa dipakai di Batch 3.**
+   Endpoint-nya hanya menerima **WAV PCM 16 kHz**, sedangkan rekaman
+   browser berformat **WebM/Opus**. Menghubungkannya berarti menambah
+   konverter audio di server - dependensi baru plus storage sementara -
+   di luar scope batch. Biaya $0.30/jam juga tidak masuk akal untuk
+   lomba. Adapter-nya tetap ditulis (dorman) supaya mengisi kunci Azure
+   = aktif, tanpa perubahan kode.
+2. **Katalog Edge TTS tidak punya `ja-JP-DaichiNeural`** yang dipakai
+   SRS. Edge punya `ja-JP-KeitaNeural`; Azure punya `ja-JP-DaichiNeural`.
+   Kontrak API tidak berubah, hanya pemetaan voice per penyedia.
+3. **Groq/Whisper tidak mengirim `confidence`.** Yang dikirim hanya
+   `avg_logprob` dan `no_speech_prob`. Confidence harus diturunkan.
+4. **Edge TTS menolak koneksi tanpa token DRM** (`Sec-MS-GEC` v2) dan
+   tokennya harus dihitung dengan cara yang **tidak sama** dengan SHA-256
+   standar. Ini muncul sebagai "implementasi upstream memakai register
+   yang dirotasi di dalam blok 8 ronde".
+
+### Keputusan dan Alasan
+| Keputusan | Alasan | Alternatif yang dipertimbangkan |
+|---|---|---|
+| **K-1 - Pronunciation Assessment ditunda**; adapter Azure tetap ditulis tapi dorman; hasilnya `available: false` + `prosodyStatus: "not_available"` untuk semua bahasa | Format WAV PCM 16 kHz vs WebM/Opus tidak bisa dikonversi tanpa dependensi + storage baru; biaya $0.30/jam tidak sebanding dengan manfaat lomba. Menunda berarti **tidak berbohong**: laporan berbunyi "tidak tersedia", bukan skor 0 | (a) Menambah `ffmpeg`/library konversi audio - menabrak aturan allowlist paket dan menambah storage sementara; (b) Minta user rekam WAV - beban UX tidak diterima user; (c) Mengganti dengan API Azure lain - tetap butuh Azure |
+| **K-2 — Edge pakai `ja-JP-KeitaNeural`, Azure (nantinya) `ja-JP-DaichiNeural`** | Katalog Edge **tidak memuat** `ja-JP-DaichiNeural`; memakai nama itu di Edge akan gagal. Verifikasi live: `ja-JP-KeitaNeural` menghasilkan MP3 27 360 byte | Memakai `ja-JP-DaichiNeural` di Edge (gagal), memakai voice lain di kedua penyedia (kontrak voice berubah), memakai voice netral gender-netral (tidak ada di katalog Edge) |
+| **K-3 - `GROQ_API_KEY` terisi, `AZURE_SPEECH_KEY`/`AZURE_SPEECH_REGION` kosong** | Semua keputusan diambil tanpa akun Azure, sesuai permintaan pemilik repo. Rantai Azure -> Edge membuat jalur Azure tidak pernah dipakai di free tier | Mengaktifkan akun Azure (berbayar, dan butuh keputusan pemilik repo) |
+| **K-4 — Rencana Batch 3 ditulis sebagai file nyata `docs/04_BATCH3_PLAN.md`** | "Terdokumentasi semua" adalah syarat Batch 3; keputusan harus bisa dibaca ulang tanpa membuka percakapan | Hanya di percakapan (hilang saat sesi berganti) |
+| **R-1 - TTS dulu, STT setelah** | TTS lebih murah dan lebih mudah diverifikasi (fmt MP3 bisa dicek byte-per-byte); STT butuh fixture audio | Bersamaan (dua variabel baru sekaligus, debugging lebih sulit) |
+| **R-2 — Adapter Azure (TTS + STT + pronunciation) ditulis sekarang meski dorman** | Mengisi kunci Azure = aktif, tanpa perubahan kode. Menunda penulisan adapter berarti Batch 5 harus mengulang pekerjaan | Menulis adapter nanti (risiko "kunci terisi tapi adapter belum ada") |
+| **R-3 — Pre-flight `npm run speech:smoke`** | Mendeteksi provider mati dalam ~10 detik, jauh lebih murah daripada gate penuh | Langsung gate penuh (gate penuh 6-8 menit) |
+| **R-4 - "Audio tidak pernah disimpan" dijaga secara teknis** | Pernyataan di dokumen bisa dilanggar tanpa konsekuensi; penjaga otomatis tidak bisa | Hanya dokumen (janji yang tidak diverifikasi) |
+| **R-5 - Tidak menjanjikan skor pengucapan di proposal** | K-1. Janji yang tidak bisa ditepati = kredibilitas rusak | Menjanjikan dengan "coming soon" (tetap risiko reputasi) |
+| **R-6 — Tiap fase ditutup `typecheck && lint && test` hijau; gate menyertakan regresi mode teks** | Konsistensi dengan Batch 1-2; regresi mode teks adalah risiko #1 dari fitur suara | Hanya gate API (regresi teks bisa lolos) |
+| **Cache TTS in-memory per pengguna** (TTL 1 jam, maks 200 entri, kunci SHA-256 teks+bahasa+tujuan+user) | Edge tidak menagih kuota, jadi cache mainly berguna saat kunci Azure diisi. In-memory = tidak ada storage, tidak ada kolom DB | Cache di DB (butuh kolom blob - melanggar aturan "audio tidak disimpan"), cache browser (server tidak bisa pakai) |
+| **Env baru `QUOTA_USER_SPEECH_SECONDS_PER_DAY` (default 900)** | Tanpa batas per pengguna, satu akun bisa menghabiskan seluruh kuota global harian Groq (28.800 detik) dan mematikan STT untuk semua pengguna | Tidak ada batas per user (single point of failure), batas per-IP (bypass dengan account lain) |
+| **Confidence STT = `e^(avg_logprob) * (1 - no_speech_prob)`, dibatasi 0..1** | Groq tidak mengirim confidence; dari dua nilai yang tersedia itulah turunan paling dekat. Doku menyebutkannya eksplisit sebagai **heuristik**, bukan probabilitas kalibrasi | Mengembalikan 0 (tidak informatif), mengarang angka (berbohong), memakai `no_speech_prob` saja (mengabaikan keyakinan akustik) |
+| **Pencatatan kuota memakai `::int` cast eksplisit** | Parameter numerik *untyped* (OID 0) dibandingkan secara leksikografis oleh PostgreSQL - `"11" > "10000000"` benar secara leksikografis. Pola yang sama sudah dipakai kuota lain (`lib/quota/usage.ts`) | Parameter tanpa cast (kuota ditolak jauh sebelum batasnya - bug yang sudah pernah terjadi di Batch 1) |
+| **Endpoint Edge TTS dicatat sebagai *unofficial* di dokumen ini** | `docs/00_TECH_STACK.md` §3 mewajibkan paket/endpoint di luar allowlist dicatat beserta alasannya **sebelum** dipakai | Diam-diam memakai (melanggar aturan repo), mematikan Edge (TTS butuh Azure berbayar) |
+| **Tidak ada paket npm baru** | `WebSocket` bawaan Node 24 (undici) ternyata bisa mengirim header kustom (`Origin`, `User-Agent`, `Cookie`) - sudah dibuktikan terhadap server penangkap lokal. Yang tidak tersedia hanya **typing** untuk opsi `headers`, jadi bentuk socket ditulis manual di `lib/providers/tts/edge.ts` | `ws` / `edge-tts` (di luar allowlist, ukuran dependensi), `fetch` (WebSocket tidak didukung), undici `WebSocket` dengan cast types (setara dengan manual, tapi lebih rapuh) |
+| **Migrasi `drizzle/0003_batch3_speech.sql`: `pronunciation_results.answer_id` jadi nullable** | Penilaian pengucapan terjadi **sebelum** jawaban dikirim (audio masih di tangan user), jadi baris `answers` belum ada. Penautan dilakukan belakangan lewat `linkPronunciationToAnswer()` | Menunda penilaian sampai jawaban tersimpan (user kehilangan feedback instan), membuat tabel terpisah (kompleksitas tanpa manfaat) |
+
+### Routing
+| Jenis | Route / Endpoint | File | Akses |
+|---|---|---|---|
+| BARU | `POST /api/speech/tts` | `app/api/speech/tts/route.ts` | auth + consent |
+| BARU | `POST /api/speech/transcribe` | `app/api/speech/transcribe/route.ts` | auth + consent |
+| DIUBAH | `GET /api/health` | `app/api/health/route.ts` | public |
+| DIUBAH | `POST /api/sessions/[sessionId]/turns/[turnNo]/answer` | `app/api/sessions/[sessionId]/turns/[turnNo]/answer/route.ts` | auth + consent |
+
+Detail kontrak:
+
+- `POST /api/speech/tts` - JSON `{ text (1..1200), targetLang, purpose }` ->
+  **binary `audio/mpeg`** (bukan envelope JSON), header `X-Speech-Provider`
+  (`azure|edge`) dan `X-Speech-Cache` (`HIT|MISS`). Galat: `400
+  VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `429 RATE_LIMITED` /`429
+  QUOTA_EXCEEDED`, `502 PROVIDER_UNAVAILABLE`. Rate limit 20/10 menit untuk
+  `pronunciation_example`, 60/10 menit untuk `question`.
+- `POST /api/speech/transcribe` - multipart `audio` (<= 4 MB, allowlist
+  `audio/webm|ogg|wav|mp4|x-m4a`), `sessionId`, `turnNo`, `targetLang`,
+  `assessPronunciation` -> `200 { transcript, language, confidence,
+  pronunciation }`. Galat: `400`, `401`, `404 NOT_FOUND` (sesi milik user
+  lain), `413 PAYLOAD_TOO_LARGE`, `429`, `502 PROVIDER_UNAVAILABLE`.
+
+Rantai penyedia: **TTS** Azure -> Edge -> `502`; **STT** Groq -> Azure ->
+`502`. Azure hanya dipanggil kalau `isConfigured()` (kunci terisi), jadi
+free tier Azure F0 tidak tersentuh pada kondisi normal.
+
+### Files Changed
+- `types/speech.ts` (**BARU**) - DTO bersama: `TranscribeResponseDTO`,
+  `PronunciationResultDTO`, `TtsRequest`, `SpeechProviderError`.
+- `lib/providers/tts/types.ts` (**BARU**) - `TextToSpeechProvider` +
+  `TtsProviderError`.
+- `lib/providers/tts/voices.ts` (**BARU**) - SSML builder (rate -10%, pitch
+  -2%), pemetaan voice per bahasa + per penyedia (K-2), estimasi durasi MP3.
+- `lib/providers/tts/edge-drm.ts` (**BARU**) - pembuat token `Sec-MS-GEC` v2.
+  Transliterasi **verbatim** dari implementasi upstream (`rany2/edge-tts`):
+  fungsi SHA-256-nya **bukan** SHA-256 standar (register dirotasi di dalam
+  blok 8 ronde), konstanta upstream punya typo `0xcd2e1a0a` (benar
+  `0xcd2e1e0a`), dan perkalian 32-bit wajib `Math.imul`. Diuji byte-per-byte
+  di `tests/speech-edge-drm.test.ts`.
+- `lib/providers/tts/edge.ts` (**BARU**) - adapter Edge TTS via WebSocket
+  (undici). Bentuk socket ditulis manual (`EdgeSocket`) karena undici tidak
+  memberi typing untuk opsi `headers`.
+- `lib/providers/tts/azure.ts` (**BARU**) - adapter Azure Neural via REST
+  (dorman; `isConfigured()` false selama kunci kosong).
+- `lib/providers/tts/index.ts` (**BARU**) - rantai Azure -> Edge -> `502
+  PROVIDER_UNAVAILABLE`.
+- `lib/providers/stt/types.ts` (**BARU**) - `SpeechToTextProvider`.
+- `lib/providers/stt/groq.ts` (**BARU**) - Groq Whisper
+  `whisper-large-v3-turbo` + `deriveConfidence` (heuristik).
+- `lib/providers/stt/azure.ts` (**BARU**) - Azure AI Speech (dorman).
+- `lib/providers/stt/index.ts` (**BARU**) - rantai Groq -> Azure -> `502`.
+- `lib/providers/pronunciation/types.ts`, `azure.ts`, `index.ts` (**BARU**) -
+  adapter Azure Pronunciation Assessment (dorman, K-1) + hasil `not_available`
+  yang jujur.
+- `lib/speech/audio.ts` (**BARU**) - validasi MIME + batas 4 MB + pesan yang
+  mengarahkan ke mode teks.
+- `lib/speech/quota.ts` (**BARU**) - bucket kuota suara (per user/hari,
+  global/hari, global/bulan) + `assertSpeechQuotaAvailable` (cek sebelum
+  memanggil penyedia) + `consumeSpeechQuota` (pencatatan atomik).
+- `lib/speech/tts-cache.ts` (**BARU**) - cache TTS in-memory per pengguna.
+- `lib/speech/pronunciation.ts` (**BARU**) - `linkPronunciationToAnswer()`
+  untuk menautkan baris `pronunciation_results` ke jawaban yang dikirim
+  belakangan.
+- `app/api/speech/tts/route.ts`, `app/api/speech/transcribe/route.ts`
+  (**BARU**) - dua route handler.
+- `app/api/health/route.ts` (DIUBAH) - `tts` = Edge **atau** Azure
+  terkonfigurasi; `stt` = Groq atau Azure; `pronunciation` = Azure saja.
+- `app/api/sessions/[sessionId]/turns/[turnNo]/answer/route.ts` (DIUBAH) -
+  menautkan `pronunciation_results.answer_id` di background work.
+- `lib/db/schema.ts` (DIUBAH) - `pronunciation_results` diperluas: 17 kolom,
+  3 index, 3 FK.
+- `lib/quota/usage.ts` (DIUBAH) - `QuotaColumn` + `speech_seconds`;
+  `incrementUsageCounter` diekspor dengan `dateWib` opsional.
+- `lib/env.ts` (DIUBAH) - `QUOTA_USER_SPEECH_SECONDS_PER_DAY` (default
+  900).
+- `drizzle/0003_batch3_speech.sql` + `drizzle/meta/0003_snapshot.json` +
+  `drizzle/meta/_journal.json` (**BARU**/DIUBAH) - migrasi sudah **diterapkan
+  ke database live**.
+- `tests/fixtures/sample-speech.webm` (**BARU**) - fixture audio PD
+  (WebM/Opus, 24 detik, Inggris) + `tests/fixtures/README.md` berisi
+  SHA-256 `2858D658BC17746630DB758621EA68FCB4728451901D99BFC89FFD43169F6ED9`.
+- `tests/speech-edge-drm.test.ts`, `tests/speech-audio.test.ts`,
+  `tests/speech-stt.test.ts`, `tests/speech-tts.test.ts`,
+  `tests/speech-cache-pronunciation.test.ts`, `tests/speech-guardrails.test.ts`
+  (**BARU**) - 6 berkas test.
+- `scripts/speech-smoke.ts` (**BARU**) - pre-flight probe (R-3).
+- `scripts/gate-batch3.ts` (**BARU**) - gate keluar 20 pemeriksaan API + 3
+  (test/lint/build).
+- `docs/04_BATCH3_PLAN.md` (**BARU**) - rencana Batch 3 + keputusan terkunci
+  (K-4).
+- `docs/00_SRS_INDEX.md`, `docs/00_TECH_STACK.md`, `docs/02_BATCH_ROADMAP.md`,
+  `docs/03_RUNBOOK.md`, `docs/srs/be/SRS_SPCH_BE.md` + 5 SRS BE lain,
+  `AGENTS.md` - status & kontrak disinkronkan.
+
+### Acceptance Evidence
+- `GET /api/health` -> `providers.stt = "configured"`,
+  `providers.tts = "configured"`, `providers.pronunciation =
+  "not_configured"` (Azure kosong) - jujur, tidak menyamar siap.
+- TTS 3 bahasa -> `200`, `Content-Type: audio/mpeg`, MP3 valid
+  (frame sinkron MPEG), `X-Speech-Provider: edge`.
+- TTS permintaan identik -> `X-Speech-Cache: MISS` lalu `HIT`, byte
+  identik - satu panggilan penyedia saja.
+- TTS teks 1201 karakter -> `400 VALIDATION_ERROR` "Teks maksimal 1200
+  karakter."
+- TTS tanpa login -> `401 UNAUTHENTICATED`.
+- STT WebM/Opus -> `200`, transkrip terisi, `confidence = 0.845`
+  (>= 0.65), `language = "en-US"`.
+- STT berkas > 4 MB -> `413 PAYLOAD_TOO_LARGE` "Rekaman terlalu besar
+  (maksimal 4 MB). Silakan kirim jawaban lewat teks."
+- STT MIME `text/plain` -> `400 VALIDATION_ERROR` "Format audio tidak
+  didukung. Silakan gunakan input teks."
+- STT tanpa login -> `401 UNAUTHENTICATED`.
+- STT dengan `sessionId` milik pengguna lain -> `404 NOT_FOUND`
+  (bukan 403).
+- STT `assessPronunciation=true` pada `de-DE` **dan** `en-US` -> `200`,
+  `available = false`, `prosodyStatus = "not_available"`, **tidak ada**
+  field `score` (bukan 0, bukan error).
+- STT dengan rekaman rusak -> `502 PROVIDER_UNAVAILABLE` "Layanan suara
+  sedang tidak tersedia. Anda tetap dapat melanjutkan dengan mode teks."
+- **Setelah 502, mode teks tetap hidup**: `POST .../turns/1/answer` ->
+  `201` + `nextTurnPending = true`.
+- Tidak ada audio tersimpan: 0 kolom audio/recording/blob/waveform di
+  `information_schema`, tabel `pronunciation_results` kosong.
+- Penghitung kuota suara naik: per-user, global harian, dan global bulanan.
+- Kuota habis -> `429 QUOTA_EXCEEDED`; rate limit -> `429 RATE_LIMITED`
+  setelah 20 permintaan.
+- `npm run speech:smoke` -> 6/6 langkah lolos (token DRM, TTS 3 bahasa,
+  transkripsi Groq, status adapter).
+
+### Verification
+- `npm run typecheck` -> passed.
+- `npm run lint` -> passed (0 error, 0 warning).
+- `npm run test` -> **178/178 hijau** (22 berkas).
+- `npm run build` -> passed, exit 0.
+- `npm run speech:smoke` -> **6/6** langkah lolos.
+- `GATE_BASE=http://localhost:3100 npm run gate:batch3` -> **23/23 hijau**
+  (20 pemeriksaan API + test + lint + build), log:
+  `Gate 1..20` + `GATE test/lint/build`.
+- Verifikasi token DRM: token hasil `lib/providers/tts/edge-drm.ts`
+  dibandingkan byte-per-byte dengan acuan upstream
+  (`salt 1341169920000000006A5AA1D4EAFF4E9FB37E23D68491D6F4`, token
+  `723A6EBC411B23BB-...-1090DD267`) - identik.
+- Verifikasi katalog Edge live: `en-US-AndrewNeural` (11.232 byte),
+  `de-DE-ConradNeural` (15.984 byte), `ja-JP-KeitaNeural` (17.424 byte);
+  `ja-JP-DaichiNeural` **tidak ada** di katalog Edge (K-2).
+- Verifikasi Groq live: transkripsi 683-705 ms dari fixture WebM/Opus.
+- Migrasi `0003_batch3_speech` **diterapkan ke database live**.
+
+### Skills dan Docs yang Dibaca
+- Skill: tidak ada skill domain yang dipakai. Tools: `patch`, `read`,
+  `grep`, `shell`, `execute`.
+- Docs yang dirujuk: `AI_RULES.md` §1, §2.9, §4, §5.1, §5.2 (format entri),
+  `docs/00_SRS_INDEX.md` §4-§5, `docs/02_BATCH_ROADMAP.md` §6,
+  `docs/00_TECH_STACK.md` §1, §3, §4, §6, `docs/00_CODEBASE.md` §10, §11,
+  `docs/03_RUNBOOK.md`, `docs/srs/be/SRS_SPCH_BE.md`,
+  `docs/srs/be/SRS_OPS_BE.md`, `docs/srs/fe/SRS_SPCH_FE.md`,
+  `docs/EXECUTION_LOG.md` (`EXEC-001`…`EXEC-009`), `docs/01_PRD.md` §3.7,
+  `lib/env.ts`, `lib/quota/usage.ts`, `lib/db/schema.ts`,
+  `scripts/gate-batch2.ts`.
+
+### Known Issues / Next Step
+1. **Tidak ada skor pengucapan.** K-1 - adapter ada tapi dorman. Kalau
+  Competition membutuhkan skor, keputusan berikutnya: konverter audio
+   server-side ATAU rekam WAV di client. Keduanya di luar Batch 3.
+2. **Endpoint Edge TTS unofficial.** Protokol hasil reverse engineering;
+   kalau berubah, TTS ikut mati - mode teks tetap hidup. Mitigasi: Azure
+   sebagai primer begitu kunci diisi.
+3. **Setiap permintaan Groq ditagih minimal 10 detik** - rekaman pendek
+   tetap menghabiskan 10 detik kuota. Kuota global harian (28.800 detik)
+   mengasumsikan ini.
+4. **Kuota suara belum tampil di FE.** `GET /api/usage` (Batch 4) belum
+   melaporkan kuota suara.
+5. **Cache TTS in-memory** hilang saat instance di-restart - wajar,
+   cache bukan sumber kebenaran.
+6. **Belum ada komponen FE** (mikrofon, `MediaRecorder`, pemutar audio) -
+   pekerjaan pasangan FE. Repo ini berisi backend.
+7. **Langkah berikutnya: Batch 4** (HOME, SET, CAR + SYS) - boleh
+   paralel. Maskot (MASC) tetap 100% pekerjaan FE.
+8. **Commit lokal, belum di-push.** `main` sudah 4 commit di depan
+   `origin/main`; push adalah keputusan pemilik repo.

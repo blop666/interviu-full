@@ -80,6 +80,17 @@ const serverEnvSchema = z.object({
     .int()
     .min(60)
     .default(28_800),
+  /**
+   * Batas detik audio suara per pengguna per hari.
+   *
+   * Tanpa batas per pengguna, satu akun bisa menghabiskan seluruh
+   * kuota global harian penyedia (Groq free tier).
+   */
+  QUOTA_USER_SPEECH_SECONDS_PER_DAY: z.coerce
+    .number()
+    .int()
+    .min(10)
+    .default(900),
   QUOTA_SPEECH_SECONDS_PER_MONTH: z.coerce
     .number()
     .int()

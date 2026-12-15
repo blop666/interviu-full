@@ -496,11 +496,26 @@ export const pronunciationResults = pgTable(
   "pronunciation_results",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    /**
+     * Jawaban yang terkait.
+     *
+     * Nullable karena penilaian pengucapan dilakukan **sebelum** jawaban
+     * dikirim: saat transkrip dibuat, baris `answers` belum ada. Baris
+     * ditautkan lewat `(session_id, turn_number)` dan `answer_id` diisi
+     * belakangan saat jawaban dikirim.
+     */
     answerId: uuid("answer_id")
-      .notNull()
       .references(() => answers.id, { onDelete: "cascade" }),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    turnNumber: integer("turn_number").notNull(),
     provider: varchar("provider", { length: 30 }).notNull(),
     locale: varchar("locale", { length: 10 }).notNull(),
+    targetLang: varchar("target_lang", { length: 10 }).notNull().default("en-US"),
     overallScore: numeric("overall_score", { precision: 5, scale: 2 }),
     accuracyScore: numeric("accuracy_score", { precision: 5, scale: 2 }),
     fluencyScore: numeric("fluency_score", { precision: 5, scale: 2 }),
@@ -511,9 +526,28 @@ export const pronunciationResults = pgTable(
       .notNull()
       .default(sql`'[]'::jsonb`),
     status: varchar("status", { length: 20 }).notNull().default("not_available"),
+    /**
+     * Status metrik prosodi: `available` | `not_available`.
+     *
+     * `de-DE` dan `ja-JP` **tidak punya** penilaian prosodi, jadi nilainya
+     * `not_available` - bukan `0` (BR-SPCH-001).
+     */
+    prosodyStatus: varchar("prosody_status", { length: 20 })
+      .notNull()
+      .default("not_available"),
     createdAt: createdAt(),
   },
-  (table) => [index("pronunciation_results_answer_idx").on(table.answerId)],
+  (table) => [
+    index("pronunciation_results_answer_idx").on(table.answerId),
+    index("pronunciation_results_session_turn_idx").on(
+      table.sessionId,
+      table.turnNumber,
+    ),
+    index("pronunciation_results_user_created_idx").on(
+      table.userId,
+      table.createdAt,
+    ),
+  ],
 );
 
 /* ------------------------------------------------------------------ *

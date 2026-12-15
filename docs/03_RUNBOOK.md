@@ -16,25 +16,29 @@
 |---|---|---|---|
 | 1 — Fondasi | OPS, AUTH, DOC, PROF, JOB | **LULUS** | gate 26/26 (`EXEC-007`) |
 | 2 — Alur Demo Utama | PLAN, INT, EVAL, REP, DEMO | **LULUS** | gate 28/28 (`EXEC-008`) |
-| 3 — Suara & Maskot | SPCH (+ MASC FE) | **BERIKUTNYA** | belum dikerjakan |
-| 4 — Retensi & Polesan | HOME, SET, CAR (+ SYS) | belum | boleh paralel dengan Batch 3 |
+| 3 — Suara & Maskot | SPCH (+ MASC FE) | **LULUS** (bagian BE) | gate 20/20 (`EXEC-010`) |
+| 4 — Retensi & Polesan | HOME, SET, CAR (+ SYS) | **BERIKUTNYA** | boleh paralel |
 | 5 — Stretch | lintas modul | belum | hanya bila waktu tersisa |
 
 Commit lokal: Batch 1 = `cffec6b`, Batch 2 = `3d918bd`. **Belum di-push** ke
 `origin` (`https://github.com/gloomsgluyy/interviu`) — push adalah keputusan
 pemilik repo, bukan default agent.
 
+Rencana Batch 3 + keputusan terkunci (K-1…K-4) ada di
+`docs/04_BATCH3_PLAN.md`.
+
 ### Dokumen yang harus dibaca lebih dulu
 
 | Urutan | Dokumen | Isi |
 |---|---|---|
 | 1 | `docs/03_RUNBOOK.md` (file ini) | cara jalan, status, gotcha |
-| 2 | `docs/EXECUTION_LOG.md` | entri `EXEC-001`…`EXEC-009` — **keputusan + alasan + bukti** |
+| 2 | `docs/EXECUTION_LOG.md` | entri `EXEC-001`…`EXEC-010` — **keputusan + alasan + bukti** |
 | 3 | `docs/00_SRS_INDEX.md` §5 | registri wiring 43 API ID + status `Verified` |
 | 4 | `docs/srs/be/<MODUL>_BE.md` | kontrak endpoint yang sedang dikerjakan |
 | 5 | `docs/02_BATCH_ROADMAP.md` | urutan batch + gate keluar per batch |
 | 6 | `docs/00_CODEBASE.md` | standar kode, kontrak API, jebakan DB |
 | 7 | `docs/00_TECH_STACK.md` | TS-01…TS-13 + tabel environment variable |
+| 8 | `docs/04_BATCH3_PLAN.md` | rencana Batch 3 + keputusan terkunci (bila mengerjakan suara) |
 
 > Aturan `AI_RULES.md` §1 tetap berlaku: **jangan berasumsi isi dokumen.**
 > Kalau ada yang tidak terbaca, laporkan ke user.
@@ -94,9 +98,10 @@ memastikankan `LLM_API_KEY` terisi — bukan bukti model bisa dihubungi.
 |---|---|
 | Type check | `npm run typecheck` |
 | Lint | `npm run lint` |
-| Test (16 berkas / 137 test) | `npm run test` |
+| Test (22 berkas / 178 test) | `npm run test` |
 | Build | `NEXT_DIST_DIR=.next-gate npm run build` |
 | Smoke test LLM | `npm run llm:smoke` |
+| Smoke test suara | `npm run speech:smoke` |
 | Migrasi DB | `npm run db:migrate` / `db:generate` / `db:push` |
 | Studio DB | `npm run db:studio` |
 
@@ -118,6 +123,12 @@ GATE_BASE=http://localhost:3100 npm run gate:batch2
 
 # Versi ringkas: hanya 25 gate API, tanpa test/lint/build
 GATE_BASE=http://localhost:3100 npm run gate:batch2 -- --api-only
+
+# Batch 3 - 20 gate suara (17 API + test + lint + build)
+GATE_BASE=http://localhost:3100 npm run gate:batch3
+
+# Versi ringkas: hanya gate API
+GATE_BASE=http://localhost:3100 npm run gate:batch3 -- --api-only
 ```
 
 ### Aturan menjalankan gate
@@ -136,6 +147,11 @@ GATE_BASE=http://localhost:3100 npm run gate:batch2 -- --api-only
 5. Yang dibuktikan gate bukan "respons cepat", melainkan **LLM tidak ada di
    jalur request** (LLM = 3-16 detik). Batas 5 detik untuk respons `201`.
    Lihat `docs/02_BATCH_ROADMAP.md` §5.4.
+6. Gate Batch 3 memakai **user baru** juga (`gate3+<timestamp>@interviu.local`)
+   dan **menghapus** baris `usage_counters` akun uji itu sendiri supaya kuota
+   sesi & suara tidak habis di tengah run.
+7. Jalankan `npm run speech:smoke` **sebelum** gate Batch 3. Kalau smoke
+   gagal, gate pasti gagal juga - dan smoke jauh lebih cepat (~10 detik).
 
 ---
 
@@ -194,6 +210,19 @@ dengan "Konfigurasi environment tidak valid".
 | `git commit -F -` dengan here-string gagal | Tulis pesan commit ke file, lalu `git commit -F <file>` |
 | Multi-hunk patch pada file non-ASCII bisa gagal cocok | Verifikasi karakter non-ASCII dengan `Select-String` sebelum commit |
 
+### 5.5 Suara (Batch 3)
+
+| Gotcha | Aturan |
+|---|---|
+| Edge TTS menolak koneksi tanpa token DRM | Token `Sec-MS-GEC` v2 dihitung di `lib/providers/tts/edge-drm.ts`. **Jangan** ganti dengan SHA-256 standar - upstream memakai register yang dirotasi. Acuan byte-per-byte ada di `tests/speech-edge-drm.test.ts` |
+| Edge TTS hanya mendukung 1 format audio | `audio-24khz-48kbitrate-mono-mp3`. Format lain menghasilkan **0 byte** (tanpa error!). Durasi MP3 = `byte * 8 / 48000` detik |
+| Katalog Edge tidak punya `ja-JP-DaichiNeural` | Edge pakai `ja-JP-KeitaNeural`; Azure (nantinya) pakai `ja-JP-DaichiNeural`. Kontrak API tidak berubah (K-2 di `docs/04_BATCH3_PLAN.md`) |
+| Azure Pronunciation hanya menerima WAV PCM 16 kHz | Rekaman browser (WebM/Opus) tidak bisa langsung dikirim. Assessment **ditunda** (K-1) - hasilnya jujur `not_available`, bukan skor 0 |
+| Groq tidak mengirim `confidence` | Diturunkan dari `avg_logprob` & `no_speech_prob` (heuristik, bukan probabilitas kalibrasi). Lihat `lib/providers/stt/groq.ts` |
+| Setiap permintaan Groq ditagih minimal 10 detik | Rekaman pendek tetap menghabiskan 10 detik kuota. Jangan rely on quota byte |
+| Satu akun bisa menghabiskan kuota global Groq | Ada batas per pengguna: `QUOTA_USER_SPEECH_SECONDS_PER_DAY` (default 900 detik) |
+| `assertSpeechQuotaAvailable` hanya perkiraan | Pengecekan sebelum memanggil penyedia memang bisa balapan. Pencatatan tetap atomik lewat `consumeSpeechQuota` |
+
 ---
 
 ## 6. Alur Menambah Fitur
@@ -242,6 +271,10 @@ dengan "Konfigurasi environment tidak valid".
 | Build gagal dengan error environment | `lib/env.ts` fail-fast - baca nama variabel di pesan error |
 | Skor terasa tidak konsisten antar sesi | Periksa `lib/scoring/calculator.ts` (kode, bukan LLM) dan `lib/evaluation/runner.ts` |
 | Koreksi muncul padahal kutipan tidak ada di jawaban | `lib/verification/quote.ts` harus mengembalikan `verified`; status lain = `dropped` dan tidak boleh dikirim |
+| TTS `502` padahal `SPEECH_ENABLED=true` | Jalankan `npm run speech:smoke`. Kalau Edge gagal, cek `lib/providers/tts/edge-drm.ts` (token) dan format audio |
+| TTS mengembalikan 0 byte | Format Edge salah. Hanya `audio-24khz-48kbitrate-mono-mp3` yang didukung |
+| STT `502` | Groq menolak berkas rusak. Cek `GROQ_API_KEY` masih valid + kuota harian belum habis |
+| Pengucapan selalu "tidak tersedia" | Itu perilaku yang diharapkan selama Azure belum dikonfigurasi (K-1). Jangan diubah jadi skor 0 |
 
 ---
 
@@ -250,3 +283,4 @@ dengan "Konfigurasi environment tidak valid".
 | Tanggal | Perubahan |
 |---|---|
 | 15 Des 2026 | Dibuat pada `EXEC-009` - penutupan dokumentasi Batch 1-2: status batch, perintah harian, gate, gotcha DB/LLM/script/Windows, alur menambah fitur, tabel diagnosis |
+| 15 Des 2026 | Ditambah pada `EXEC-010` - Batch 3: status batch 3, `npm run speech:smoke`, `npm run gate:batch3`, gotcha suara (token Edge, format audio, confidence Groq, kuota per user), diagnosis suara |

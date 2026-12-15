@@ -7,7 +7,11 @@ import { getWibDateKey } from "@/lib/time";
 
 const GLOBAL_SCOPE_KEY = "global";
 
-export type QuotaColumn = "sessions_count" | "ai_calls_count" | "tokens_count";
+export type QuotaColumn =
+  | "sessions_count"
+  | "ai_calls_count"
+  | "tokens_count"
+  | "speech_seconds";
 
 /**
  * Bangun SQL inkremen kuota.
@@ -49,15 +53,27 @@ export function buildQuotaIncrementSql(params: {
   `;
 }
 
-async function incrementCounter(params: {
+/**
+ * Naikkan satu penghitung kuota secara atomik.
+ *
+ * Mengembalikan nilai counter SETELAH inkremen, atau `0` bila kuota
+ * sudah habis (INSERT dan DO UPDATE sama-sama punya kondisi batas).
+ *
+ * Dipakai juga oleh kuota suara (`lib/speech/quota.ts`) supaya seluruh
+ * penghitung memakai satu pola SQL yang sama - termasuk cast `::int`
+ * yang wajib untuk driver postgres-js.
+ */
+export async function incrementUsageCounter(params: {
   scopeKey: string;
   userId: string | null;
   column: QuotaColumn;
   amount: number;
   limit: number;
+  /** Bucket tanggal (WIB). Default: hari ini (`YYYY-MM-DD`). */
+  dateWib?: string;
 }): Promise<number> {
   const { scopeKey, userId, column, amount, limit } = params;
-  const dateWib = getWibDateKey();
+  const dateWib = params.dateWib ?? getWibDateKey();
 
   const rows = await db.execute<{ value: number }>(
     buildQuotaIncrementSql({
@@ -76,7 +92,7 @@ async function incrementCounter(params: {
 
 export async function consumeSessionQuota(userId: string): Promise<number> {
   const limit = env.QUOTA_SESSIONS_PER_DAY;
-  const used = await incrementCounter({
+  const used = await incrementUsageCounter({
     scopeKey: userId,
     userId,
     column: "sessions_count",
@@ -96,7 +112,7 @@ export async function consumeSessionQuota(userId: string): Promise<number> {
 
 export async function consumeAiCallQuota(userId: string): Promise<number> {
   const limit = env.QUOTA_AI_CALLS_PER_DAY;
-  const used = await incrementCounter({
+  const used = await incrementUsageCounter({
     scopeKey: userId,
     userId,
     column: "ai_calls_count",
@@ -119,7 +135,7 @@ export async function consumeGlobalTokens(tokens: number): Promise<void> {
   if (tokens <= 0) return;
 
   const limit = env.QUOTA_GLOBAL_TOKENS_PER_DAY;
-  const used = await incrementCounter({
+  const used = await incrementUsageCounter({
     scopeKey: GLOBAL_SCOPE_KEY,
     userId: null,
     column: "tokens_count",

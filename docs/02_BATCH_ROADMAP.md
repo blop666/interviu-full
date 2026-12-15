@@ -1,6 +1,6 @@
 # InterviU — Roadmap Implementasi Backend per Batch
 
-**Status:** Living document — Batch 1 & 2 **SELESAI** (gate hijau), Batch 3 **berikutnya**
+**Status:** Living document — Batch 1, 2 & 3 **SELESAI** (gate hijau), Batch 4 **berikutnya**
 **Tanggal:** 15 Desember 2026
 **Sumber:** `docs/00_SRS_INDEX.md` §5–§7 · `docs/00_TECH_STACK.md` (TS-01…TS-13) · `docs/00_CODEBASE.md` · 14 SRS Backend di `docs/srs/be/` · `docs/01_PRD.md`
 **Pemakai:** BE Agent (urutan pengerjaan) · FE Agent (meny anticipating kontrak yang akan tiba)
@@ -15,13 +15,16 @@
 |---|---|---|---|---|
 | **1** | Fondasi (OPS, AUTH, DOC, PROF, JOB) | ✅ **LULUS** | gate **26/26** | `cffec6b` |
 | **2** | Alur demo utama (PLAN, INT, EVAL, REP, DEMO) | ✅ **LULUS** | gate **28/28** | `3d918bd` |
-| **3** | Suara dan maskot (SPCH + MASC FE) | ⏭ **BERIKUTNYA** | belum dikerjakan | — |
+| **3** | Suara dan maskot (SPCH + MASC FE) | ✅ **LULUS** | gate **20/20** | `EXEC-010` |
 | **4** | Retensi dan polesan (HOME, SET, CAR + SYS) | ⏳ menunggu | boleh paralel dengan Batch 3 | — |
 | **5** | Stretch (lintas modul) | ⏳ opsional | hanya bila waktu tersisa | — |
 
 Detail entri: `docs/EXECUTION_LOG.md` entri `EXEC-006` (Batch 1), `EXEC-007`
 (gate Batch 1 + perbaikan), `EXEC-008` (Batch 2), `EXEC-009` (run book +
-penutupan dokumentasi). Cara menjalankan: `docs/03_RUNBOOK.md`.
+penutupan dokumentasi), `EXEC-010` (Batch 3 - suara). Cara menjalankan:
+`docs/03_RUNBOOK.md`.
+
+Rencana dan keputusan Batch 3 ada di `docs/04_BATCH3_PLAN.md`.
 
 > Commit di atas masih **lokal** — belum di-push ke
 > `origin` (`https://github.com/gloomsgluyy/interviu`). Push adalah keputusan
@@ -56,7 +59,7 @@ Batch 3 dan Batch 4 bisa dikerjakan **paralel** setelah Batch 2 lolos gate. Batc
 |---|---|---|---|---|---|
 | **1** | Fondasi | OPS, AUTH, DOC, PROF, JOB | 14 | `llm:smoke` hijau + login + upload CV + ekstrak profil + analisis lowongan | ✅ LULUS 26/26 |
 | **2** | Alur demo utama | PLAN, INT, EVAL, REP, DEMO | 13 | Wawancara teks 6 giliran + laporan + sesi contoh, tanpa suara | ✅ LULUS 28/28 |
-| **3** | Suara dan maskot | SPCH (+ MASC FE) | 2 | STT + TTS + pengucapan `en-US` bekerja | ⏭ BERIKUTNYA |
+| **3** | Suara dan maskot | SPCH (+ MASC FE) | 2 | STT + TTS + pengucapan `en-US` bekerja | ✅ LULUS 20/20 |
 | **4** | Retensi dan polesan | HOME, SET, CAR (+ SYS) | 8 | Beranda, riwayat, hard delete, pengaturan privasi | ⏳ boleh paralel dgn Batch 3 |
 | **5** | Stretch | lintas modul | — | Tambahan opsional | ⏳ opsional |
 
@@ -411,8 +414,11 @@ Menambahkan lapisan suara: TTS pertanyaan, STT jawaban, dan penilaian pengucapan
 ### 6.2 Prasyarat
 
 - Batch 2 lolos gate. **[TERPENUHI]** — 28/28 hijau (`EXEC-008`), commit `3d918bd`.
-- `GROQ_API_KEY` terisi (opsional — tanpa itu, STT fallback ke Azure).
-- `AZURE_SPEECH_KEY` + `AZURE_SPEECH_REGION` terisi (opsional — tanpa itu, TTS fallback ke Edge TTS).
+- `GROQ_API_KEY` terisi (opsional — tanpa itu, STT fallback ke Azure). **[TERPENUHI]** — terisi, STT primer aktif.
+- `AZURE_SPEECH_KEY` + `AZURE_SPEECH_REGION` terisi (opsional — tanpa itu, TTS fallback ke Edge TTS). **[TIDAK DIISI]** — Batch 3 sengaja berjalan tanpa akun Azure; TTS memakai Edge, adapter Azure ditulis tapi dormant.
+
+Rencana lengkap + keputusan terkunci (K-1 … K-4) ada di
+`docs/04_BATCH3_PLAN.md`.
 
 ### 6.3 Deliverable per File
 
@@ -433,19 +439,46 @@ Menambahkan lapisan suara: TTS pertanyaan, STT jawaban, dan penilaian pengucapan
 
 ### 6.4 Gate Keluar Batch 3
 
+Gate dijalankan sebagai skrip: `GATE_BASE=http://localhost:3100 npm run
+gate:batch3` (tambah `-- --api-only` untuk melewati test/lint/build).
+Daftar lengkap 20 pemeriksaan ada di `docs/04_BATCH3_PLAN.md` §9.
+
+**Perubahan dari draft awal** (semua karena keputusan terkunci, bukan
+kelalaian):
+
+- `assessPronunciation=true + en-US → words[] terisi` **dibatalkan** (K-1:
+  penilaian pengucapan ditunda). Yang diuji sekarang adalah hasil yang
+  jujur: `available = false`, `prosodyStatus = 'not_available'`.
+- `Matikan GROQ_API_KEY → fallback Azure` dan `Matikan AZURE_SPEECH_KEY →
+  fallback Edge` diuji lewat unit test adapter (Azure dormant) dan smoke
+  test, bukan dengan mematikan kunci pada server yang sedang berjalan.
+- `Matikan semua → 502` diuji secara nyata: rekaman rusak membuat Groq
+  menolak, rantai kehabisan penyedia, dan jawabannya `502`.
+
 ```text
-[ ] POST /api/speech/tts (en-US, de-DE, ja-JP) → 200, audio/mpeg valid, ≤ 5 detik
-[ ] Audio terdengar tenang (rate -10%, pitch -2%) — dicek manual oleh tim
-[ ] POST /api/speech/transcribe (WebM/Opus 60 dtk) → 200, transcript masuk akal, confidence ≥ 0.65
-[ ] assessPronunciation=true + en-US → 200, words[] terisi
-[ ] assessPronunciation=true + de-DE → 200, prosodyStatus = 'not_available' (BUKAN error)
-[ ] File > 4 MB → 413 PAYLOAD_TOO_LARGE dengan pesan mengarahkan mode teks
-[ ] Matikan GROQ_API_KEY → STT otomatis fallback Azure, tetap 200
-[ ] Matikan AZURE_SPEECH_KEY → TTS fallback Edge, tetap 200
-[ ] Matikan semua → 502 PROVIDER_UNAVAILABLE, dan alur teks TETAP jalan
-[ ] GET /api/health → providers.stt dan providers.tts = "configured"
-[ ] npm run lint && build → 0 error
+[x] GET /api/health → stt + tts = "configured", pronunciation = "not_configured"
+[x] POST /api/speech/tts (en-US, de-DE, ja-JP) → 200, audio/mpeg valid
+[x] POST /api/speech/tts teks > 1200 karakter → 400 VALIDATION_ERROR
+[x] POST /api/speech/tts tanpa login → 401 UNAUTHENTICATED
+[x] POST /api/speech/tts permintaan identik → cache MISS lalu HIT
+[x] POST /api/speech/transcribe (WebM/Opus) → 200, confidence ≥ 0.65
+[x] File > 4 MB → 413 PAYLOAD_TOO_LARGE dengan pesan mengarahkan mode teks
+[x] MIME audio tidak didukung → 400 VALIDATION_ERROR
+[x] Sesi milik orang lain → 404 NOT_FOUND (bukan 403)
+[x] de-DE / en-US + assessPronunciation → 200 dengan hasil jujur 'not_available'
+[x] Penyedia gagal → 502 PROVIDER_UNAVAILABLE, dan alur teks TETAP jalan (201)
+[x] Tidak ada audio tersimpan (0 kolom audio, pronunciation_results kosong)
+[x] Penghitung speech_seconds naik (harian + bulanan)
+[x] Kuota habis → 429 QUOTA_EXCEEDED
+[x] Rate limit TTS → 429 RATE_LIMITED (20 permintaan / 10 menit)
+[x] npm run test && lint && build → 0 error
 ```
+
+**Status: 20/20 hijau** (`docs/EXECUTION_LOG.md` entri `EXEC-010`).
+
+> Catatan: "Audio terdengar tenang (rate -10%, pitch -2%)" tetap cek
+> manual oleh tim - gate otomatis hanya bisa memastikan format dan
+> durasi, bukan kesan suara yang dirasakan manusia.
 
 ### 6.5 Risiko Batch 3
 

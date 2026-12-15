@@ -1,6 +1,6 @@
 # SRS INT — Backend
 **Modul:** Ruang Wawancara (`INT`) · **Feature PRD:** F-INT-01—09 · **Versi:** 1.0
-**Implementation Status:** Pending
+**Implementation Status:** Implemented (Batch 2 - `EXEC-008`; gate 28/28 hijau)
 **SRS FE terkait:** `SRS_INT_FE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.6 & §9, `00_PROJECT_CONTEXT.md` §5–6, `00_CODEBASE.md` §4 & §12
 
