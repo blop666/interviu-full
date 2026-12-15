@@ -17,9 +17,9 @@
 | Server state | `@tanstack/react-query`, satu QueryClient per browser |
 | API | Route Handlers di `app/api/**/route.ts` |
 | Database | PostgreSQL + Drizzle ORM, migrasi `drizzle/*.sql` |
-| Auth | `[ISI]` (lihat `00_TECH_STACK.md` TS-02) |
+| Auth | Session cookie custom di `lib/auth/session.ts`; **tanpa library pihak ketiga** (TS-02) |
 | AI dan Speech | Hanya lewat adapter di `lib/providers/**` |
-| Validation | Validator terpusat di `lib/domain`; boundary validation wajib |
+| Validation | **Zod** untuk boundary validation; aturan domain di `lib/domain` (TS-07) |
 | HTTP FE | `lib/api-client.ts`; tidak boleh fetch tersebar |
 | Alias | `@/*` |
 | Quality gate | `npm run lint`, `npm run build`, test runnable untuk logika non-trivial |
@@ -290,10 +290,10 @@ Setiap endpoint di SRS BE wajib mendefinisikan: method, route, auth, role, owner
 
 | Interface | Direktori | Kontrak |
 |---|---|---|
-| `LLMProvider` | `lib/providers/llm` | teks atau JSON, token, latency |
-| `SpeechToTextProvider` | `lib/providers/stt` | transkrip, bahasa, confidence |
-| `PronunciationAssessmentProvider` | `lib/providers/pronunciation` | skor per kata dan metrik; metrik tak didukung = `not_available` |
-| `TextToSpeechProvider` | `lib/providers/tts` | audio dan `alignment` opsional |
+| `LLMProvider` | `lib/providers/llm` | teks atau JSON, token, latency; provider aerolink (`gpt-6-luna` → fallback `gpt-6.1-terra`) |
+| `SpeechToTextProvider` | `lib/providers/stt` | transkrip, bahasa, confidence; primer Groq Whisper, fallback Azure Speech |
+| `PronunciationAssessmentProvider` | `lib/providers/pronunciation` | skor per kata dan metrik; metrik tak didukung = `not_available`; hanya `en-US` |
+| `TextToSpeechProvider` | `lib/providers/tts` | audio dan `alignment` opsional; primer Azure Neural, fallback Edge TTS |
 
 Setiap adapter: timeout, penanganan galat aman, pemetaan ke `PROVIDER_UNAVAILABLE`, konfigurasi dari environment, dan stub untuk pengembangan.
 
@@ -320,6 +320,25 @@ Setiap adapter: timeout, penanganan galat aman, pemetaan ke `PROVIDER_UNAVAILABL
 - Soft delete hanya bila perlu audit; hak hapus pengguna tetap benar-benar menghapus data (BR-SET-001).
 - Persetujuan, audit event, dan kuota tidak boleh hilang tanpa aturan eksplisit.
 - Migrasi dapat dibalik secara operasional, bernama jelas, dan dicatat di EXECUTION_LOG.
+- Koneksi runtime wajib lewat **Supavisor pooler** Supabase dengan `prepare: false` (mode transaction, PgBouncer tidak mendukung prepared statement); koneksi direct hanya untuk tooling lokal.
+
+### Jebakan driver `postgres` (postgres.js) v4
+
+Dua jebakan ini sudah terbukti merusak logika kuota dan rate limit di Batch 1. Keduanya wajib diingat setiap menulis SQL mentah.
+
+1. **Objek `Date` mentah ditolak sebagai parameter.** `postgres` v4 hanya menerima `string`, `Buffer`, atau `ArrayBuffer`; mengirim `new Date()` menghasilkan `TypeError [ERR_INVALID_ARG_TYPE]`. Solusi: kirim `.toISOString()` dan tambahkan cast `::timestamptz` pada kolom target.
+2. **Parameter numerik bersifat *untyped* (OID 0).** PostgreSQL menyelesaikan perbandingan dua parameter untyped sebagai perbandingan **teks**, bukan numerik. `WHERE $1 <= $2` dengan `11` dan `10000000` menghasilkan `false` (karena `"11" > "10000000"` secara leksikografis). Setiap parameter numerik wajib diberi cast eksplisit: `$1::int <= $2::int`.
+
+```text
+SELECT $1 <= $2          -- $1=11, $2=10000000 -> false
+SELECT $1::int <= $2::int -- -> true
+```
+
+Aturan praktis: **tidak ada perbandingan numerik antar-parameter tanpa cast `::int`**. Regresinya dijaga `tests/quota-sql.test.ts`.
+
+### Keluaran model bahasa
+
+Model reasoning (mis. `gpt-6-luna`) menyisipkan blok penalaran `<think>...</think>` sebelum JSON. Blok itu memuat tanda kurung siku, sehingga pencarian "kurung pertama" akan salah posisi. `extractJsonPayload()` membuang blok penalaran, memindai seluruh posisi kandidat, dan memotong substring JSON yang seimbang (tanda kurung di dalam string tidak dihitung). Hasil yang bentuknya benar tetapi isinya kosong diperlakukan sebagai keluaran **tidak valid** (`EMPTY_OUTPUT`) agar gateway mencoba model fallback.
 
 ---
 

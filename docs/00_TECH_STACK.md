@@ -2,26 +2,31 @@
 
 **Versi:** 1.0
 **Tanggal:** 11 Desember 2026
-**Status:** **USULAN.** Dirancang dari `01_PRD.md` dan mengikuti standar tim (stack Next.js yang sama dengan proyek sebelumnya). Belum ada source code InterviU yang diverifikasi.
+**Status:** **Keputusan tech stack sudah final** (14 Des 2026) dan dicatat sebagai ADR di `docs/EXECUTION_LOG.md` entri `EXEC-004`. Belum ada source code InterviU yang diverifikasi.
 
 > Tanda `[ISI]` berarti belum diputuskan. Versi tepat ditulis saat scaffolding (`[verifikasi saat npm install]`); jangan menebak nomor versi.
 
 ---
 
-## 1. Keputusan yang Masih Terbuka
+## 1. Keputusan yang Sudah Final
 
-| ID | Keputusan | Opsi | Catatan |
+> Seluruh keputusan di bawah sudah dikonfirmasi user pada 14 Des 2026 dan dicatat sebagai ADR di `docs/EXECUTION_LOG.md` entri `EXEC-004`. Tidak ada keputusan `[ISI]` yang tersisa di tabel ini.
+
+| ID | Keputusan | Nilai final | Alasan & Catatan |
 |---|---|---|---|
-| TS-01 | Konfirmasi stack Next.js | Ikuti standar tim vs lain | Maskot `robot-heads` mensyaratkan React ≥ 18 |
-| TS-02 | Library autentikasi | Auth.js / Better Auth / Supabase Auth | Dokumen 01 menyebut Auth.js atau Better Auth (ADR) |
-| TS-03 | Penyedia PostgreSQL | `[ISI]` | Perlu kuota gratis memadai untuk lomba |
-| TS-04 | Penyedia dan model LLM | `[ISI]` | Endpoint xKiro belum terverifikasi (RK-01) |
-| TS-05 | UI kit | `[ISI]` | Harus bisa dikustom ke token desain |
-| TS-06 | Library ikon (satu saja) | `[ISI]`, mis. `iconoir-react` | Dilarang mencampur |
-| TS-07 | Library validasi | Validator custom di `lib/domain` vs library skema | `[ISI]` |
-| TS-08 | Ekstraksi PDF dan DOCX | `[ISI]` | Harus aman dan berjalan di runtime hosting |
-| TS-09 | Pola akses Azure Speech | Audio lewat Route Handler vs token berumur pendek | Kunci permanen tidak boleh ke browser (BR-OPS-002) |
-| TS-10 | Mekanisme tugas latar (abandon sesi) | Cron vs penandaan saat dibaca | `[ISI]` |
+| TS-01 | Konfirmasi stack Next.js | Next.js 16 App Router + React 19 + TypeScript strict | Maskot `robot-heads` mensyaratkan React ≥ 18 ✓ |
+| TS-02 | Library autentikasi | **Session cookie custom** di `lib/auth/session.ts` — **tanpa library pihak ketiga** | Skema DB sudah punya tabel `auth_sessions`; kontrak `/api/auth/*` sudah bespoke; hash password pakai `crypto.scrypt` bawaan Node (nol package baru) |
+| TS-03 | Penyedia PostgreSQL | **Supabase** (free tier) | Dipilih 15 Des 2026 (lihat `EXEC-006`). Free tier: 500 MB DB, 1 GB file storage, 5 GB egress, 2 project aktif. Supavisor pooler dipakai untuk koneksi serverless dengan `prepare: false` (mode transaction). Alternatif yang dipertimbangkan: Neon (free tier), Railway |
+| TS-04 | Penyedia dan model LLM | **aerolink** `https://cgapi.aerolink.lat/v1` (OpenAI-compatible) · primary **`gpt-6-luna`** · fallback **`gpt-6.1-terra`** | Katalog model diverifikasi live 14 Des 2026 (`GET /v1/models` → 9 model, endpoint `openai-chat` + `openai-responses`). Fallback sengaja **lebih besar**, bukan lebih murah: dipakai saat JSON keluaran tidak valid |
+| TS-05 | UI kit | **HeroUI v3** | Seluruh 15 SRS FE sudah merujuk HeroUI v3; milik tim FE |
+| TS-06 | Library ikon (satu saja) | **`iconoir-react`** | Icon Family Lock — dilarang mencampur (PLAYBOOK §2.4) |
+| TS-07 | Library validasi | **Zod** | `fieldErrors` diambil langsung dari `ZodError.flatten()`; cocok dengan bentuk `ApiError` di `00_CODEBASE.md` §4 |
+| TS-08 | Ekstraksi PDF dan DOCX | **`unpdf`** (PDF) + **`mammoth`** (DOCX) | Pure JS tanpa native binding → aman di runtime Vercel serverless |
+| TS-09 | Pola akses Azure Speech | **Route Handler** (`API-SPCH-001`, `API-SPCH-002`) | Kunci permanen tidak pernah masuk browser (BR-OPS-002) |
+| TS-10 | Mekanisme tugas latar (abandon sesi) | **Lazy check** saat `GET /api/sessions` + **reaper** untuk status `evaluating` | Vercel Cron Hobby hanya 2×/hari — terlalu kasar untuk ambang "sesi ditinggal 2 jam" |
+| TS-11 | Test runner *(tambahan)* | **Vitest** | Wajib untuk `lib/scoring` dan `lib/verification` (CP-02, BR-EVAL-002, BR-EVAL-004) |
+| TS-12 | Model LLM *(tambahan)* | `gpt-6-luna` = $0.10/M token in, $0.50/M token out | ≈ **$0.0084 per sesi** → 300 sesi ≈ **$2.51**. LLM adalah komponen **paling murah**, bukan termahal |
+| TS-13 | Stack suara *(tambahan)* | STT primer **Groq Whisper** (`whisper-large-v3-turbo`, free tier 8 jam/hari) · TTS primer **Azure Neural** (free tier 500.000 char/bulan) · TTS fallback **Edge TTS** · Pronunciation **Azure**, `en-US` saja | Target biaya suara **$0–2/bulan**. Detail di `docs/srs/be/SRS_SPCH_BE.md` |
 
 Setiap keputusan dicatat sebagai ADR dan dirujuk di EXECUTION_LOG.
 
@@ -40,8 +45,8 @@ Setiap keputusan dicatat sebagai ADR dan dirujuk di EXECUTION_LOG.
 
 ### Frontend
 - Tailwind CSS 4, `app/globals.css` berbasis token CSS
-- UI kit: `[ISI]` (TS-05)
-- Ikon: `[ISI]` (TS-06), satu library saja
+- UI kit: **HeroUI v3** (TS-05)
+- Ikon: **`iconoir-react`** (TS-06), satu library saja
 - Font: heading serif dan body sans `[ISI — dari DESIGNER_GUIDE]`; huruf Jepang: Noto Sans JP / Noto Serif JP lewat `next/font`
 - Responsif mobile-first: 360–414 px dan 1280 px
 
@@ -59,29 +64,37 @@ Setiap keputusan dicatat sebagai ADR dan dirujuk di EXECUTION_LOG.
 - Helper HTTP: `lib/http.ts`; klien FE: `lib/api-client.ts`
 
 ### Authentication
-- `[ISI]` (TS-02), sesi berbasis cookie httpOnly di server
+- **Session cookie custom** di `lib/auth/session.ts` (TS-02); **tanpa library autentikasi pihak ketiga**
+- Token sesi acak disimpan sebagai **hash** di tabel `auth_sessions`; cookie `httpOnly` + `SameSite=Lax` + `Secure` (produksi)
+- Password di-hash dengan `crypto.scrypt` bawaan Node (salt per-user); perbandingan **timing-safe**
 - Email-password dan Google OAuth
 - Authorization utama di Route Handler (scope `user_id`); RLS bila dipakai hanyalah lapisan tambahan
 
 ### Database
-- PostgreSQL `[ISI — penyedia]`
+- PostgreSQL **Supabase** (free tier) - TS-03 sudah final
 - ORM: Drizzle ORM; migrasi: Drizzle Kit (`drizzle/*.sql`)
+- Driver: `postgres` (postgres.js) + Drizzle ORM. **Bukan** `@supabase/supabase-js`: Supabase Auth tidak dipakai (session cookie custom, TS-02), sehingga cukup PostgreSQL murni
+- Koneksi: **Supavisor pooler** (`aws-0-<REGION>.pooler.supabase.com`) dengan `prepare: false` (mode transaction). Region proyek: **`ap-southeast-2`** (host direct `db.<REF>.supabase.co` **tidak resolve** di DNS pada proyek ini - hanya pooler yang bisa dipakai)
+- Batas free tier yang perlu dijaga: 500 MB database, 1 GB file storage, 5 GB egress/bulan, project di-pause otomatis setelah ~7 hari tanpa aktivitas (bangunkan kembali dari Dashboard)
 - Schema: `lib/db/schema.ts`
 - Entitas konseptual (definisi final di SRS BE): `users`, `consents`, `documents` (teks saja), `profiles`, `job_postings`, `sessions`, `turns`, `answers`, `evaluations`, `corrections`, `pronunciation_results`, `language_notes`, `ai_runs`, `usage_counters`, `audit_events`
 
 ### AI dan Speech
-- LLM: lewat `LLMProvider` di `lib/providers/llm`; penyedia dan model `[ISI]`; fallback model lewat environment
-- STT dan Pronunciation Assessment: Azure AI Speech (en-US, de-DE, ja-JP)
-- TTS: ElevenLabs
+- LLM: lewat `LLMProvider` di `lib/providers/llm`; **aerolink** `https://cgapi.aerolink.lat/v1` (OpenAI-compatible); primary `gpt-6-luna`, fallback `gpt-6.1-terra`; fallback model lewat environment
+- **STT:** primer **Groq Whisper** `whisper-large-v3-turbo` (free tier 8 jam audio/hari, multi-bahasa); fallback **Azure AI Speech** (free tier 5 jam/bulan)
+- **Pronunciation Assessment:** **Azure AI Speech**, hanya `en-US`; `de-DE` dan `ja-JP` mengembalikan `not_available`
+- **TTS:** primer **Azure AI Speech Neural** (free tier 500.000 karakter/bulan); fallback **Edge TTS** (neural voice gratis tanpa kuota); ElevenLabs hanya opsional premium (tidak dipakai di MVP)
 - Semua panggilan vendor hanya di `lib/providers/**`; UI dan domain tidak mengenal nama vendor
 
 ### Hosting
-- Vercel `USULAN` (sesuai syarat web online dan gratis)
+- Vercel Hobby (sesuai syarat web online dan gratis)
 - Batas durasi fungsi serverless memengaruhi evaluasi (target p95 ≤ 15 detik) dan streaming audio; uji sejak awal
+- **Batas body request Vercel = 4.5 MB** → rekaman audio wajib dikompresi di client dan dibatasi **4 MB** (`SRS_SPCH_BE.md` VR-SPCH-001)
+- Evaluasi asinkron dijalankan lewat **`after()` Next.js + reaper**, bukan cron (lihat TS-10)
 
 ### Tooling
 - ESLint 9 + `eslint-config-next`
-- Test runner `[ISI]` (mis. Vitest) untuk logika skor dan verifikasi kutipan
+- Test runner **Vitest** (TS-11) untuk logika skor dan verifikasi kutipan
 - `dotenv`
 - Skrip `llm:smoke` untuk verifikasi provider
 - Skrip Drizzle untuk migrasi
@@ -100,16 +113,19 @@ Hanya package berikut yang boleh dipakai. Package di luar daftar harus dicatat d
 | `@tanstack/react-query` | Server state | Diusulkan |
 | `@tanstack/react-query-devtools` (dev) | Debug cache | Opsional |
 | `drizzle-orm`, `drizzle-kit`, `postgres` | Database | Diusulkan |
-| Library autentikasi | Auth | `[ISI]` TS-02 |
+| ~~Library autentikasi~~ | Auth | **Tidak ada library** — session cookie custom (`lib/auth/session.ts`) + `crypto.scrypt` bawaan Node (TS-02) |
 | `robot-heads` | Maskot | Diputuskan |
-| UI kit | Komponen | `[ISI]` TS-05 |
-| Library ikon (satu) | Ikon | `[ISI]` TS-06 |
-| Library validasi skema | Boundary validation | `[ISI]` TS-07 |
-| Pustaka ekstraksi PDF dan DOCX | Baca dokumen | `[ISI]` TS-08 |
-| `microsoft-cognitiveservices-speech-sdk` atau REST langsung | Azure Speech | `[ISI]` TS-09 |
-| SDK ElevenLabs atau `fetch` langsung | TTS | `[ISI]`; `fetch` ke adapter lebih tipis |
+| UI kit | Komponen | **HeroUI v3** (TS-05) |
+| Library ikon (satu) | Ikon | **`iconoir-react`** (TS-06) |
+| Library validasi skema | Boundary validation | **Zod** (TS-07) |
+| `unpdf` | Baca PDF | **Diputuskan** (TS-08) |
+| `mammoth` | Baca DOCX | **Diputuskan** (TS-08) |
+| REST langsung (`fetch`) ke Azure Speech | TTS + Pronunciation + STT fallback | **Diputuskan** (TS-09) |
+| REST langsung (`fetch`) ke Groq Whisper | STT primer | **Diputuskan** (TS-13) |
+| Edge TTS (protokol unofficial) | TTS fallback | `[ISI]` — dipakai hanya bila Azure F0 habis; catat di log sebelum ditambahkan |
+| REST langsung (`fetch`) ke ElevenLabs | TTS premium opsional | Tidak dipakai di MVP |
 | `eslint`, `eslint-config-next` | Lint | Diusulkan |
-| Test runner | Test | `[ISI]` |
+| `vitest` | Test | **Diputuskan** (TS-11) |
 | `dotenv` | Env di skrip | Diusulkan |
 | `clsx`, `tailwind-merge` | Utilitas kelas | Opsional |
 
@@ -128,15 +144,22 @@ Hanya di server; `.env.example` berisi nama tanpa nilai.
 
 | Variabel | Fungsi |
 |---|---|
-| `DATABASE_URL` | Koneksi PostgreSQL |
-| `AUTH_SECRET` (nama tergantung library) | Penandatanganan sesi |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | OAuth Google |
-| `LLM_BASE_URL`, `LLM_API_KEY` | Gateway LLM |
-| `LLM_MODEL_PRIMARY`, `LLM_MODEL_FALLBACK` | Model utama dan cadangan |
-| `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION` | Azure Speech |
-| `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID_EN`, `_DE`, `_JA` | TTS dan voice per bahasa |
+| `DATABASE_URL` | Koneksi PostgreSQL Supabase **lewat pooler** (`postgresql://postgres.<REF>:<pw>@aws-0-ap-southeast-2.pooler.supabase.com:6543/postgres`) |
+| `AUTH_SECRET` | Penandatanganan token sesi (random ≥ 32 byte) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | OAuth Google (opsional, Batch 5) |
+| `LLM_BASE_URL` | `https://cgapi.aerolink.lat/v1` |
+| `LLM_API_KEY` | API key aerolink |
+| `LLM_MODEL_PRIMARY` | `gpt-6-luna` |
+| `LLM_MODEL_FALLBACK` | `gpt-6.1-terra` |
+| `GROQ_API_KEY` | STT primer (Whisper) |
+| `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION` | Azure Speech (TTS + Pronunciation + STT fallback) |
+| `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID_EN`, `_DE`, `_JA` | TTS premium opsional (tidak dipakai MVP) |
+| `SPEECH_ENABLED` | Toggle seluruh layanan suara |
+| `PRONUNCIATION_ENABLED` | Toggle Pronunciation Assessment (hanya `en-US`) |
 | `QUOTA_SESSIONS_PER_DAY`, `QUOTA_AI_CALLS_PER_DAY` | Kuota (default 3 dan 40) |
-| `QUOTA_GLOBAL_TOKENS_PER_DAY` | `[ISI]` |
+| `QUOTA_GLOBAL_TOKENS_PER_DAY` | **10.000.000** — ≈ 240 sesi/hari global (TS-12) |
+| `QUOTA_GLOBAL_SPEECH_SECONDS_PER_DAY` | **28.800** (8 jam) — selaras free tier Groq |
+| `QUOTA_SPEECH_SECONDS_PER_MONTH` | **18.000** (5 jam) — selaras free tier Azure F0 |
 | `DEMO_ONLY` | Tombol darurat mode demo |
 
 Variabel divalidasi saat startup di `lib/env.ts`; aplikasi gagal cepat bila ada yang hilang. Tidak ada variabel rahasia yang diawali `NEXT_PUBLIC_`.

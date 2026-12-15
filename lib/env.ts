@@ -1,0 +1,118 @@
+import { z } from "zod";
+
+const booleanish = z
+  .union([z.boolean(), z.string()])
+  .transform((value) => {
+    if (typeof value === "boolean") return value;
+    return ["1", "true", "yes", "on"].includes(value.trim().toLowerCase());
+  });
+
+const optionalText = z
+  .string()
+  .optional()
+  .transform((value) => {
+    const trimmed = value?.trim();
+    return trimmed && trimmed.length > 0 ? trimmed : undefined;
+  });
+
+const emptyToUndefined = (value: unknown): unknown =>
+  typeof value === "string" && value.trim() === "" ? undefined : value;
+
+const optionalPositiveInt = z.preprocess(
+  emptyToUndefined,
+  z.coerce.number().int().positive().optional(),
+);
+
+const serverEnvSchema = z.object({
+  NODE_ENV: z
+    .enum(["development", "test", "production"])
+    .default("development"),
+  DATABASE_URL: z.string().min(1, "wajib diisi (PostgreSQL Supabase)"),
+  AUTH_SECRET: z
+    .string()
+    .min(32, "minimal 32 karakter acak (openssl rand -base64 48)"),
+  AUTH_SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  LLM_BASE_URL: z
+    .string()
+    .url("harus berupa URL absolut")
+    .default("https://cgapi.aerolink.lat/v1"),
+  LLM_API_KEY: z.string().min(1, "wajib diisi"),
+  LLM_MODEL_PRIMARY: z.string().min(1).default("gpt-6-luna"),
+  LLM_MODEL_FALLBACK: z.string().min(1).default("gpt-6.1-terra"),
+  LLM_PROVIDER_MODE: z.enum(["live", "stub"]).default("live"),
+  LLM_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .min(1000)
+    .max(120_000)
+    .default(20_000),
+  LLM_MAX_OUTPUT_TOKENS: optionalPositiveInt,
+  GROQ_API_KEY: optionalText,
+  AZURE_SPEECH_KEY: optionalText,
+  AZURE_SPEECH_REGION: optionalText,
+  SPEECH_ENABLED: booleanish.default(false),
+  PRONUNCIATION_ENABLED: booleanish.default(false),
+  QUOTA_SESSIONS_PER_DAY: z.coerce.number().int().min(1).max(1000).default(3),
+  QUOTA_AI_CALLS_PER_DAY: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(10_000)
+    .default(40),
+  QUOTA_GLOBAL_TOKENS_PER_DAY: z.coerce
+    .number()
+    .int()
+    .min(1000)
+    .default(10_000_000),
+  QUOTA_GLOBAL_SPEECH_SECONDS_PER_DAY: z.coerce
+    .number()
+    .int()
+    .min(60)
+    .default(28_800),
+  QUOTA_SPEECH_SECONDS_PER_MONTH: z.coerce
+    .number()
+    .int()
+    .min(60)
+    .default(18_000),
+  DEMO_ONLY: booleanish.default(false),
+  DEMO_JUDGE_ENABLED: booleanish.default(false),
+  DEMO_JUDGE_EMAIL: optionalText.default("demo@interviu.local"),
+  RATE_LIMIT_ENABLED: booleanish.default(true),
+});
+
+export type ServerEnv = z.infer<typeof serverEnvSchema>;
+
+function loadEnv(): ServerEnv {
+  const parsed = serverEnvSchema.safeParse(process.env);
+
+  if (!parsed.success) {
+    const details = parsed.error.issues
+      .map((issue) => {
+        const name = issue.path.join(".") || "(root)";
+        return `${name}: ${issue.message}`;
+      })
+      .join("\n- ");
+
+    throw new Error(
+      `Konfigurasi environment tidak valid:\n- ${details}\n\n` +
+        "Isi nilainya di .env.local (lihat .env.example). Nilai rahasia tidak pernah dicetak.",
+    );
+  }
+
+  return parsed.data;
+}
+
+/**
+ * Validasi environment terjadi saat module load (fail-fast).
+ * Import modul ini HANYA dari server. Jangan pernah mengimpornya di
+ * komponen client — nilai rahasia akan ikut terbundel ke browser.
+ */
+export const env: ServerEnv = loadEnv();
+
+export function isGroqConfigured(): boolean {
+  return Boolean(env.GROQ_API_KEY);
+}
+
+export function isAzureSpeechConfigured(): boolean {
+  return Boolean(env.AZURE_SPEECH_KEY && env.AZURE_SPEECH_REGION);
+}

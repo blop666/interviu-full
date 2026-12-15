@@ -261,6 +261,7 @@ Jawaban 3 · Pengucapan (pendamping)
 
 Batasan:
 - Metrik yang tidak didukung ditampilkan sebagai tidak tersedia, bukan angka karangan. Prosody hanya en-US.
+- Rekaman jawaban dibatasi **4 MB** dan wajib dikompresi di browser menjadi WebM/Opus sebelum dikirim (batas body request Vercel 4,5 MB).
 - Ucapan bebas tidak punya teks acuan, sehingga completeness dan deteksi kata terlewat kemungkinan tidak berlaku `[ISI — uji dengan golden set]`.
 - Kata yang salah dikenali STT tidak otomatis dianggap salah ucap.
 - Rekaman tidak disimpan, sehingga pengguna tidak dapat memutar ulang suaranya; "Dengar contoh" memutar suara model TTS dan memakai kuota, jadi dibatasi atau di-cache.
@@ -355,16 +356,16 @@ ID bersifat rencana; angka final ditetapkan di SRS BE modul terkait.
 | BR-17 | Laporan parsial | BR-INT-006 |
 | BR-18 | Sesi Contoh statis | BR-DEMO-001 |
 | BR-19 | UI berbahasa Indonesia | BR-SYS-001 |
-| BR-20 | Azure untuk STT dan Pronunciation | BR-SPCH-001 |
-| BR-21 | ElevenLabs untuk TTS | BR-SPCH-002 |
+| BR-20 | STT primer Groq Whisper + Azure Pronunciation Assessment | BR-SPCH-001 |
+| BR-21 | TTS primer Azure Neural (fallback Edge TTS) | BR-SPCH-002 |
 | BR-22 | Pengucapan sebagai pendamping | BR-REP-001 |
 | BR-23 | Kontrak provider ternormalisasi | BR-SPCH-003 |
 | BR-24 | Kredensial hanya di server | BR-OPS-002 |
 | BR-25 | Audio tidak disimpan; fallback ke teks | BR-SPCH-004 |
 
 **Batas input (BR-14, dari dokumen 01):** berkas ≤ 4 MB; teks dokumen ≤ 60.000 karakter; teks lowongan ≤ 30.000 karakter; jawaban ≤ 4.000 karakter (peringatan di bawah 80); dokumen tambahan maks. 3 per sesi.
-**Kuota (BR-15):** 3 sesi baru dan 40 pemanggilan AI per pengguna per hari (WIB); batas token global `[ISI]`.
-**Bobot 6 topik (BR-03):** 0,10 / 0,20 / 0,20 / 0,20 / 0,15 / 0,15 (jumlah 1,00); urutan topik `[ISI — dokumen 03]`.
+**Kuota (BR-15):** 3 sesi baru dan 40 pemanggilan AI per pengguna per hari (WIB); batas token global **10.000.000 token/hari** (`QUOTA_GLOBAL_TOKENS_PER_DAY`) dan batas suara **28.800 detik/hari** + **18.000 detik/bulan**.
+**Bobot 6 topik (BR-03) — Dikonfirmasi 15 Des 2026:** 0,10 / 0,20 / 0,20 / 0,20 / 0,15 / 0,15 (jumlah 1,00); **urutan topik adaptif** — LLM menentukan urutan, kode menetapkan bobot per **slot posisi** (bukan urutan statis, bukan bobot per topik).
 
 ID risiko dan ADR lama dipertahankan apa adanya (`RK-01…13`, `ADR-…`) dan dirujuk dari dokumen 01.
 
@@ -382,11 +383,13 @@ Pencarian lowongan live; tes level resmi; fitur sosial; pembayaran; panel admin;
 
 | Dependensi | Keterangan | Status |
 |---|---|---|
-| LLM gateway | Endpoint dan model | `[ISI]` — belum terverifikasi (RK-01) |
-| Azure AI Speech | STT dan Pronunciation | Perlu verifikasi biaya dan kuota |
-| ElevenLabs | TTS | Perlu verifikasi biaya, kuota, pilihan voice |
-| Library autentikasi | Auth.js atau Better Auth atau lainnya | `[ISI]` — ADR |
-| Hosting dan database | Vercel dan PostgreSQL | `[ISI]` |
+| LLM gateway | Endpoint dan model | **Diputuskan** — aerolink `https://cgapi.aerolink.lat/v1`; `gpt-6-luna` → fallback `gpt-6.1-terra` (RK-01 tertutup) |
+| Groq (Whisper) | STT | **Diputuskan** — primer, free tier 8 jam audio/hari |
+| Azure AI Speech | TTS + Pronunciation + STT fallback | **Diputuskan** — free tier 500.000 char TTS/bulan + 5 jam STT/bulan |
+| Edge TTS | TTS fallback | **Diputuskan** — tanpa kuota |
+| ElevenLabs | TTS premium opsional | **Ditunda** — free tier hanya ≈ 8 sesi; tidak dipakai di MVP |
+| Library autentikasi | Session cookie custom (`lib/auth/session.ts`) | **Diputuskan** — tanpa library pihak ketiga |
+| Hosting dan database | Vercel Hobby + Supabase | **Diputuskan** |
 | `robot-heads` | Maskot | Diputuskan |
 | `DESIGNER_GUIDE.md` | Alur dan token visual | Sumber kebenaran visual |
 

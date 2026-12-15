@@ -24,6 +24,8 @@ Jawaban terkirim (status: 'pending')
   → status === 'ready' → stop polling → render EvaluationSplitPanel (Isi vs Bahasa + CorrectionCard)
 ```
 
+> **Mekanisme BE ( transparansi ke FE):** evaluasi dijalankan asinkron di server via Next.js `after()` setelah respons jawaban terkirim. FE **tidak** melakukan polling lebih cepat dari 3 detik dan **tidak** menampilkan error saat proses masih berjalan. Bila proses server mati, polling yang sama menjadi pemicu *reaper* — pengguna tetap melihat alur normal, bukan pesan error teknis.
+
 ---
 
 ## 2. Referensi UI Library & Blocks
@@ -45,12 +47,14 @@ Jawaban terkirim (status: 'pending')
 - **Komponen UI Library:** `Card`, `Skeleton`, `Spinner`, `Alert`, `Button`, `Badge`.
 - **State UI (5 State Wajib):**
   - *Loading (Pending / Evaluating):* `Skeleton` 2 kartu (Isi & Bahasa) + teks jujur `"Sedang menilai jawaban Anda (biasanya ≤ 15 detik)..."`. Polling tiap **3.000 ms** (`refetchInterval`) dan **berhenti otomatis** saat `status === 'ready' || status === 'failed'`.
+  - *Stale (evaluating > 2 menit):* teks yang sama tetap ditampilkan; **jangan** tampilkan error atau tombol "Coba Nilai Ulang" hanya karena lama. Tombol retry manual tetap tersedia sebagai jaring pengaman.
   - *Empty:* Jika belum ada evaluasi (jawaban baru dibuat), tampilkan state menunggu.
   - *Error (`failed`):* `Alert` ramah + tombol `"Coba Nilai Ulang"` (`useRetryEvaluation`).
   - *Disabled:* Tombol retry disabled saat mutasi retry berjalan.
   - *Success (`ready`):* Render `EvaluationSplitPanel` (Isi vs Bahasa).
 - **Query/Mutation:** `useAnswerEvaluation(answerId)` (`staleTime: 0` saat proses, `staleTime: 60_000` setelah `ready`), `useRetryEvaluation(answerId)` (`retry: 0`).
 - **Acceptance:** `AC-EVAL-FE-001` — Polling berhenti seketika pada status terminal; tombol retry memicu evaluasi ulang tanpa duplikasi.
+- **Catatan Mekanisme:** polling `GET /api/answers/[answerId]/evaluation` juga menjadi pemicu reaper sisi BE bila status `evaluating` sudah melebihi 2 menit — FE tidak melakukan apa pun khusus untuk ini.
 
 ### FR-EVAL-FE-002: Tampilan Dua Jalur Terpisah (Isi & Bahasa) + Disclaimer (Status: Pending)
 - **Feature:** F-EVAL-01, F-EVAL-02, F-EVAL-04, F-EVAL-06
@@ -114,7 +118,8 @@ hooks/use-evaluation.ts     # useAnswerEvaluation (polling 3s), useRetryEvaluati
 - **Checklist Implementasi:**
   - [ ] Polling berhenti saat komponen unmount atau status `ready`/`failed`.
   - [ ] Tidak ada `<button>` di dalam `<button>` pada `CorrectionCard`.
-- **`[ISI]` TS-05 & TS-06:** Menunggu konfirmasi final HeroUI v3 & `iconoir-react`.
+- [ ] Polling `refetchInterval` tetap 3.000 ms dan tidak dipercepat oleh `staleTime`.
+- **TS-05 & TS-06 (SELESAI):** HeroUI v3 + `iconoir-react` sudah final (lihat `00_TECH_STACK.md`).
 
 ---
 

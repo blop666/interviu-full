@@ -28,7 +28,10 @@ Ruang Wawancara (H5):
   └─ Klik "Rekam Jawaban" → Timer (maks 120s) → klik "Selesai" → POST /api/speech/transcribe
         ├─ Sukses → transkrip masuk ke AnswerComposer untuk diperiksa/diedit sebelum kirim
         └─ Gagal (502) → Alert ramah + fokus ke AnswerComposer (mode teks)
+        └─ Rekaman > 4 MB (413) → Alert "Rekaman terlalu besar" + fokus ke AnswerComposer
 ```
+
+> **Batas 4 MB (WAJIB dipatuhi FE):** batas body request Vercel adalah 4,5 MB. FE **wajib** merekam sebagai `audio/webm;codecs=opus` dengan bitrate ≈ 32 kbps sehingga rekaman 120 detik ≈ 0,5 MB. Tanpa kompresi ini, `POST /api/speech/transcribe` akan ditolak `413 PAYLOAD_TOO_LARGE` dan pengguna kehilangan fitur suara.
 
 ---
 
@@ -72,8 +75,19 @@ Ruang Wawancara (H5):
 - **State UI:**
   - *Recording:* Tampilkan timer berjalan (`00:00 / 02:00` dengan `tabular-nums`), berhenti otomatis pada 120 detik, dan tombol `"Selesai Bicara"`.
   - *Transcribing:* Tampilkan `Spinner` `"Mengubah suara ke teks..."`. Hasil transkrip dimasukkan ke `AnswerComposer` agar user dapat memeriksa/mengedit sebelum menekan `"Kirim Jawaban"`.
-  - *Error (`502 PROVIDER_UNAVAILABLE`):* Tampilkan `Alert` dan fokuskan ke input teks manual.
+-  - *Error (`502 PROVIDER_UNAVAILABLE`):* Tampilkan `Alert` dan fokuskan ke input teks manual.
+-  - *Error (`413 PAYLOAD_TOO_LARGE`):* Tampilkan `Alert` "Rekaman terlalu besar" **dengan tombol langsung** ke input teks manual; jangan biarkan user terjebak di mode suara.
 - **Acceptance:** `AC-SPCH-FE-003` — Rekaman berhenti otomatis di 120 detik; transkrip dapat diedit sebelum submit; tidak ada fitur putar ulang suara user sendiri.
+
+### FR-SPCH-FE-004: Kompresi Rekaman di Client sebelum Unggah (Status: Pending)
+- **Feature:** F-SPCH-02, F-SPCH-04
+- **Komponen UI Library:** `Button` (Rekam / Hentikan), `Spinner`, `Alert`.
+- **Deskripsi:**
+  - `MediaRecorder` **wajib** dikonfigurasi `mimeType: 'audio/webm;codecs=opus'` dengan fallback berjenjang: `audio/webm;codecs=opus` → `audio/webm` → `audio/ogg;codecs=opus`. Bila tidak ada yang didukung, tampilkan `Alert` "Browser Anda tidak mendukung perekaman audio" dan alihkan ke mode teks **sebelum** sesi dimulai.
+  - Target bitrate **32.000 bps** (opportunistik; tidak ada parameter bitrate di sebagian browser — tidak boleh dianggap sebagai jaminan ukuran).
+  - Ukuran buffer yang akan dikirim harus diperiksa **sebelum** request: bila > **4 MB** (`4_194_304` bytes), **jangan** unggah. Tampilkan `Alert` "Rekaman terlalu besar" + shortcut ke input teks.
+  - Blob hasil rekaman di-revoke (`URL.revokeObjectURL`) setelah diunggah atau saat unmount.
+- **Acceptance:** `AC-SPCH-FE-004` — Rekaman 120 detik pada kondisi normal menghasilkan file < 1 MB dan berhasil diunggah; file > 4 MB tidak pernah dikirim ke server.
 
 ---
 
@@ -97,14 +111,16 @@ hooks/
 | Kode Error BE | HTTP | Perilaku & Pesan UI (Bahasa Indonesia) |
 |---|---:|---|
 | `VALIDATION_ERROR` | 400 | `"Format audio tidak didukung. Silakan gunakan input teks."` |
-| `PAYLOAD_TOO_LARGE` | 413 | `"Rekaman terlalu panjang/besar. Silakan kirim jawaban lewat teks."` |
+| `PAYLOAD_TOO_LARGE` | 413 | `"Rekaman terlalu besar (maksimal 4 MB). Silakan kirim jawaban lewat teks."` + tombol langsung ke input teks |
 | `QUOTA_EXCEEDED` / `RATE_LIMITED` | 429 | `"Batas pemakaian suara tercapai. Lanjutkan wawancara menggunakan mode teks."` |
 | `PROVIDER_UNAVAILABLE` | 502 | `"Layanan suara sedang tidak tersedia. Mode teks siap digunakan."` |
+
+> Semua error speech **tidak boleh** menghentikan sesi. Setelah `Alert` tampil, fokus dipindahkan ke `AnswerComposer` dan mode teks menjadi jalur utama.
 
 ---
 
 ## 6. Fixture Stub (bila BE belum `Done`)
-`hooks/use-speech.ts` menyediakan stub transkrip statis dan silent audio fallback bila key Azure/ElevenLabs belum dikonfigurasi.
+`hooks/use-speech.ts` menyediakan stub transkrip statis dan silent audio fallback bila key speech provider belum dikonfigurasi. Nama vendor **tidak boleh** muncul di nama hook/fungsi FE.
 
 ---
 
@@ -112,9 +128,10 @@ hooks/
 - **Edge Cases:** Pengguna mencabut izin mic di tengah sesi; user meninggalkan halaman saat `MediaRecorder` aktif (wajib `track.stop()` & `AudioContext.close()` saat unmount).
 - **Checklist Implementasi:**
   - [ ] `MediaStream` dan `AudioContext` selalu dibersihkan saat unmount.
-  - [ ] Tidak ada nama vendor (Azure/ElevenLabs) di komponen/hook FE.
+  - [ ] Tidak ada nama vendor (Azure / Groq / Edge TTS / ElevenLabs) di komponen/hook FE.
   - [ ] Seluruh ikon berasal dari `iconoir-react`.
-- **`[ISI]` TS-05 & TS-06:** Menunggu konfirmasi final HeroUI v3 & `iconoir-react`.
+- [ ] Rekaman selalu dikompresi ke WebM/Opus dan diperiksa < 4 MB sebelum diunggah.
+- **TS-05 & TS-06 (SELESAI):** HeroUI v3 + `iconoir-react` sudah final (lihat `00_TECH_STACK.md`).
 
 ---
 

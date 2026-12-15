@@ -12,17 +12,20 @@ Modul `EVAL` menjalankan evaluasi dua jalur secara paralel (**Isi** dan **Bahasa
 
 ```text
 Answer tersimpan (status = 'pending')
-  → ubah status → 'evaluating'
-  → panggil paralel via LLMProvider:
-      1. Evaluator Isi (4 aspek: relevansi, kedalaman, struktur, bukti fakta)
-      2. Evaluator Bahasa (4 aspek: tata bahasa, kosakata, kewajaran, etiket + koreksi bersertakan kutipan)
-  → validasi JSON schema masing-masing (retry 1x bila gagal; gagal lagi → status 'failed', code EVALUATION_INVALID_OUTPUT)
-  → verifikasi kutipan (lib/verification/quote.ts):
-      - cek apakah originalQuote benar-benar ada di answerText (case/whitespace-normalized)
-      - jika terbukti → status 'verified'
-      - jika tidak terbukti → status 'dropped' (TIDAK pernah dikirim ke user sebagai koreksi!)
-  → hitung skor Isi & Bahasa di kode (lib/scoring/calculator.ts)
-  → simpan ke tabel evaluations & corrections; ubah status → 'ready'
+  → respons 201 dikirim ke FE (dengan evaluationStatus = 'pending')
+  → Next.js after() menjalankan evaluasi di luar jalur request:
+      1. ubah status → 'evaluating'
+      2. panggil paralel via LLMProvider:
+          - Evaluator Isi (4 aspek: relevansi, kedalaman, struktur, bukti fakta)
+          - Evaluator Bahasa (4 aspek: tata bahasa, kosakata, kewajaran, etiket + koreksi bersertakan kutipan)
+      3. validasi JSON schema masing-masing (retry 1x bila gagal; gagal lagi → status 'failed', code EVALUATION_INVALID_OUTPUT)
+      4. verifikasi kutipan (lib/verification/quote.ts):
+          - cek apakah originalQuote benar-benar ada di answerText (case/whitespace-normalized)
+          - jika terbukti → status 'verified'
+          - jika tidak terbukti → status 'dropped' (TIDAK pernah dikirim ke user sebagai koreksi!)
+      5. hitung skor Isi & Bahasa di kode (lib/scoring/calculator.ts)
+      6. simpan ke tabel evaluations & corrections; ubah status → 'ready'
+  → reaper: bila status masih 'evaluating' > 2 menit saat FE polling, evaluasi diulang (idempoten)
 ```
 
 ---
@@ -47,6 +50,13 @@ Answer tersimpan (status = 'pending')
 
 ### BR-EVAL-006: Larangan Inferensi Demografi & Kepribadian (`F-EVAL-08`)
 - Prompt evaluator melarang keras penilaian usia, gender, suku, aksen etnis, atau sifat kepribadian pengguna.
+
+### BR-EVAL-007: Evaluasi Asinkron dengan `after()` dan Reaper
+- Evaluasi **tidak boleh** dijalankan blocking di dalam handler `POST /api/sessions/[sessionId]/turns/[turnNo]/answer`; batas durasi fungsi serverless Vercel terlalu pendek untuk menjamin p95 ≤ 15 detik.
+- Setelah jawaban tersimpan dan respons dikirim, pekerjaan evaluasi dijalankan lewat **Next.js `after()`** (background work setelah response terkirim) sehingga tidak ada message queue eksternal yang perlu disiapkan.
+- Route handler yang menjalankan `after()` **wajib** menetapkan `maxDuration`, dan `after()` **wajib** dibungkus penanganan galat sendiri (rejection `after()` tidak boleh menggagalkan respons yang sudah terkirim).
+- **Reaper:** bila proses background mati (instance di-restart), baris `evaluations` menggantung pada status `evaluating`. Polling FE `GET /api/answers/[id]/evaluation` menjadi pemicu reaper: bila `status === 'evaluating'` dan `updated_at` sudah lebih dari **2 menit**, evaluasi diulang secara idempoten — bukan mengembalikan error ke pengguna.
+- Status `pending` → `evaluating` → `ready` / `failed` tetap sama; FE tidak perlu mengetahui mekanisme internalnya.
 
 ---
 
@@ -150,6 +160,7 @@ Answer tersimpan (status = 'pending')
 types/evaluation.ts        # EvaluationDTO, CorrectionDTO, ReportCorrectionRequest
 lib/scoring/calculator.ts  # computeAspectScore(), computeWeightedSessionScore()
 lib/verification/quote.ts  # verifyQuoteInAnswer() + unit tests
+lib/evaluation/runner.ts   # evaluateAnswer() (dipanggil via after()), reaper check
 lib/prompts/eval-content.ts
 lib/prompts/eval-language.ts
 app/api/answers/[answerId]/evaluation/route.ts
@@ -161,3 +172,4 @@ app/api/corrections/[correctionId]/report/route.ts
 
 ## 8. Open Issues dan `[ISI]`
 1. **`[ISI]` Ambang Kualitas Golden Set (RK-02):** Metode pengujian akurasi koreksi `de-DE` dan `ja-JP` belum difinalkan.
+2. **`[ISI]` Dukungan structured output gateway:** `response_format: json_schema` pada gateway aerolink belum dapat diverifikasi tanpa API key. Mitigasi: adapter memakai `response_format: { type: 'json_object' }` + validasi Zod + satu kali repair retry (BR-EVAL-005). Wajib diverifikasi pada `llm:smoke` pertama sebelum pipeline dievaluasi penuh.

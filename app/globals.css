@@ -1,0 +1,124 @@
+@import "tailwindcss";
+
+/*
+ * Token desain InterviU.
+ * Sumber: DESIGN.md §3 (baseline v1). Nilai hex boleh disesuaikan tim
+ * desain, tetapi NAMA token adalah kontrak — komponen wajib memakainya.
+ */
+@theme {
+  /* Warna — light */
+  --color-canvas: #faf9f6;
+  --color-surface: #ffffff;
+  --color-surface-sunken: #f3f1ec;
+  --color-surface-muted: #eae7df;
+  --color-border: #e5e1d8;
+  --color-border-strong: #d3cec2;
+  --color-foreground: #1e2430;
+  --color-foreground-muted: #5b6270;
+  --color-foreground-subtle: #8a8f9a;
+  --color-primary: #2c4a7c;
+  --color-primary-hover: #223a63;
+  --color-primary-active: #1b2e4e;
+  --color-primary-soft: #e6ecf6;
+  --color-primary-foreground: #ffffff;
+  --color-accent: #c2703c;
+  --color-accent-soft: #fbeee4;
+  --color-success: #256b4b;
+  --color-success-soft: #e8f4ee;
+  --color-warning: #8a6320;
+  --color-warning-soft: #fbf3e3;
+  --color-danger: #a33a2a;
+  --color-danger-soft: #fbeae7;
+
+  /* Tipografi — font asli dipasang tim FE (DESIGN.md §14). */
+  --font-sans: "Inter", "Noto Sans JP", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Source Serif 4", "Noto Serif JP", ui-serif, Georgia, serif;
+
+  /* Radius */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+
+  /* Elevasi */
+  --shadow-e1: 0 1px 2px rgba(30, 36, 48, 0.04);
+  --shadow-e2: 0 2px 8px rgba(30, 36, 48, 0.06);
+  --shadow-e3: 0 8px 24px rgba(30, 36, 48, 0.08);
+  --shadow-e4: 0 16px 48px rgba(30, 36, 48, 0.12);
+
+  /* Gerak */
+  --duration-instant: 120ms;
+  --duration-fast: 180ms;
+  --duration-base: 240ms;
+  --duration-slow: 320ms;
+  --ease-standard: cubic-bezier(0.2, 0.6, 0.2, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* Dark mode — diterapkan lewat class `.dark` (pilihan tim FE). */
+.dark {
+  --color-canvas: #14161c;
+  --color-surface: #1b1e26;
+  --color-surface-sunken: #22262f;
+  --color-surface-muted: #282c36;
+  --color-border: #2e3340;
+  --color-border-strong: #414857;
+  --color-foreground: #e9eaee;
+  --color-foreground-muted: #a7adba;
+  --color-foreground-subtle: #767d8b;
+  --color-primary: #7ea6e4;
+  --color-primary-hover: #96b7ea;
+  --color-primary-soft: #1e2b44;
+  --color-primary-foreground: #0f1622;
+  --color-accent: #e39a67;
+  --color-accent-soft: #3a2a1e;
+  --color-success: #6cc79c;
+  --color-success-soft: #163024;
+  --color-warning: #d9ab5c;
+  --color-warning-soft: #332812;
+  --color-danger: #e08a76;
+  --color-danger-soft: #35201b;
+}
+
+/* Angka skor, timer, durasi, kuota selalu sejajar. */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Fokus keyboard: 2px primary + offset 2px. */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Scrollbar kustom (sidebar, area chat, isi modal). */
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: var(--color-border-strong);
+  border-radius: 9999px;
+}
+
+/* Gerak panjang dinonaktifkan bila pengguna meminta. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

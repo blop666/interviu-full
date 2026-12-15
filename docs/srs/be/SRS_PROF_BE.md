@@ -1,6 +1,6 @@
 # SRS PROF — Backend
 **Modul:** Profil dan Memori (`PROF`) · **Feature PRD:** F-PROF-01—06 · **Versi:** 1.0
-**Implementation Status:** Pending
+**Implementation Status:** Implemented (Batch 1 - `EXEC-006`; verifikasi runtime tertunda karena `DATABASE_URL` + `LLM_API_KEY` belum diisi)
 **SRS FE terkait:** `SRS_PROF_FE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.3, `00_PROJECT_CONTEXT.md` §5–6, `00_CODEBASE.md` §4 & §9
 
@@ -43,8 +43,16 @@ User memiliki document (CV)
 - `summary`: string maks 1.000 karakter.
 - `skills`: array of string, maks 40 item, tiap item maks 60 karakter.
 - `experiences`: array of `{ role, organization, period, highlights[] }`, maks 15 item.
+  - `role`: string (wajib - entri tanpa `role` dibuang).
+  - `organization`, `period`: `string | null` — `null` berarti "tidak tertulis di CV" (`CC-06`).
 - `education`: array of `{ institution, degreeOrMajor, period }`, maks 10 item.
-- `languages`: array of `{ name, selfLevel? }`, maks 10 item.
+  - `institution`: string (wajib - entri tanpa `institution` dibuang).
+  - `degreeOrMajor`, `period`: `string | null` (`CC-06`).
+- `languages`: array of `{ name, selfLevel }`, maks 10 item.
+  - `name`: string (wajib - entri tanpa `name` dibuang).
+  - `selfLevel`: `string | null` (`CC-06`).
+
+> Normalisasi (string kosong -> `null`, buang entri tanpa identitas, hapus duplikat, batas jumlah item) dilakukan **di kode** (`normalizeProfile()` di `lib/domain/profile.ts`), bukan diserahkan ke model.
 
 ### VR-PROF-002: Catatan Bahasa (`LanguageNoteInput`)
 - `targetLang`: `'en-US' | 'de-DE' | 'ja-JP'`.
@@ -116,15 +124,15 @@ User memiliki document (CV)
 
 ## 5. Functional Requirements
 
-### FR-PROF-BE-001: Ekstraksi Profil CV Tervalidasi Skema (Status: Pending)
+### FR-PROF-BE-001: Ekstraksi Profil CV Tervalidasi Skema (Status: Implemented - Batch 1)
 - **Feature:** F-PROF-01 · **Implements:** `API-PROF-001`
 - **Acceptance:** `AC-PROF-BE-001` — Prompt injection di dalam teks CV diabaikan; hasil ekstraksi lolos skema JSON (maks 1x retry).
 
-### FR-PROF-BE-002: Baca, Edit & Konfirmasi Profil (Status: Pending)
+### FR-PROF-BE-002: Baca, Edit & Konfirmasi Profil (Status: Implemented - Batch 1)
 - **Feature:** F-PROF-02, F-PROF-06 · **Implements:** `API-PROF-002`, `API-PROF-003`
 - **Acceptance:** `AC-PROF-BE-002` — Perubahan user tersimpan dengan `isConfirmed = true`.
 
-### FR-PROF-BE-003: Manajemen Memori Catatan Bahasa Lintas Sesi (Status: Pending)
+### FR-PROF-BE-003: Manajemen Memori Catatan Bahasa Lintas Sesi (Status: Implemented - Batch 1)
 - **Feature:** F-PROF-03, F-PROF-04, F-PROF-05 · **Implements:** `API-PROF-004`, `API-PROF-005`
 - **Acceptance:** `AC-PROF-BE-003` — Catatan dapat difilter per bahasa, diedit, dinonaktifkan, atau dihapus permanen.
 

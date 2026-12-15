@@ -155,3 +155,531 @@ Tidak ada perubahan kontrak API BE.
 
 ### Known Issues / Next Step
 - Siap membuat `DESIGN.md` resmi InterviU dan memulai scaffolding Next.js Batch 1 setelah konfirmasi user.
+
+---
+
+## [EXEC-004] Finalisasi Tech Stack (TS-01–TS-13) & Dokumen Konten Briefing
+**Tanggal:** 2026-12-14
+**Agen:** BE (Specification)
+**SRS:** `docs/srs/be/` (6 berkas) · `docs/srs/fe/` (2 berkas) · dokumen inti (5 berkas)
+**Status:** Done untuk lingkup dokumentasi; seluruh status implementasi kode tetap `Pending`. Satu keputusan (`CC-04`, urutan topik) masih menunggu konfirmasi user.
+**Module:** Cross-module Specification (OPS, AUTH, DOC, JOB, PLAN, INT, EVAL, SPCH)
+**Tipe:** Documentation Update + ADR + Content Authoring
+
+### Latar Belakang
+Setelah seluruh 29 SRS modul selesai ditulis pada `EXEC-001`–`EXEC-003`, 13 keputusan tech stack masih berstatus `[ISI]` di `docs/00_TECH_STACK.md` sehingga scaffolding Next.js tidak bisa dimulai — kontrak auth, provider LLM, provider suara, batas unggahan, dan mekanisme evaluation belum pasti. Turn ini difokuskan pada **dokumentasi saja** (tanpa source code) untuk menutup 13 keputusan tersebut, lalu menambahkan dokumen konten yang menjadi sumber implementasi `lib/domain/briefing.ts`.
+
+Verifikasi awal yang dilakukan sebelum keputusan dikunci:
+- `GET https://cgapi.aerolink.lat/v1/models` (live, 14 Des 2026) → 9 model, seluruhnya `openai-chat` + `openai-responses`, **tidak ada model audio/TTS/STT** → aerolink hanya bisa jadi LLM, layanan suara wajib provider terpisah.
+- Riset harga & kuota provider suara 2026 → Azure STT free tier 5 jam/**bulan** (langsung habis di bawah beban demo), Groq 8 jam/hari, Azure Neural TTS 500.000 karakter/bulan, ElevenLabs free tier hanya ≈ 8 sesi (tidak layak).
+- Batas body request Vercel = 4,5 MB → batas audio lama (10 MB) tidak mungkin dipertahankan.
+- Vercel Cron Hobby = 2×/hari → terlalu kasar untuk ambang abandonment 2 jam dan untuk evaluation sinkron.
+
+### Keputusan dan Alasan
+| Keputusan | Alasan | Alternatif yang dipertimbangkan |
+|---|---|---|
+| TS-01 Next.js 16 App Router + React 19 + TS strict | Maskot `robot-heads` butuh React ≥ 18; Next.js 16给出 App Router + `after()` untuk background work | Pages Router, Remix (karena `after()` & Route Handler) |
+| TS-02 Session cookie custom di `lib/auth/session.ts`, **tanpa library** | Skema DB sudah punya `auth_sessions`; kontrak `/api/auth/*` sudah bespoke; `crypto.scrypt` + `crypto.randomBytes` bawaan Node cukup → **nol package & nol dollar** | Auth.js v5, Better Auth, Lucia (ketiganya bawa dependency + konfigurasi schema sendiri) |
+| TS-03 Neon (free tier) | Scale-to-zero, integrasi Vercel pertama, free tier memadai untuk 300 sesi lomba | Vercel Postgres (**sudah di-retire** Des 2024 → semua toko pindah ke Neon), Supabase, Railway |
+| TS-04 aerolink `https://cgapi.aerolink.lat/v1`, primary `gpt-6-luna`, fallback `gpt-6.1-terra` | Katalog model terverifikasi live; primary ≈ $0,0084/sesi → 300 sesi ≈ $2,51. Fallback sengaja **lebih besar**, bukan lebih murah — dipakai saat JSON keluaran tidak valid/timeout | xKiro (belum terverifikasi), OpenAI langsung (berbayar, tanpa kredit gratis), Gemini |
+| TS-05 HeroUI v3 | Seluruh 15 SRS FE sudah merujuk HeroUI v3 | shadcn, Mantine (mengubah 15 SRS FE) |
+| TS-06 `iconoir-react` | Sudah direferensikan lintas seluruh SRS FE | lucide-react, tabler (dilarang mencampur — Icon Family Lock) |
+| TS-07 Zod | `fieldErrors` diambil langsung dari `ZodError.flatten()` → cocok dengan bentuk `ApiError` di `00_CODEBASE.md` §4 | Validator custom di `lib/domain` (banyak kerja manual) |
+| TS-08 `unpdf` (PDF) + `mammoth` (DOCX) | Keduanya pure JS, **tanpa native binding** → aman di Vercel serverless | `pdf-parse` (native binding pada versi lama), `pdfjs-dist` (besar) |
+| TS-09 Azure Speech lewat Route Handler | Kunci permanen tidak pernah masuk browser (BR-OPS-002) | Token berumur pendek di browser, SDK di client |
+| TS-10 Lazy check saat `GET /api/sessions` + reaper `evaluating` | Vercel Cron Hobby hanya 2×/hari → terlalu kasar untuk ambang 2 jam | Vercel Cron, `pg_cron`, queue eksternal (biaya) |
+| TS-11 Vitest | Wajib untuk `lib/scoring` + `lib/verification` (CP-02, BR-EVAL-002/004) | Jest, node:test (setup TS lebih repot) |
+| TS-12 Batas token global 10.000.000/hari | ≈ 240 sesi/hari pada `gpt-6-luna` ≈ $0,85/hari | 5.000.000 (terlalu ketat), tanpa batas (risiko biaya) |
+| TS-13 STT Groq Whisper → Azure fallback; TTS Azure Neural → Edge fallback; Pronunciation Azure `en-US` saja | Groq $0,04/jam (free 8 jam/hari) vs Azure STT $1/jam (free 5 jam/bulan) → **Azure tidak boleh jadi STT primer**. TTS Azure F0 cukup ± 500 sesi. Pronunciation $0,30/jam → $0–6,75 untuk 300 sesi, dan **hanya en-US** (de/ja tidak didukung metric-nya) | ElevenLabs (free ≈ 8 sesi, paid $6/30k char), Deepgram, Google TTS, Edge TTS sebagai primer (endpoint unofficial/fragile), Web Speech API (**ditolak** — melanggar janji privasi "text only stored") |
+| Batas audio 10 MB → **4 MB** + kompresi client | Batas body Vercel 4,5 MB; client wajib WebM/Opus ≈ 32 kbps → 120 detik ≈ 0,5 MB | 2 MB (terlalu ketat untuk rekaman panjang), 4,5 MB (melewati batas platform) |
+| Evaluasi asinkron via Next.js `after()` + reaper | Route handler tidak boleh blocking (p95 ≤ 15 detik); `after()` = background work tanpa message queue | Inline blocking, Inngil, BullMQ + Redis, Vercel Workflow (keduanya butuh infra berbayar) |
+| Robots.txt: cukup cek `User-agent: *` + `Disallow: /` | Fetch atas inisiatif user, rate limit 10/10 menit, target halaman lowongan publik — bukan crawler. Parser penuh (RFC 9309) tidak proporsional | Parser `robots.txt` penuh, tanpa pengecekan sama sekali |
+
+### Routing
+Tidak ada perubahan routing (belum ada source code). Kontrak endpoint yang **berpengaruh** didokumentasikan di bawah ini — implementasinya menyusul.
+
+| Jenis | Route / Endpoint | File | Akses (public / auth / role) |
+|---|---|---|---|
+| Auth | `POST /api/auth/register`, `/api/auth/login`, `/api/auth/demo`, `/api/auth/logout`, `GET /api/auth/me`, `POST /api/auth/consent` | `docs/srs/be/SRS_AUTH_BE.md` | public / auth |
+| Auth | `GET /api/auth/google`, `GET /api/auth/google/callback` (Batch 5, implementasi manual) | `docs/srs/be/SRS_AUTH_BE.md` | public |
+| Speech | `POST /api/speech/transcribe` — maks 4 MB, rantai Groq → Azure | `docs/srs/be/SRS_SPCH_BE.md` | auth |
+| Speech | `POST /api/speech/tts` — rantai Azure Neural → Edge TTS | `docs/srs/be/SRS_SPCH_BE.md` | auth |
+| Eval | `GET /api/answers/[answerId]/evaluation` — polling 3 s + pemicu reaper | `docs/srs/be/SRS_EVAL_BE.md` | auth |
+| Interview | `POST /api/sessions/[sessionId]/turns/[turnNo]/answer` — respons instan, evaluasi via `after()` | `docs/srs/be/SRS_INT_BE.md` | auth |
+| Session | `GET /api/sessions` — lazy check status `abandoned` | `docs/srs/be/SRS_INT_BE.md` | auth |
+| Ops | `GET /api/health`, `GET /api/usage` | `docs/srs/be/SRS_OPS_BE.md` | public / auth |
+| Document | `POST /api/documents` — ekstraksi `unpdf` + `mammoth` | `docs/srs/be/SRS_DOC_BE.md` | auth |
+| Job | `POST /api/job-postings` — SSRF + robots.txt sederhana | `docs/srs/be/SRS_JOB_BE.md` | auth |
+
+### Files Changed
+- `docs/00_TECH_STACK.md` - Status diubah dari `USULAN` ke final; tabel TS-01…TS-10 diisi + TS-11 (Vitest), TS-12 (batas token), TS-13 (stack suara) ditambahkan; allowlist package & tabel env var diperbarui (2 var kuota suara baru).
+- `docs/00_CODEBASE.md` - Baris Auth, Validation, dan tabel interface provider di §4 diisi dengan nilai final.
+- `docs/00_PROJECT_CONTEXT.md` - Tabel pihak ketiga (LLM/Groq/Azure/Edge/ElevenLabs/hosting/DB) diisi; baris kuota global & mekanisme abandonment ditulis dengan angka final.
+- `docs/01_PRD.md` - BR-20 & BR-21 ditulis ulang sesuai komposisi provider; batas kuota global & batas audio 4 MB ditambahkan; tabel §11 Dependencies diisi.
+- `docs/00_SRS_INDEX.md` - Baris wiring `API-SPCH-001`, `API-SPCH-002`, `API-EVAL-001` diannotasi; **§10 baru** berisi tabel keputusan TS-01…TS-13 dan 4 Contract Change (`CC-01`…`CC-04`) + modul yang terdampak.
+- `docs/srs/be/SRS_SPCH_BE.md` - BR-SPCH-001/002 ditulis ulang (Groq/Azure/Edge); **BR-SPCH-005 baru** (kompresi client + batas 4 MB + `413`); VR-SPCH-001 batas 10 MB → 4 MB; rantai fallback & voice interviewer dicatat.
+- `docs/srs/be/SRS_EVAL_BE.md` - Alur async `after()` + reaper; **BR-EVAL-007 baru**; `lib/evaluation/runner.ts` masuk struktur folder; open issue structured-output ditambahkan.
+- `docs/srs/be/SRS_OPS_BE.md` - Batas token 10.000.000 + 2 batas suara global; daftar env var diperbarui; `llm:smoke` wajib menguji `response_format`; open issues TS-04 & kuota ditutup.
+- `docs/srs/be/SRS_AUTH_BE.md` - BR-AUTH-001 diperluas (token di-hash, `crypto.scrypt`, tanpa library); `lib/auth/password.ts` masuk struktur folder; open issue TS-02 ditutup; open issue baru: penyimpanan rate limit auth.
+- `docs/srs/be/SRS_DOC_BE.md` - Batas 4 MB diselaraskan; `lib/documents/pdf.ts` + `lib/documents/docx.ts` masuk struktur folder; TS-08 ditutup.
+- `docs/srs/be/SRS_INT_BE.md` - BR-INT-005 ditulis dengan lazy check 2 jam + reaper; `lib/sessions/abandon.ts` masuk struktur folder; `maxDuration` & `after()` dicatat di API-INT-003; TS-10 ditutup.
+- `docs/srs/be/SRS_JOB_BE.md` - Kebijakan robots.txt final dicatat di BR-JOB-001; `lib/security/robots.ts` + checklist unit test ditambahkan; open issue robots.txt ditutup.
+- `docs/srs/be/SRS_PLAN_BE.md` - BR-PLAN-001 diperluas (urutan adaptif, bobot per slot); BR-PLAN-004 menunjuk sumber konten; `lib/domain/briefing.ts` dikunci sebagai sumber data statis.
+- `docs/srs/fe/SRS_SPCH_FE.md` - Kewajiban kompresi WebM/Opus & cek < 4 MB ditambahkan (**FR-SPCH-FE-004 baru**); copy error `413` disempurnakan; vendor dibersihkan dari checklist.
+- `docs/srs/fe/SRS_EVAL_FE.md` - Polling 3 detik dipertahankan; perilaku saat `evaluating` > 2 menit (reaper) dijelaskan; TS-05/TS-06 ditutup.
+- `docs/content/briefing-content.md` (**BARU**) - Dokumen konten: struktur data `BriefingContent`, etiket + do/avoid + kesalahan umum + pembuka/penutup + fokus pengucapan untuk `en-US`/`de-DE`/`ja-JP`, panduan level, copy Bahasa Indonesia (mode teks, error, disclosure AI), glosarium istilah, dan arah visual deskriptif (9 adegan layar + 11 state maskot + aturan gerak).
+
+### UI Library yang Dipakai
+Tidak ada komponen UI yang dipakai atau dibuat — pekerjaan ini murni dokumentasi dan tidak menyentuh layer FE. Referensi HeroUI v3 & `iconoir-react` di SRS FE **tidak** berubah bentuk, hanya diberi anotasi bahwa keduanya sudah final.
+
+### Acceptance Evidence
+- `docs/00_TECH_STACK.md` §1 berisi 13 keputusan final; tidak ada baris `[ISI]` yang tersisa di tabel keputusan.
+- `docs/00_SRS_INDEX.md` §10 memetakan setiap TS ke modul SRS yang terdampak + 4 Contract Change.
+- `docs/srs/be/SRS_SPCH_BE.md` memuat batas **4 MB** (bukan 10 MB) di VR-SPCH-001 dan `413` di mapping error.
+- `docs/srs/be/SRS_EVAL_BE.md` memuat BR-EVAL-007 (asinkron `after()` + reaper 2 menit).
+- `docs/srs/be/SRS_INT_BE.md` BR-INT-005 menyebut ambang **2 jam** dan mekanisme lazy check.
+- `docs/srs/be/SRS_JOB_BE.md` BR-JOB-001 memuat kebijakan robots.txt final (fail-open, tanpa parser penuh).
+- `docs/content/briefing-content.md` memuat 3 bahasa × 8 sub-bagian + struktur TypeScript `BriefingContent` yang siap diimplementasikan.
+- Tidak ada satupun file source code, `package.json`, atau scaffolding yang dibuat pada turn ini.
+
+### Verification
+- `GET https://cgapi.aerolink.lat/v1/models` (live) → 9 model terverifikasi; konfirmasi tidak ada endpoint audio.
+- Pemeriksaan baris: seluruh berkas yang diubah tetap ≥ 150 baris (dokumen konten 571 baris).
+- Pemeriksaan karakter: dokumen konten discan untuk fragmen rusak (CJK/garbage) dan dibersihkan — seluruh kutipan Jepang diverifikasi utuh setelah perbaikan.
+- `git status` → 17 berkas termodifikasi + 1 berkas baru; **0 file source code**.
+- Belum ada yang bisa diverifikasi secara runtime: repo belum punya `package.json`, sehingga `npm run lint` / `npm run build` / `vitest` **tidak dijalankan** (tidak ada yang bisa dieksekusi).
+
+### Skills dan Docs yang Dibaca
+- Skill: tidak ada skill yang relevan tersedia untuk pekerjaan dokumentasi ini (`find-skills` tidak dipanggil karena tugas tidak meminta pencarian skill).
+- Docs: `AI_RULES.md`, `docs/00_PROJECT_CONTEXT.md`, `docs/01_PRD.md`, `docs/00_TECH_STACK.md`, `docs/00_CODEBASE.md`, `docs/00_SRS_INDEX.md`, `docs/EXECUTION_LOG.md`, `docs/srs/be/SRS_{AUTH,DOC,INT,JOB,OPS,PLAN,EVAL,SPCH}_BE.md`, `docs/srs/fe/SRS_{EVAL,SPCH}_FE.md`.
+- Referensi eksternal: katalog model aerolink (live), dokumentasi harga & kuota Azure Speech / Groq / Edge TTS / ElevenLabs (2026).
+
+### Dampak ke Sisi Lain (kontrak/wiring)
+Empat Contract Change yang wajib disinkronkan FE↔BE:
+
+| ID | Perubahan | Dampak |
+|---|---|---|
+| `CC-01` | Batas audio jawaban 10 MB → **4 MB** + kompresi client wajib | `SRS_SPCH_BE.md` VR-SPCH-001, `SRS_SPCH_FE.md` FR-SPCH-FE-004 |
+| `CC-02` | Evaluasi asinkron via `after()` + reaper (bukan inline blocking) | `SRS_EVAL_BE.md` BR-EVAL-007, `SRS_INT_BE.md` API-INT-003, `SRS_EVAL_FE.md` FR-EVAL-FE-001 |
+| `CC-03` | Komposisi provider suara berubah (Groq/Azure/Edge) | `SRS_SPCH_BE.md` BR-SPCH-001/002/005, `SRS_SPCH_FE.md` §5 |
+| `CC-04` | Urutan topik adaptif; bobot tetap per **slot posisi** | `SRS_PLAN_BE.md` BR-PLAN-001, `01_PRD.md` §9 |
+
+Status wiring **tidak** berubah: seluruh 43 API masih `Not wired`, seluruh fitur masih `Pending` — belum ada implementasi kode.
+
+### Known Issues / Next Step
+1. **Kunci API belum tersedia** → `llm:smoke` dan implementasi Batch 1 terblokir: `LLM_API_KEY`, `GROQ_API_KEY`, `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION`, `DATABASE_URL` (Neon), `AUTH_SECRET`.
+2. **`CC-04` (urutan topik) menunggu konfirmasi user.** Jika diputuskan statis, ubah hanya BR-PLAN-001 + `01_PRD.md` §9 — tidak ada perubahan DTO.
+3. **`[ISI]` Nama tim & nama maskot** masih placeholder di `00_PROJECT_CONTEXT.md`; dokumen konten memakai "maskot" generik.
+4. **Dukungan `response_format: json_schema` di aerolink belum terverifikasi** (butuh API key). Mitigasi aktif: `response_format: {type:'json_object'}` + Zod + 1× repair retry.
+5. **Free tier Groq & Azure dapat berubah sewaktu-waktu** → `QUOTA_GLOBAL_SPEECH_SECONDS_PER_DAY` & `QUOTA_SPEECH_SECONDS_PER_MONTH` wajib diverifikasi ulang saat provider diganti.
+6. **Endpoint Edge TTS bersifat unofficial** (protokol reverse-engineered) → bila dipakai, package/dependensi baru wajib dicatat di `EXECUTION_LOG.md` sesuai allowlist `00_TECH_STACK.md` §3.
+7. **Penyimpanan rate limit auth belum diputuskan** (in-memory tidak konsisten di serverless) — open issue baru di `SRS_AUTH_BE.md` §8.
+8. **Verifikasi native speaker untuk frasa `de-DE` & `ja-JP`** wajib sebelum rilis (risiko kualitas tertinggi di `docs/content/briefing-content.md`).
+9. **`DESIGN.md` / `design-refference/` tidak ada di repo** → aturan `AI_RULES.md` §3/§4 (komponen UI library, skills) belum bisa dieksekusi; FE partner masih harus menyediakannya.
+10. **Langkah berikutnya:** setelah user mengonfirmasi `CC-04` dan menyediakan kunci API, mulai Batch 1 — scaffold Next.js 16 + `lib/env.ts` + skema Drizzle 17 tabel + `lib/auth/session.ts`.
+
+---
+
+## [EXEC-005] Penyerahan Konfirmasi `CC-04`, Pembuatan `DESIGN.md` & Roadmap BE per Batch
+**Tanggal:** 2026-12-15
+**Agen:** BE (Specification)
+**SRS:** `docs/srs/be/SRS_PLAN_BE.md` (konfirmasi kontrak) · dokumen inti (4 berkas)
+**Status:** Done untuk lingkup dokumentasi. Seluruh status implementasi kode tetap `Pending`.
+**Module:** Cross-module (Design System, Delivery Planning)
+**Tipe:** Documentation Update + Design System Authoring + Roadmap Planning
+
+### Latar Belakang
+Pada akhir `EXEC-004` ada satu keputusan yang masih menggantung: `CC-04` (urutan topik adaptif vs statis). Kepemilikan produk mengonfirmasi `CC-04` pada 15 Des 2026. Pada turn yang sama pemilik produk memberi izin eksplisit untuk membuat `DESIGN.md` (hanya file itu, tanpa aset turunannya), dan meminta rangkuman alur kerja Backend yang dibagi per batch sebagai dasar kerja BE berikutnya.
+
+Karena `design-refference/` tidak ada di repo (gitignored), `DESIGN.md` ditulis sebagai **baseline token yang dapat disesuaikan**, bukan keputusan brand final. Semua nilai warna, tipografi, dan radius diberi alasan dan Status yang jelas agar tidak dibaca sebagai keputusan permanen.
+
+### Keputusan dan Alasan
+| Keputusan | Alasan | Alternatif yang dipertimbangkan |
+|---|---|---|
+| `CC-04` dikonfirmasi: urutan adaptif, bobot per **slot posisi** `[0.10, 0.20, 0.20, 0.20, 0.15, 0.15]` | "6 topik berbobot" tetap bermakna: slot 1 pembuka berbobot rendah, tiga slot tengah berbobot tinggi, dua slot penutup berbobot sedang. Kontrak `SessionPlanDTO` tidak berubah | Urutan statis (butuh urutan baku dokumen 03 yang tidak ada) · bobot ikut topik (mengubah makna skor sesi) |
+| Nama tim & nama maskot **di-skip** | Permilik produk memilih menunda; seluruh copy memakai "maskot" generik sehingga tidak ada placeholder yang perlu diganti ulang | Menamai sekarang lalu mengganti lagi |
+| Nama variabel env **tidak diubah** | Sudah dikunci di `EXEC-004`; nilai diisi sendiri oleh pemilik produk | Menambah alias variabel (mengganggu allowlist `00_TECH_STACK.md` §3) |
+| `tes-api/` **tidak disentuh** | Diminta eksplisit untuk dilewati | Menambahkan `venv/` ke `.gitignore` (direspons keputusan "skip saja") |
+| `DESIGN.md` dibuat di root repo | Satu-satunya sumber kebenaran token; `UNIVERSAL_DESIGN_PLAYBOOK.md` §1.1 menetapkan posisinya sebagai sumber #5 dalam urutan baca wajib | Menaruhnya di `docs/` (menyalahi konvensi playbook) · membuat `design-refference/` (dilarang oleh pemilik produk) |
+| Palet **warm stone + navy** | Nada "tenang, jujur, aman" (§1 DESIGN.md) tanpa warna jenuh yang menuding; navy memberi rasa profesional tanpa kaku untuk audiens SMK | Palet biru-ungu "teknis" (terlalu korporat) · palet hijau (banyak asosiasi dengan "lulus/sukses", menekan) |
+| Heading **Source Serif 4**, body **Inter**, fallback **Noto Sans/Serif JP** | Serif yang tenang dan akademik untuk nuansa wawancara profesional; Inter tinggi keterbacaan di layar kecil; font Jepang wajib karena `ja-JP` adalah bahasa target | Serif dekoratif (terlalu playful) · sans untuk heading (hilang karakter) |
+| Roadmap BE 5 batch, gate observable | Setiap batch harus menghasilkan nilai yang bisa didemokan; alur teks sebelum suara; Sesi Contoh sebagai jaring pengaman | 4 batch tanpa gate (kualitas turun) · 7 batch kecil (terlalu banyak overhead) |
+| Batch 3 (suara) dan Batch 4 (retensi) bisa paralel | Keduanya hanya bergantung pada Batch 2, tidak saling bergantung | Batch 3 & 4 berurutan (membuang waktu) |
+
+### Routing
+Tidak ada perubahan routing. Dokumen ini menambahkan **rencana** routing, bukan mengubah route.
+
+| Jenis | Route / Endpoint | File | Akses (public / auth / role) |
+|---|---|---|---|
+| (Rencana) Batch 1 | 14 endpoint: `/api/health`, `/api/usage`, `/api/auth/*` (7), `/api/documents*` (3), `/api/profile*` (3), `/api/language-notes*` (2), `/api/job-postings*` (2) | `docs/02_BATCH_ROADMAP.md` §4 | public / auth |
+| (Rencana) Batch 2 | 13 endpoint: `/api/sessions*`, `/api/sessions/[id]/{plan,briefing,start,state,stop,report}`, `/api/sessions/[id]/turns/[n]/{answer,hint}`, `/api/answers/[id]/evaluation*`, `/api/corrections/[id]/report`, `/api/demo/*` | `docs/02_BATCH_ROADMAP.md` §5 | auth |
+| (Rencana) Batch 3 | 2 endpoint: `/api/speech/transcribe`, `/api/speech/tts` | `docs/02_BATCH_ROADMAP.md` §6 | auth |
+| (Rencana) Batch 4 | 8 endpoint: `/api/home/summary`, `/api/sessions` (GET+DELETE), `/api/me/settings`, `/api/me/consent/revoke`, `/api/me`, `/api/career/suggestions` | `docs/02_BATCH_ROADMAP.md` §7 | auth |
+
+### Files Changed
+- `DESIGN.md` (**BARU**) - Design system lengkap: mood & prinsip, palet warna light dan dark beserta warna status, kontrak token CSS Tailwind 4, skala tipografi + fallback Jepang, spacing/radius/elevasi, token gerak, aturan ikon `iconoir-react` per modul, maskot `robot-heads` (prop + pemetaan state), pemetaan komponen HeroUI v3 + aturan sanitasi, blueprint 15 layar H0–H14, 5 state UI wajib, copy Bahasa Indonesia + 4 disclosure wajib, 12 aturan larangan, tabel yang belum tersedia, checklist QA, tabel referensi.
+- `docs/02_BATCH_ROADMAP.md` (**BARU**) - Roadmap implementasi BE per batch: prinsip batching + peta ketergantungan, prasyarat env var & akun provider, Batch 1 (6 fase: scaffolding, 17 tabel berurutan migrasi, OPS, AUTH, DOC, PROF+JOB) sampai Batch 5 stretch, gate keluar tiap batch dalam bentuk `curl` yang observable, tabel risiko + mitigasi per batch, Definition of Done, proyeksi biaya per batch (~$2.51 LLM + $0 suara di free tier, skenario terburuk ~$22.75), checklist pembuka batch, ringkasan jumlah file/endpoint/test.
+- `docs/srs/be/SRS_PLAN_BE.md` - BR-PLAN-001 status diubah dari "menunggu konfirmasi" menjadi **DIKONFIRMASI**; open issue §8 BR-03 ditutup; dicatat bahwa `CC-04` tidak mengubah `SessionPlanDTO`.
+- `docs/01_PRD.md` - §9 BR-03 ditandai **Dikonfirmasi 15 Des 2026**, diperjelas bahwa bobot mengikuti slot posisi (bukan topik).
+- `docs/00_SRS_INDEX.md` - Baris `CC-04` di §10 ditandai sudah dikonfirmasi.
+- `docs/00_PROJECT_CONTEXT.md` - Baris "Pemakaian AI di produk" yang masih menyebut `[ISI]` dan ElevenLabs diperbarui ke komposisi provider final (aerolink / Groq / Azure / Edge).
+- `docs/EXECUTION_LOG.md` - Entri `EXEC-005` ini.
+
+### UI Library yang Dipakai
+Tidak ada komponen UI yang dibuat atau diimplementasikan pada turn ini. `DESIGN.md` **merujuk** komponen HeroUI v3 yang memang tersedia di `ui-libbrary/heroui` (`Button`, `Card`, `Input`, `TextArea`, `Select`, `Form`, `Modal.*`, `AlertDialog.*`, `Tabs.*`, `Badge`, `TagGroup.*`, `Alert`, `ProgressBar`, `Meter`, `Skeleton`, `Toast`, `Tooltip`, `Drawer`, `Accordion`, `Switch`) sebagai **peta** — daftar ini bukaneskusi.
+
+Komponen yang dibutuhkan tapi **belum dipastikan tersedia** (wajib diverifikasi tim FE sebelum implementasi):
+
+| Kebutuhan | Halaman | Status |
+|---|---|---|
+| Chart/visualisasi skor sesi | H6 Laporan | **Belum dipastikan ada** di `ui-libbrary/`. Kalau tidak ada → tampilkan angka + bar, jangan install library chart (AI_RULES §3 ayat 4). Kalau memang tidak ada, laporkan ke pemilik produk sebelumFE menulis. |
+| Kalender / date picker | Tidak dipakai di MVP | Tidak perlu |
+| Toast container global | Semua | Perlu konfirmasi nama export HeroUI v3 |
+
+### Acceptance Evidence
+- `DESIGN.md` memuat 16 section dan menyebut token persis seperti yang akan ditulis ke `app/globals.css` (§3) — sehingga implementasi FE bisa mulai tanpa menebak.
+- Semua pasangan warna di §2.1–§2.3 dinyatakan memenuhi WCAG AA; status memakai pola "latar lembut + border halus + teks gelap" sesuai PLAYBOOK §2.5.
+- `docs/02_BATCH_ROADMAP.md` §4.4 memuat 10 gate Batch 1, §5.4 memuat 15 gate Batch 2, §6.4 memuat 10 gate Batch 3, §7.4 memuat 9 gate Batch 4 — semuanya bisa diverifikasi lewat `curl` atau `npm run`.
+- Roadmap memuat urutan migrasi 17 tabel yang mengikuti dependensi FK (`users` → `consents`/`auth_sessions` → `profiles`/`job_postings` → `sessions` → `documents` → `turns` → `answers` → `evaluations` → `corrections` → `pronunciation_results` → `reports` → `language_notes` → `ai_runs` → `usage_counters` → `audit_events`).
+- Proyeksi biaya: 300 sesi ≈ $2.51 LLM, $0 suara pada free tier, skenario terburuk ≈ $22.75 dengan Pronunciation Assessment aktif.
+- `CC-04` kini berstatus **dikonfirmasi** di tiga dokumen (SRS PLAN BE, PRD §9, SRS Index §10) — tidak ada lagi `[ISI]` yang menggantung soal urutan topik.
+- Tidak ada file source code, `package.json`, atau scaffolding yang dibuat. `tes-api/` tidak disentuh. `design-refference/` tidak dibuat.
+
+### Verification
+- `git status` → 20 berkas termodifikasi/dibuat + `docs/content/` dan `tes-api/` untracked; **0 file source code**.
+- Pemeriksaan baris: `DESIGN.md` dan `docs/02_BATCH_ROADMAP.md` keduanya di atas 400 baris tanpa padding.
+- Grep `[ISI]` pada `docs/00_PROJECT_CONTEXT.md` → hanya 4 sisa (lomba pada tabel jadwal, golden set pengucapan, verifikasi playground robot-heads, dan catatan umum) — semuanya **di luar** lingkup turn ini dan tercatat sebagai Known Issues.
+- Belum ada yang bisa diverifikasi secara runtime: repo belum punya `package.json`, sehingga `npm run lint` / `npm run build` / `vitest` **tidak dijalankan**.
+
+### Skills dan Docs yang Dibaca
+- Skill: tidak ada skill yang relevan tersedia untuk pekerjaan dokumentasi ini.
+- Docs: `AI_RULES.md`, `UNIVERSAL_DESIGN_PLAYBOOK.md` (12 bab,，重点 §2 token, §3 sanitasi, §4 layout, §5 semantik, §6 state, §8 utilitas globals.css, §11 checklist QA), `docs/00_PROJECT_CONTEXT.md`, `docs/01_PRD.md`, `docs/00_TECH_STACK.md`, `docs/00_CODEBASE.md`, `docs/00_SRS_INDEX.md`, `docs/content/briefing-content.md`, `docs/srs/be/SRS_PLAN_BE.md`, `docs/EXECUTION_LOG.md`.
+
+### Dampak ke Sisi Lain (kontrak/wiring)
+- **Tidak ada perubahan kontrak DTO.** `CC-04` ditutup tanpa mengubah `SessionPlanDTO` maupun endpoint mana pun.
+- `DESIGN.md` mengunci nama token yang akan dipakai FE di `app/globals.css`. FE boleh menyusun ulang nilai selama tetap mengikuti peran token (canvas/surface/border/primary/accent/status) — nama token adalah kontrak, nilai hex adalah-baseline.
+- `docs/02_BATCH_ROADMAP.md` memberi FEContracts yang bisa/tmp kapan tiba: Batch 1 (auth + dokumen + profil), Batch 2 (wawancara + laporan), Batch 3 (suara), Batch 4 (beranda + pengaturan).
+
+### Known Issues / Next Step
+1. **`design-refference/` masih kosong** → logo asli, favicon, dan aset brand belum ada. FE tidak boleh membuat logo placeholder (DESIGN.md aturan 12). Perlu keputusan: favicon sementara sampai aset tersedia, atau tunggu aset.
+2. **Font belum di-host** → `Source Serif 4`, `Inter`, `Noto Sans JP`, `Noto Serif JP` belum ada sebagai file. `next/font/google` bisa dipakai sementara; self-host lebih baik untuk privasi dan kecepatan region.
+3. **Komponen chart untuk laporan belum dipastikan** → lihat tabel "UI Library yang Dipakai". Jangan install library chart pihak ketiga; kalau tidak ada di `ui-libbrary/`, pakai angka + ProgressBar yang sudah ada.
+4. **`CC-04` ditutup** — `EXEC-004` Known Issues #2 sudah tidak berlaku.
+5. **`EXEC-004` Known Issues #3 (nama tim/maskot)** → pemilik produk memilih **skip**, bukan tertunda. Jika nanti dinamai, glosarium `docs/content/briefing-content.md` §7 dan copy di `DESIGN.md` §12 perlu diperbarui.
+6. **`EXEC-004` Known Issues #1 (kunci API)** → masih terblokir; user mengisi sendiri. Batch 1 tidak bisa diverifikasi tanpa `DATABASE_URL` + `LLM_API_KEY`.
+7. **Penyimpanan rate limit auth** belum diputuskan (open issue `SRS_AUTH_BE.md` §8 #3) — harus diputuskan sebelum Batch 1 selesai.
+8. **Embeddings vs keyword** untuk pencocokan skill CV–lowongan belum dibahas; groundwater rendah untuk MVP — cukup pencocokan string + normalisasi di Batch 2.
+9. **Langkah berikutnya:** mulai **Batch 1** sesuai `docs/02_BATCH_ROADMAP.md` §4 — Fase 1.1 scaffolding → Fase 1.2 skema 17 tabel → Fase 1.3 OPS. Prasyarat: `DATABASE_URL` dan `LLM_API_KEY` terisi, plus `DESIGN.md` §3 siap disalin ke `app/globals.css`.
+
+---
+
+## [EXEC-006] Implementasi Batch 1 - Fondasi BE InterviU (Supabase) & Pergantian Penyedia Database Neon -> Supabase
+**Tanggal:** 2026-12-15
+**Agen:** BE (Implementation)
+**SRS:** `docs/srs/be/SRS_{OPS,AUTH,DOC,PROF,JOB}_BE.md`, `docs/02_BATCH_ROADMAP.md` §4
+**Status:** Partial - seluruh kode Batch 1 sudah ditulis dan build hijau, tetapi **gate keluar §4.4 belum bisa dijalankan** karena `DATABASE_URL` dan `LLM_API_KEY` belum diisi pemilik produk.
+**Module:** OPS, AUTH, DOC, PROF, JOB
+**Tipe:** Implementation BE + Migration Decision (Contract Change `CC-05`)
+
+### Latar Belakang
+`EXEC-005` menutup seluruh sisi dokumentasi dan meninggalkan Batch 1 sebagai langkah berikutnya. Pada turn yang sama pemilik produk memberi dua instruksi eksplisit: (1) mulai **implementasi kode** (bukan lagi fase dokumentasi), dan (2) ganti penyedia database dari **Neon ke Supabase**.
+
+Kondisi awal yang Audit sebelum coding:
+- Repo belum punya `package.json`, `app/`, `lib/`, `types/` - nol baris kode aplikasi.
+- Skema DB sudah terkunci di SRS BE §6, tetapi **nama kolom** belum pernah dip-map ke satu file schema, sehingga ada risiko besar schema dan kode melenceng di Batch 2.
+- Open issue `SRS_AUTH_BE.md` §8 #3 (penyimpanan rate limit auth) masih menggantung, padahal Batch 1 wajib memakainya.
+- `docs/02_BATCH_ROADMAP.md` §4.4 menetapkan 10 gate yang semuanya harus observable lewat `curl` - artinya "sudah ditulis" tidak sama dengan "selesai".
+
+Keputusan pemilik produk: **Supabase** menggantikan Neon, dengan syarat tetap nol dolar dan nama env var tidak boleh berubah.
+
+### Keputusan dan Alasan
+| Keputusan | Alasan | Alternatif yang dipertimbangkan |
+|---|---|---|
+| Penyedia DB **Supabase** free tier (ganti Neon), dicatat sebagai `CC-05` | Free tier memadai (500 MB DB, 1 GB file storage, 5 GB egress, 2 project). Supabase menyediakan Supavisor pooler yang Cocok untuk serverless | Neon (tetap free, tapi pemilik produk memilih pindah) - Railway (ada batas kuota berbayar) |
+| Koneksi lewat `postgres` (postgres.js) + Drizzle ORM, **bukan** `@supabase/supabase-js` | Supabase Auth tidak dipakai - sesi memakai cookie custom `lib/auth/session.ts` (TS-02), jadi cukup PostgreSQL murni. Paket `postgres` + `drizzle-orm` sudah ada di allowlist `00_TECH_STACK.md` §3 | `@supabase/supabase-js` (menambah dependency + membawa auth yang tidak dipakai) |
+| `prepare: false` pada koneksi postgres.js | Supavisor memakai PgBouncer **transaction mode** yang tidak mendukung prepared statement. Tanpa flag ini, semua query gagal saat deploy | Prepared statement (tidak kompatibel dengan pooler) |
+| Rate limit disimpan di tabel baru `rate_limit_buckets` (tabel ke-18) dengan `INSERT ... ON CONFLICT DO UPDATE ... WHERE count < limit` | In-memory tidak konsisten antar-instance serverless Vercel (open issue `SRS_AUTH_BE.md` §8 #3). Tabel khusus lebih rapi daripada mencampur di `audit_events`/`usage_counters` | In-memory (tidak konsisten) - edge rate limit berbayar (melarui target nol dolar) - memakai `usage_counters` (semantik berbeda) |
+| `usage_counters` memakai `scope_key` notNull + unique `(scope_key, date_wib)` | Postgres menganggap `NULL` berbeda satu sama lain, sehingga baris global tidak bisa punya `user_id` NULL dengan unique `(user_id, date_wib)`. `scope_key` = `user_id` untuk baris per pengguna, `"global"` untuk baris global | Unique `(user_id, date_wib)` (baris global jadi duplikat) - dua tabel terpisah (lebih banyak tabel) |
+| `cookies()` dan `params` route handler dipanggil dengan `await` | Next.js 16 making `cookies()` dan route `params` bersifat async | Cara lama (sync) - gagal di build |
+| Zod 4 dipakai (`z.flattenError()`), bukan `error.flatten()` | Zod 4 sudah terpasang; `error.flatten()` dihapus di v4 | Zod 3 (men Turunkan versi) - validasi manual (banyak kode) |
+| TypeScript dipatok `^5.9.3` | `eslint-config-next@16.5.1` mensyaratkan `>=4.8.4 <6.1.0`; TS 7 belum kompatibel | `latest` (TS 7 - build patah) |
+| Font `next/font` **ditunda** | `DESIGN.md` §3 mengunci token, tetapi file font belum ada di repo; `next/font/google` menarik font saat build dan menambah dependensi jaringan | `next/font/google` (menarik font saat build) - `next/font/local` (butuh file font yang belum ada) |
+| LLM memakai `response_format: { type: "json_object" }` + validasi Zod + 1x repair-prompt | `json_schema` belum terverifikasi di aerolink. Adapter sudah siap: bila nanti terbukti didukung, cukup ubah satu tempat | `json_schema` langsung (risiko 502 total bila provider menolak) |
+| `extractJsonPayload()` dipisah ke `lib/providers/llm/json.ts` | Fungsi ini murni dan wajib diuji (satu-satunya cara mengubah keluaran model jadi JSON tanpa memalsukan isi) | Menaruh fungsi di `gateway.ts` (sulit diuji terpisah, sudah jadi file > 200 baris) |
+| `lib/documents/pdf.ts` + `docx.ts` digabung ke `lib/documents/extractor.ts` | Dispatcher per MIME tinggal satu berkas; `unpdf` dan `mammoth` tetap di-`serverExternalPackages` | Dua berkas terpisah (menambah file tanpa nilai) |
+
+### Routing
+16 berkas route handler, **21 endpoint** - seluruhnya sesuai kontrak di `docs/00_SRS_INDEX.md` §4 dan SRS BE masing-masing.
+
+| Jenis | Route / Endpoint | File | Akses (public / auth / role) |
+|---|---|---|---|
+| Ops | `GET /api/health` | `app/api/health/route.ts` | public |
+| Ops | `GET /api/usage` | `app/api/usage/route.ts` | auth |
+| Auth | `POST /api/auth/register` | `app/api/auth/register/route.ts` | public |
+| Auth | `POST /api/auth/login` | `app/api/auth/login/route.ts` | public |
+| Auth | `POST /api/auth/demo` | `app/api/auth/demo/route.ts` | public (hanya bila `DEMO_JUDGE_ENABLED=true`) |
+| Auth | `POST /api/auth/logout` | `app/api/auth/logout/route.ts` | auth (idempotent) |
+| Auth | `GET /api/auth/me` | `app/api/auth/me/route.ts` | auth |
+| Auth | `POST /api/auth/consent` | `app/api/auth/consent/route.ts` | auth |
+| Document | `POST /api/documents`, `GET /api/documents` | `app/api/documents/route.ts` | auth |
+| Document | `DELETE /api/documents/[documentId]` | `app/api/documents/[documentId]/route.ts` | auth |
+| Profile | `GET /api/profile`, `PATCH /api/profile` | `app/api/profile/route.ts` | auth |
+| Profile | `POST /api/profile/extract` | `app/api/profile/extract/route.ts` | auth + consent |
+| Profile | `GET /api/language-notes`, `POST /api/language-notes` | `app/api/language-notes/route.ts` | auth |
+| Profile | `PATCH /api/language-notes/[noteId]`, `DELETE /api/language-notes/[noteId]` | `app/api/language-notes/[noteId]/route.ts` | auth |
+| Job | `POST /api/job-postings`, `GET /api/job-postings` | `app/api/job-postings/route.ts` | auth + consent |
+| Job | `GET /api/job-postings/[jobId]` | `app/api/job-postings/[jobId]/route.ts` | auth |
+
+### Files Changed
+**Konfigurasi & app shell**
+- `package.json` (**BARU**) - script `dev`/`build`/`start`/`lint`/`typecheck`/`test`/`db:generate`/`db:migrate`/`db:push`/`db:studio`/`llm:smoke`; dependency `next`, `react`, `drizzle-orm`, `postgres`, `zod`, `unpdf`, `mammoth`, `clsx`, `tailwind-merge`; devDependency `vitest`, `drizzle-kit`, `tsx`, `eslint`, `typescript`, `tailwindcss`.
+- `tsconfig.json` (**BARU**) - `strict: true`, alias `@/*`, exclude `tes-api` dan `drizzle`.
+- `next.config.ts` (**BARU**) - `serverExternalPackages: ["postgres","mammoth","unpdf"]`, `poweredByHeader: false`. Opsi `eslint.ignoreDuringBuilds` dihapus karena tidak lagi dikenal Next 16 (lint tetap jadi quality gate eksplisit lewat `npm run lint`).
+- `postcss.config.mjs`, `eslint.config.mjs`, `vitest.config.ts` (**BARU**) - Tailwind 4, flat config `eslint-config-next`, dan alias `@/*` + env dummy untuk test.
+- `drizzle.config.ts` (**BARU**) - koneksi dari `DATABASE_URL`, folder output `drizzle/`.
+- `.env.example` (**BARU**) - seluruh variabel env **tanpa nilai**, termasuk contoh URL Supabase direct vs pooler + catatan URL-encoding password.
+- `.gitignore` - ditambah `.env*` (kecuali `.env.example`), `drizzle/meta` tetap ikut repo, `tes-api/` **tidak** di-ignore.
+- `app/globals.css` (**BARU**) - token `DESIGN.md` §3 (light + dark) + utility `.custom-scrollbar`, `.tabular-nums`, blok `prefers-reduced-motion`.
+- `app/layout.tsx` (**BARU**) - root layout + metadata. `next/font` sengaja tidak dipakai (font belum ada di repo).
+- `app/page.tsx` (**BARU**) - placeholder halaman depan. **Hanya placeholder BE**; FE yang memegang tampilan akhir.
+
+**Library inti**
+- `lib/env.ts` (**BARU**) - validasi fail-fast saat module load dengan Zod; pesan menyebut **nama variabel**, tidak nilainya. `SPEECH_ENABLED=false` -> mode degradasi, bukan crash.
+- `lib/http.ts` (**BARU**) - `ok()`, `fail()`, `handleError()`, `parseJsonBody()`, `zodToHttpError()`, `getClientIp()`, `HttpError`, `newRequestId()`, peta kode galat -> status HTTP.
+- `lib/time.ts` (**BARU**) - helper zona WIB (`getWibDateKey`, `getWibMonthKey`, `startOfWibDay`, `secondsUntilNextWibDay`).
+- `lib/async.ts` (**BARU**) - `withTimeout()` untuk bounding operasi yang bisa menggantung (ekstraksi dokumen).
+- `lib/utils.ts` (**BARU**) - `cn()` (clsx + tailwind-merge).
+- `lib/db/schema.ts` (**BARU**) - **18 tabel** dalam satu file: `users`, `consents`, `auth_sessions`, `documents`, `profiles`, `language_notes`, `job_postings`, `sessions`, `turns`, `answers`, `evaluations`, `corrections`, `pronunciation_results`, `reports`, `ai_runs`, `usage_counters`, `audit_events`, `rate_limit_buckets`. UUID PK, `ON DELETE CASCADE` untuk FK `user_id`, `ai_runs.user_id` -> `ON DELETE SET NULL`, index setiap FK + `(user_id, created_at)`.
+- `lib/db/index.ts` (**BARU**) - klien Drizzle singleton (aman di serverless, `max: 5`, `prepare: false`, `ssl: require` untuk host Supabase, cache di `globalThis` saat dev).
+- `drizzle/0000_mixed_sentry.sql` + `drizzle/meta/` (**BARU**) - hasil `drizzle-kit generate`, 18 tabel + FK + index.
+- `lib/audit/logger.ts` (**BARU**) - `recordAuditEvent()` dengan redaksi payload (kunci sensitif dibuang sebelum ditulis).
+- `lib/quota/usage.ts` (**BARU**) - `consumeSessionQuota()`, `consumeAiCallQuota()`, `consumeGlobalTokens()`, `getUsageSummary()`. Inkremen atomik `INSERT ... ON CONFLICT DO UPDATE ... WHERE <col> + amount <= limit`, reset harian WIB.
+- `lib/rate-limit/index.ts` (**BARU**) - `consumeRateLimit()`/`assertRateLimit()` berbasis tabel `rate_limit_buckets` + `purgeExpiredRateLimits()`.
+- `lib/auth/password.ts` (**BARU**) - `crypto.scrypt` (N=16384, r=8, p=1; salt 16 byte; key 64 byte), format `scrypt$<saltB64>$<hashB64>`, `timingSafeEqual`, `burnPasswordVerification()`.
+- `lib/auth/session.ts` (**BARU**) - token acak 32 byte -> **hanya SHA-256 yang disimpan**; cookie `httpOnly`, `SameSite=Lax`, `Secure` di production, TTL 30 hari; `requireAuth()` (sesi -> role -> consent), `recordConsent()`, `revokeConsent()`, `purgeExpiredSessions()`.
+- `lib/domain/auth.ts`, `lib/domain/document.ts`, `lib/domain/profile.ts`, `lib/domain/job.ts` (**BARU**) - skema Zod domain: email lowercase+trim, password 8-72 huruf+angka, MIME+magic bytes+4 MB+teks 50-60.000 char, profil terstruktur, lowongan 30-30.000 char + URL maks 2.048.
+- `lib/documents/extractor.ts` (**BARU**) - `unpdf` (PDF) + `mammoth` (DOCX) + TXT, **di memori**; gagal -> `ExtractionError` -> `422 EXTRACTION_FAILED`. Berkas biner tidak pernah ditulis ke disk atau object storage.
+- `lib/security/ssrf.ts` (**BARU**) - `isSafePublicIp()` (blokir loopback, privat, link-local `169.254.0.0/16`, multicast, CGNAT, IPv6 unique-local) + `safeFetchText()` (timeout 8 s, maks 1 MB, maks 2 redirect, re-check IP tiap hop, pesan galat seragam agar tidak membocorkan penyebab internal).
+- `lib/security/robots.ts` (**BARU**) - hanya blok `User-agent: *` + `Disallow: /`, **fail-open**.
+- `lib/providers/llm/types.ts`, `openai-compatible.ts`, `stub.ts`, `gateway.ts`, `json.ts` (**BARU**) - **satu-satunya pintu** ke LLM. `runStructuredJson()`: cek `DEMO_ONLY` -> kuota AI -> percobaan 1 (primary) -> percobaan 2 (fallback + instruksi perbaikan) -> `EVALUATION_INVALID_OUTPUT`. Setiap percobaan menulis 1 baris `ai_runs` **metadata saja**.
+- `lib/prompts/guard.ts`, `extract-profile.ts`, `analyze-job.ts` (**BARU**) - prompt dengan CV/teks lowongan dibungkus delimiter `<<<LABEL>>>` supaya diperlakukan sebagai **data, bukan instruksi**.
+
+**Types**
+- `types/api.ts`, `types/auth.ts`, `types/document.ts`, `types/profile.ts`, `types/job.ts`, `types/health.ts` (**BARU**) - bentuk DTO yang sama dengan kontrak SRS FE.
+
+**Route handler**
+- `app/api/health/route.ts`, `app/api/usage/route.ts` (**BARU**) - health check publik (tanpa secret) + ringkasan kuota.
+- `app/api/auth/{register,login,demo,logout,me,consent}/route.ts` (**BARU**) - 6 endpoint auth. Pesan login gagal sengaja generik ("Email atau kata sandi salah.").
+- `app/api/documents/route.ts`, `app/api/documents/[documentId]/route.ts` (**BARU**) - unggah multipart **atau** tempel teks, daftar dengan cursor, hapus terisolasi.
+- `app/api/profile/route.ts`, `app/api/profile/extract/route.ts` (**BARU**) - baca/edit profil + ekstraksi profil dari CV via LLM dengan skema Zod.
+- `app/api/language-notes/route.ts`, `app/api/language-notes/[noteId]/route.ts` (**BARU**) - memori catatan bahasa lintas sesi.
+- `app/api/job-postings/route.ts`, `app/api/job-postings/[jobId]/route.ts` (**BARU**) - analisis lowongan dari teks tempel atau URL (robots + SSRF) + detail lowongan.
+
+**Skrip & test**
+- `scripts/llm-smoke.ts` (**BARU**) - `npm run llm:smoke`. Menguji (1) `response_format: { type: "json_object" }` diterima, (2) keluaran lolos validasi Zod skema produksi, (3) `json_schema` **hanya dilaporkan**, tidak mengubah kode.
+- `tests/*.test.ts` (**BARU**, 8 berkas / 54 test) - `auth-password`, `domain-auth`, `document`, `ssrf`, `robots`, `time`, `llm-json`, `http`.
+
+**Dokumen**
+- `docs/00_TECH_STACK.md` - TS-03 diubah ke Supabase + catatan driver/pooler/batas free tier; §3 Database; tabel env var (`DATABASE_URL`).
+- `docs/00_PROJECT_CONTEXT.md`, `docs/01_PRD.md` - baris penyedia database.
+- `docs/00_CODEBASE.md` - §11 Database Standard: aturan koneksi Supavisor + `prepare: false`.
+- `docs/00_SRS_INDEX.md` - TS-03 diperbarui; **`CC-05` baru** ditambahkan di §10.
+- `docs/02_BATCH_ROADMAP.md` - §3.2 akun provider, §4.3 Fase 1.2 (18 tabel + urutan migrasi), §4.5 risiko.
+- `docs/srs/be/SRS_{OPS,AUTH,DOC,PROF,JOB}_BE.md` - status implementasi + FR ditandai `Implemented`; open issue rate limit ditutup; keputusan DB ditulis.
+- `docs/EXECUTION_LOG.md` - entri `EXEC-006` ini.
+
+### UI Library yang Dipakai
+Tidak ada komponen UI yang dipakai atau dibuat. Pekerjaan ini murni BE; `app/page.tsx` hanya placeholder teks tanpa styling komponen, dan `app/globals.css` hanya menyalin **token** dari `DESIGN.md` §3 (nilai token, bukan komponen). `ui-libbrary/`, `skills/`, `HOW TO USE COMPONENT/`, dan `design-refference/` **tidak ada** di repo (gitignored) sehingga `AI_RULES.md` §3/§4 tidak bisa dieksekusi di sisi BE -_FE memegang seluruh UI kit dan ikon.
+
+### Acceptance Evidence
+- 21 endpoint Batch 1 terimplementasi; `next build` mendaftarkan 16 route handler dinamis tanpa error.
+- `drizzle/0000_mixed_sentry.sql` membuat 18 tabel, seluruh FK punya `ON DELETE` yang benar (`CASCADE` untuk `user_id`, `SET NULL` untuk `ai_runs.user_id`), dan unique index `usage_counters(scope_key, date_wib)` + `rate_limit_buckets(bucket_key, window_start)`.
+- `ai_runs` hanya menerima metadata: `component`, `provider`, `model`, `tokens_in`, `tokens_out`, `latency_ms`, `status`, `error_code` - tidak ada kolom teks percakapan.
+- Setiap query yang menyentuh data penggunaalways menyaring `user_id`; sumber daya milik user lain dibalas `404 NOT_FOUND`, bukan `403`, agar tidak membocorkan keberadaan.
+- Endpoint yang memanggil AI memakai `requireAuth({ requireConsent: true })` -> tanpa persetujuan dibalas `403 CONSENT_REQUIRED`.
+- Teks CV dan teks lowongan dibungkus delimiter `<<<LABEL>>>` di `lib/prompts/*` supaya diperlakukan sebagai data.
+- 54 test otomatis hijau; 8 berkas test mencakup hashing kata sandi, blokir SSRF, parsing robots.txt, normalisasi teks, batas kuota WIB, ekstraksi JSON, dan peta galat HTTP.
+
+### Verification
+- `npx tsc --noEmit` -> **passed** (0 error).
+- `npx vitest run` -> **passed**: 8 berkas test, 54 test hijau.
+- `npx eslint .` -> **passed** (0 error, 0 warning setelah `lib/security/ssrf.ts` dibersihkan dari parameter tak terpakai).
+- `npx next build` -> **passed**: 16 route handler terdaftar, 3 halaman statis ter-generate.
+- `npx drizzle-kit generate` -> **passed**: 18 tabel terbaca, 1 file migrasi `drizzle/0000_mixed_sentry.sql` dibuat.
+- `npm run llm:smoke` -> **belum dijalankan** (butuh `LLM_API_KEY`).
+- Gate `docs/02_BATCH_ROADMAP.md` §4.4 -> **belum dijalankan** (butuh `DATABASE_URL` + `LLM_API_KEY`).
+
+### Skills dan Docs yang Dibaca
+- Skill: tidak ada skill yang relevan tersedia untuk pekerjaan implementasi ini (`find-skills` tidak dipanggil karena tugas tidak meminta pencarian skill).
+- Docs: `AI_RULES.md` (§3 UI library, §4 skills, §5.2 format log, §7 checklist), `UNIVERSAL_DESIGN_PLAYBOOK.md` (§2 token, §8 utilitas globals.css), `docs/00_PROJECT_CONTEXT.md`, `docs/01_PRD.md`, `docs/00_TECH_STACK.md`, `docs/00_CODEBASE.md`, `docs/00_SRS_INDEX.md`, `docs/02_BATCH_ROADMAP.md`, `DESIGN.md` §3, `docs/content/briefing-content.md`, `docs/srs/be/SRS_{OPS,AUTH,DOC,PROF,JOB}_BE.md`, `docs/srs/be/SRS_{PLAN,INT,EVAL,SPCH}_BE.md` (untuk batas kontrak), `docs/EXECUTION_LOG.md`.
+- Dokumentasi teknis yang dibaca: Next.js 16 (async `cookies()`/`params`, `serverExternalPackages`), postgres.js (`prepare: false`), Drizzle ORM + Drizzle Kit, Zod 4 (`z.flattenError`), Vitest 5, `unpdf` v3, `mammoth`.
+
+### Dampak ke Sisi Lain (kontrak/wiring)
+| ID | Perubahan | Dampak |
+|---|---|---|
+| `CC-05` | Penyedia database **Neon -> Supabase**; driver `postgres` + Drizzle (bukan `@supabase/supabase-js`); koneksi wajib lewat Supavisor pooler dengan `prepare: false`; tabel ke-18 `rate_limit_buckets` | `00_TECH_STACK.md` TS-03, `SRS_OPS_BE.md`, `SRS_AUTH_BE.md` §8, `00_CODEBASE.md` §11, `00_SRS_INDEX.md` §10, `02_BATCH_ROADMAP.md` §3.2 |
+
+- **Tidak ada perubahan kontrak DTO.** Semua `types/*.ts` mengikuti bentuk yang tertulis di SRS FE; FE tidak perlu menunggu konfirmasi baru.
+- **Nama variabel env tidak berubah.** `DATABASE_URL` tetap sama - hanya **nilai**-nya yang menunjuk ke Supabase.
+- FE tetap memakai envelope `ApiSuccess`/`ApiError` yang sama seperti SRS FE; tidak ada endpoint yang keluar dari `docs/00_SRS_INDEX.md` §4.
+
+### Known Issues / Next Step
+1. **Gate §4.4 belum bisa dijalankan** - `DATABASE_URL` (Supabase) dan `LLM_API_KEY` belum diisi pemilik produk. Selama ini, **tidak ada satu pun query database yang pernah dieksekusi terhadap instance nyata**; skema dan migrasi baru diverifikasi secara statis (hasil `drizzle-kit generate` + review manual), belum lewat `drizzle-kit migrate` ke DB sungguhan.
+2. **`llm:smoke` belum dijalankan** - status `response_format: json_schema` di aerolink masih **tidak diketahui**. Mitigasi aktif: `json_object` + Zod + 1x repair-prompt + model fallback.
+3. **Supabase belum dibuat** - pemilik produk harus membuat project, mengisi `DATABASE_URL` (URL pooler, `prepare: false` sudah otomatis), lalu menjalankan `npm run db:migrate`. Password Supabase mengandung karakter khusus yang wajib di-URL-encode (catatan di `.env.example`).
+4. **Batas free tier Supabase** - project di-pause otomatis setelah ~7 hari tanpa aktivitas; kalau demo tertunda, project harus dibangunkan dari Dashboard. Batas 500 MB DB / 5 GB egress per bulan perlu dipantau saat load naik.
+5. **Golden set belum dibuat** (`FR-OPS-BE-005`) - fixture `scripts/golden-set/*.json` untuk `en-US`/`de-DE`/`ja-JP` masih kosong; `recordAuditEvent()` sudah ada.
+6. **Google OAuth belum dibuat** (`FR-AUTH-BE-002`) - stretch Batch 5, sengaja tidak dipakai di MVP.
+7. **Pembersihan bucket rate limit belum dijadwalkan** - `purgeExpiredRateLimits()` tersedia di `lib/rate-limit/index.ts` tetapi belum dipanggil otomatis. Perlu Vercel Cron (Hobby = 2x/hari, cukup) atau dipanggil dari `GET /api/health`.
+8. **`app/page.tsx` masih placeholder** - halaman depan final adalah milik FE; isinya saat ini hanya teks build minimal.
+9. **`ui-libbrary/` dan `skills/` tidak ada** di repo (gitignored) - `AI_RULES.md` §3/§4 tidak bisa dieksekusi di sisi BE. FE perlu menyediakan HeroUI v3 + `iconoir-react` sebelum membangun layar.
+10. **Langkah berikutnya:** pemilik produk mengisi `DATABASE_URL` + `LLM_API_KEY` + `AUTH_SECRET` di `.env.local`, lalu jalankan `npm run db:migrate` dan `npm run llm:smoke`. Setelah gate §4.4 hijau, lanjut ke **Batch 2** (`docs/02_BATCH_ROADMAP.md` §5): rencana sesi, briefing, 6 giliran wawancara, penilaian, dan laporan - dengan `lib/scoring` + `lib/verification` yang wajib diuji (skor dihitung di kode, koreksi diverifikasi terhadap teks jawaban asli).
+
+---
+
+## [EXEC-007] Gate Keluar Batch 1 Hijau di Supabase + LLM Live, Perbaikan Bug Runtime, dan Gate Otomatis
+**Tanggal:** 2026-12-15
+**Agen:** BE (Implementation + Verification)
+**SRS:** `docs/02_BATCH_ROADMAP.md` §4.4, `docs/00_CODEBASE.md` §11, `docs/00_TECH_STACK.md` TS-03
+**Status:** Done - gate §4.4 **lulus 26/26** terhadap Supabase nyata + aerolink live (21 endpoint Batch 1 + quality gate); 5 bug runtime ditemukan dan diperbaiki
+**Module:** OPS, AUTH, DOC, PROF, JOB
+**Tipe:** Implementation BE + Verification (Contract Change `CC-06`)
+
+### Latar Belakang
+`EXEC-006` menulis seluruh kode Batch 1 tetapi menutup dengan catatan "gate belum bisa dijalankan" - tidak ada satu pun query yang pernah dieksekusi terhadap database nyata. Turn ini menutup gap itu: pemilik produk mengisi `.env.local` (`DATABASE_URL` Supabase, `AUTH_SECRET` 64 karakter, `LLM_API_KEY`), lalu gate §4.4 dijalankan end-to-end terhadap Supabase dan LLM sungguhan.
+
+Yang ditemukan bukan sekadar "hijau/gagal" - ada **empat bug runtime nyata** yang hanya muncul ketika kodenya benar-benar dieksekusi terhadap PostgreSQL dan model bahasa sungguhan. Tiga di antaranya bisa lolos review statis dan test yang hanya menguji logika murni.
+
+### Diagnosis Awal: Env "Tidak Terbaca"
+Gejalanya: `next build` gagal dengan `Konfigurasi environment tidak valid: - AUTH_SECRET: minimal 32 karakter acak` padahal `.env.local` berisi nilainya. Akar masalahnya bukan env yang tidak termuat, melainkan **validasi fail-fast di `lib/env.ts` yang berjalan saat module load**: `AUTH_SECRET` masih kosong sehingga Zod menolak seluruh environment sebelum aplikasi sempat start. Setelah `AUTH_SECRET` diisi 64 karakter, build langsung hijau.
+
+### Keputusan dan Alasan
+| Keputusan | Alasan | Alternatif yang dipertimbangkan |
+|---|---|---|
+| Database = **Supabase** region `ap-southeast-2` | Host direct `db.<REF>.supabase.co` **tidak resolve di DNS** (NXDOMAIN di 1.1.1.1 dan 8.8.8.8) - proyek ini hanya bisa dijangkau lewat Supavisor pooler. Region ditemukan dengan mencoba `ap-southeast-2` | Host direct (tidak resolve) - proyek Supabase baru (menambah kuota free tier) |
+| `drizzle.config.ts` memakai `dotenv` `config({ path: [".env.local", ".env"] })` | `import "dotenv/config"` hanya memuat `.env`, bukan `.env.local` | `import "dotenv/config"` (butuh file `.env` terpisah) - hardcode path |
+| `extractJsonPayload()` membuang blok penalaran dan memindai semua kandidat | Model reasoning menyisipkan `<think>...</think>` yang memuat `[` sehingga "kurung pertama" menunjuk posisi salah - JSON asli tidak pernah terbaca | Hanya ambil JSON pertama (gagal) - andalkan `json_schema` (belum diaktifkan) - paksa `temperature: 0` (tidak menyelesaikan masalah) |
+| `isMeaningful()` baru di gateway | Zod hanya menjamin **bentuk**. Model kadang mengembalikan objek perfect-valid tapi **kosong** (semua `null`/array kosong) - bila diterima, profil kosong tersimpan tanpa suara. Sekarang diperlakukan `EMPTY_OUTPUT` -> coba model fallback | Terima apa adanya (profil kosong tersimpan) - andalkan prompt saja (tidak deterministik) |
+| Normalisasi profil **di kode** (`normalizeProfile()`) | Model menulis `""` untuk field yang tidak tertulis di CV; `min(1)` membuat seluruh ekstraksi gagal dengan `SCHEMA_MISMATCH` padahal datanya sudah benar. String kosong kini -> `null` ("tidak diketahui") | Minta model menulis `null` (model tidak konsisten) - longgarkan tanpa normalisasi (entri tanpa identitas tetap tersimpan) |
+| Gate **otomatis** (`scripts/gate-batch1.ts`) | Gate manual `curl` tidak bisa diulang juri/FE. Script membuat fixture TXT/PDF/DOCX sendiri, memanggil **21 gate API** (semua endpoint Batch 1 + guardrail isolasi tenant + guardrail 401), lalu menjalankan smoke + test + lint + build | Gate manual saja (tidak reproducible) - CI GitHub Actions (belum ada repo remote) |
+| `NEXT_DIST_DIR` untuk build saat gate | `next build` menimpa `.next` milik `next dev` yang sedang berjalan, merusak dev server | Build setelah mematikan dev server (gate jadi tidak bisa dijalankan bersamaan) - `distDir` hardcode (tidak fleksibel) |
+
+### Bug Runtime yang Ditemukan dan Diperbaiki
+
+**1. `postgres.js` v4 menolak objek `Date` mentah.** `TypeError [ERR_INVALID_ARG_TYPE]: The "string" argument must be of type string or an instance of Buffer`. Semua parameter `Date` harus dikirim sebagai `.toISOString()` + cast `::timestamptz`.
+
+**2. Parameter numerik postgres-js bersifat *untyped* (OID 0).** Ini bug paling berbahaya: `WHERE $1 <= $2` diselesaikan PostgreSQL sebagai perbandingan **teks**, bukan numerik.
+
+```text
+SELECT $1 <= $2            -- $1=11, $2=10000000 -> false   ("11" > "10000000" leksikografis)
+SELECT $1::int <= $2::int  -- -> true
+```
+
+Artinya kuota **ditolak jauh sebelum batasnya tercapai** dan beberapa nilai justru lolos - enforcement meleset dua arah. Diperbaiki di `lib/quota/usage.ts` (6 parameter numerik diberi `::int`) dan `lib/rate-limit/index.ts` (`${limit}::int`). Regresinya dijaga `tests/quota-sql.test.ts`.
+
+**3. `extractJsonPayload()` salah membaca keluaran model reasoning.** `gpt-6-luna` menyisipkan blok penalaran berisi tanda kurung siku sebelum JSON; pencarian "kurung pertama" mengambil `[` di dalam penalaran sehingga JSON asli tidak pernah terbaca -> `NOT_JSON` -> fallback model. Diperbaiki: blok penalaran dibuang, lalu setiap posisi kandidat dicoba dengan pemotongan substring JSON seimbang (tanda kurung di dalam string tidak dihitung).
+
+**4. Skema profil terlalu ketat sehingga ekstraksi gagal.** LLM mengisi `""` untuk field yang memang tidak tertulis di CV; `z.string().min(1)` menolak seluruh hasil. Diperbaiki dengan `z.preprocess` (`""` -> `null`) plus `normalizeProfile()` yang membuang entri tanpa identitas, menghapus skill duplikat, dan membatasi jumlah item sesuai SRS.
+
+**5. Keluaran valid tapi kosong diterima diam-diam.** Terlihat saat gate dijalankan berulang: satu run mengembalikan `headline: null` + `skills: []` yang lolos Zod. Sekarang `isMeaningful()` menandai `EMPTY_OUTPUT` sehingga gateway mencoba model fallback sebelum menyerah.
+
+### Files Changed
+**Perbaikan inti**
+- `lib/providers/llm/json.ts` - buang blok penalaran (`<think>`, `<thinking>`, `<reasoning>`, `<scratchpad>`, termasuk yang tidak ditutup), pemotongan JSON seimbang, coba semua posisi kandidat.
+- `lib/providers/llm/gateway.ts` - opsi `isMeaningful()`; error code baru `EMPTY_OUTPUT`; `REPAIR_INSTRUCTION` diperjelas (hanya JSON, jangan objek kosong, kunci harus sama).
+- `lib/domain/profile.ts` - `optionalTrimmed()` + `normalizeProfile()`; `profileExtractionSchema` menerima nilai kosong; tipe `ProfileExperience`/`ProfileEducation`/`ProfileLanguage`/`NormalizedProfile`.
+- `lib/prompts/extract-profile.ts` - prompt diperketat: skills tidak boleh kosong bila CV menyebut teknologi, headline/summary wajib terisi, keluarkan hanya JSON.
+- `lib/quota/usage.ts` - semua parameter numerik diberi `::int`; `buildQuotaIncrementSql()` diekspor untuk diuji.
+- `lib/rate-limit/index.ts` - `Date` -> ISO string + `::timestamptz`; `${limit}::int`.
+- `lib/db/schema.ts` - tipe JSONB profil mengikuti `string | null` yang baru.
+- `types/profile.ts` - `organization`, `period`, `degreeOrMajor`, `selfLevel` menjadi `string | null`.
+- `app/api/profile/extract/route.ts` - memakai `normalizeProfile()` + `isMeaningful()`.
+- `app/api/profile/route.ts` - `PATCH` menormalkan `skills`/`experiences`/`education`/`languages` sebelum disimpan.
+- `app/api/job-postings/route.ts` - `isMeaningful()`: lowongan tanpa requirement diperlakukan gagal.
+- `drizzle.config.ts` - muat `.env.local` lalu `.env` lewat `dotenv` `config({ path: [...] })`.
+
+**Perangkat gate**
+- `scripts/gate-batch1.ts` (**BARU**) - `npm run gate:batch1`. Membuat fixture TXT/PDF/DOCX (PDF ditulis tangan, DOCX via `jszip`), menjalankan **21 gate API** - seluruh endpoint Batch 1 plus guardrail isolasi tenant (lowongan user lain -> 404, bukan 403) dan guardrail 401 tanpa sesi - plus cek `ai_runs` metadata-only, lalu `llm:smoke` + `test` + `lint` + `build`. Flag `--api-only` untuk gate API saja.
+- `scripts/llm-smoke.ts` - memakai **prompt produksi** (`ANALYZE_JOB_SYSTEM` + `buildAnalyzeJobUser`) dan skema Zod produksi, bukan prompt adhoc.
+- `next.config.ts` - `distDir` mengikuti `NEXT_DIST_DIR` (default `.next`).
+- `eslint.config.mjs` - ignore `.next-gate/**`.
+- `.gitignore` - ignore `/.next-gate/`.
+- `package.json` - script `gate:batch1`; devDependency `jszip` (fixture DOCX).
+
+**Test**
+- `tests/llm-json.test.ts` - 6 test baru (blok penalaran tertutup/tidak tertutup, tag lain, fence, objek vs array, kurung di dalam string). Total 12 test.
+- `tests/quota-sql.test.ts` (**BARU**) - 4 test regresi jebakan parameter untyped.
+- `tests/profile.test.ts` (**BARU**) - 7 test untuk skema + `normalizeProfile()`.
+- `tests/llm-gateway.test.ts` (**BARU**) - 5 test: fallback saat `EMPTY_OUTPUT`, fallback saat `SCHEMA_MISMATCH`, `EVALUATION_INVALID_OUTPUT` bila semua gagal, instruksi perbaikan pada percobaan kedua.
+- `tests/job.test.ts` (**BARU**) - 8 test normalisasi bahasa + skema lowongan.
+
+**Dokumen**
+- `docs/00_TECH_STACK.md` - TS-03: region `ap-southeast-2`, host direct **tidak resolve**; `DATABASE_URL` hanya lewat pooler.
+- `docs/00_CODEBASE.md` - §11 ditambah sub-bagian **"Jebakan driver postgres (postgres.js) v4"** (Date mentah, parameter untyped) dan **"Keluaran model bahasa"** (blok penalaran, `EMPTY_OUTPUT`).
+- `docs/02_BATCH_ROADMAP.md` - §3.2 status akun provider; §4.4 gate ditandai `[x]` + status **LULUS 15 Des 2026** + cara menjalankan `npm run gate:batch1`.
+- `docs/EXECUTION_LOG.md` - entri `EXEC-007` ini.
+
+### Acceptance Evidence
+
+Gate otomatis `npm run gate:batch1` (dev server di `localhost:3100`):
+
+```text
+[PASS] GATE 1  GET /api/health                    HTTP 200 status=ok db=up llm=configured
+[PASS] GATE 2  POST /api/auth/register             HTTP 201 cookie HttpOnly terpasang
+[PASS] GATE 3  POST /api/auth/login                HTTP 200
+[PASS] GATE 4  GET /api/auth/me                    HTTP 200 consentGranted=true
+[PASS] GATE 5  POST /api/documents (TXT/PDF/DOCX)  HTTP 201 charCount=446/442/454
+[PASS] GATE 6  POST /api/profile/extract           HTTP 200 headline="Freelance Web Developer" skills=10
+[PASS] GATE 7  POST /api/job-postings              HTTP 201 requirements=4 targetLang=en-US detected=en
+[PASS] GATE 8  GET /api/usage                      HTTP 200 dateWib=2026-12-15 aiCalls=2/40 sessions=0/3
+[PASS] GATE 9  GET /api/documents                  HTTP 200 items=3
+[PASS] GATE 10 GET /api/profile                   HTTP 200 id=... isConfirmed=false
+[PASS] GATE 11 PATCH /api/profile                 HTTP 200 skills=3 (duplikat dibuang) organization=null
+[PASS] GATE 12 GET /api/job-postings              HTTP 200 items=1
+[PASS] GATE 13 GET /api/job-postings/[jobId]       HTTP 200 id=...
+[PASS] GATE 14 isolasi tenant (lowongan user lain) HTTP 404 NOT_FOUND (bukan 403)
+[PASS] GATE 15 POST/GET/PATCH/DELETE /api/language-notes  create=201 list=200 patch=200 delete=200
+[PASS] GATE 16 POST /api/auth/consent             HTTP 200 version=2026-12-v1
+[PASS] GATE 17 DELETE /api/documents/[documentId]  HTTP 200 deleted=true
+[PASS] GATE 18 endpoint terlindungi tanpa sesi     HTTP 401 UNAUTHENTICATED
+[PASS] GATE 19 POST /api/auth/logout              HTTP 200 loggedOut=true
+[PASS] GATE 20 ai_runs metadata-only               12 kolom, 0 kolom berisi teks
+[PASS] GATE llm:smoke / test / lint / build        semua exit 0
+=== 26/26 gate hijau ===
+```
+
+Database nyata (Supabase `ap-southeast-2`, PostgreSQL 17.11):
+- `npm run db:migrate` -> **18 tabel, 55 index, 53 foreign key, 12 unique constraint** created.
+- `ai_runs` terisi metadata saja: `id`, `user_id`, `session_id`, `component`, `provider`, `model`, `tokens_in`, `tokens_out`, `latency_ms`, `status`, `error_code`, `created_at`. **Tidak ada kolom prompt/isi jawaban/percakapan.**
+- `usage_counters` mencatat baris per pengguna (`scope_key = user_id`) dan baris global (`scope_key = 'global'`), reset per tanggal WIB.
+
+### Verification
+- `npx tsc --noEmit` -> **passed** (0 error).
+- `npx eslint .` -> **passed** (0 error, 0 warning).
+- `npx vitest run` -> **passed**: **12 berkas test, 85 test hijau**.
+- `npm run build` -> **passed**: 16 route handler terdaftar, 3 halaman statis ter-generate.
+- `npm run llm:smoke` -> **passed** 3/3: `json_object` diterima, JSON valid, Zod produksi lolos. `json_schema` juga terbukti didukung **tetapi tidak diaktifkan** (informasi saja).
+- `npm run gate:batch1` -> **passed** 26/26 terhadap Supabase + aerolink live, dijalankan berulang (4x) untuk memastikan tidak flaky. Seluruh **21 endpoint Batch 1** teruji, termasuk guardrail isolasi tenant (404, bukan 403) dan guardrail 401 tanpa sesi.
+
+### Skills dan Docs yang Dibaca
+- Docs: `docs/02_BATCH_ROADMAP.md` §3.2/§4.4/§4.5, `docs/00_CODEBASE.md` §11, `docs/00_TECH_STACK.md` TS-03 + tabel env, `docs/EXECUTION_LOG.md`, `docs/srs/be/SRS_PROF_BE.md`, `docs/srs/be/SRS_JOB_BE.md`.
+- Dokumentasi teknis: Next.js 16 (route handler async, `distDir`), postgres.js v4 (parameter `Date` dan parameter untyped), Drizzle ORM (`PgDialect.sqlToQuery` untuk uji SQL), Zod 4 (`preprocess`, `flattenError`), Vitest 5 (`vi.hoisted`, `vi.mock`), `unpdf` v3, `mammoth` 1.13.
+
+### Dampak ke Sisi Lain (kontrak/wiring)
+| ID | Perubahan | Dampak |
+|---|---|---|
+| `CC-06` | Field profil `organization`, `period`, `degreeOrMajor`, `selfLevel` menjadi **nullable** (`string | null`); "tidak diketahui" direpresentasikan `null`, bukan `""` | `types/profile.ts`, `SRS_PROF_BE.md` §5, `00_CODEBASE.md` §11 |
+
+- **FE harus menyesuaikan tipe profil**: `ProfileExperienceDto.organization` / `.period`, `ProfileEducationDto.degreeOrMajor` / `.period`, dan `ProfileLanguageDto.selfLevel` kini `string | null`. Field `role` dan `institution` tetap `string` (wajib ada - entri tanpa identitas dibuang).
+- **Nama variabel env tidak berubah.** `DATABASE_URL`, `AUTH_SECRET`, `LLM_*` tetap sama.
+- Tidak ada endpoint baru atau endpoint yang berubah bentuknya di luar `types/profile.ts`.
+
+### Known Issues / Next Step
+1. **Gate sudah hijau, tapi hanya di lokal.** Belum ada deploy ke Vercel - `unpdf`/`mammoth` di serverless masih perlu diuji pada preview deployment (risiko §4.5 masih terbuka).
+2. **Region Supabase `ap-southeast-2`** - latency dari Indonesia ke region Sydney cukup baik (1-2 detik per panggilan DB). Tidak ada database multi-region.
+3. **Batas free tier Supabase** - project di-pause otomatis setelah ~7 hari tanpa aktivitas. Kalau demo tertunda, bangunkan dari Dashboard.
+4. **Golden set belum dibuat** (`FR-OPS-BE-005`) - fixture `scripts/golden-set/*.json` untuk `en-US`/`de-DE`/`ja-JP` masih kosong; `recordAuditEvent()` sudah ada.
+5. **Pembersihan bucket rate limit belum dijadwalkan** - `purgeExpiredRateLimits()` tersedia tetapi belum dipanggil otomatis. Perlu Vercel Cron (Hobby = 2x/hari, cukup).
+6. **`app/page.tsx` masih placeholder** - halaman depan final adalah milik FE.
+7. **Model reasoning murah untuk belieb, tapi lambat** - `gpt-6-luna` butuh 4-13 detik untuk satu ekstraksi profil. Batas kuota AI harian (40/pengguna) tetap relevan; Batch 2 perlu Scaffold aliran turn yang tidak memanggil LLM dua kali berturut-turut.
+8. **Langkah berikutnya:** mulai **Batch 2** (`docs/02_BATCH_ROADMAP.md` §5) - rencana sesi, briefing, 6 giliran wawancara, penilaian, dan laporan - dengan `lib/scoring` (skor dihitung **di kode**, tidak pernah oleh LLM) dan `lib/verification` (koreksi diverifikasi terhadap teks jawaban asli, selain itu `status='dropped'`).

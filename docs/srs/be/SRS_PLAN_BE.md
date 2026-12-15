@@ -29,6 +29,13 @@ Client (POST /api/sessions) → buat sesi draft (cek kuota 3 sesi/hari WIB)
 - Setiap rencana wawancara terdiri dari tepat **6 topik** dengan bobot tetap:
   `[0.10, 0.20, 0.20, 0.20, 0.15, 0.15]` (total `1.00`).
 - Validasi panjang array dan penetapan bobot dilakukan di **kode** (`lib/domain/plan.ts`), bukan mengandalkan angka dari LLM.
+- **Urutan topik = adaptif, bobot = per slot (perubahan kontrak `CC-04`).** LLM menentukan **urutan** topik berdasarkan relevansi CV–lowongan (mis. topik *"Proyek Teknis Utama"* bisa lebih relevan daripada *"Perkenalan"* untuk fresh grad dengan portofolio kuat). Namun **bobot** tetap diikat pada **slot posisi** (`slot 1..6`), bukan pada topik itu sendiri:
+  | Slot | 1 | 2 | 3 | 4 | 5 | 6 |
+  |---|---|---|---|---|---|---|
+  | Bobot | 0.10 | 0.20 | 0.20 | 0.20 | 0.15 | 0.15 |
+  - Dengan ini, "6 topik berbobot" tetap bermakna: slot 1 (pembuka) selalu berbobot rendah, tiga slot tengah berbobot tinggi, dua slot penutup berbobot sedang.
+  - **Konsekuensi:** bila LLM menyusun urutan berbeda, skor sesi tetap memakai bobot slot — **bukan** bobot yang mengikuti topik. Implementasi wajib: array `topics` yang sudah diurutkan LLM **divalidasi ulang** di kode, dan setiap elemen diberi `weight = WEIGHTS[slotIndex]` (bukan `weight` dari LLM).
+  - **Status: DIKONFIRMASI** oleh pemilik produk pada 15 Des 2026 (lihat `docs/EXECUTION_LOG.md` entri `EXEC-005`).
 
 ### BR-PLAN-002: Bahasa Target, Level, dan Mode *(ex BR-05)*
 - `targetLang`: `'en-US' | 'de-DE' | 'ja-JP'`.
@@ -40,6 +47,8 @@ Client (POST /api/sessions) → buat sesi draft (cek kuota 3 sesi/hari WIB)
 
 ### BR-PLAN-004: Briefing Etiket Budaya (`F-PLAN-05`)
 - Konten briefing etiket budaya (`en-US`: sapaan profesional & struktur STAR; `de-DE`: penggunaan *Sie* formal vs *du* & ketepatan langsung; `ja-JP`: *keigo* dasar & struktur jawaban sopan) disediakan dari data terkurasi di server (`lib/domain/briefing.ts`) sehingga 0 biaya token LLM.
+- **Sumber konten:** `docs/content/briefing-content.md` — dokumen ini adalah sumber kebenaran **teks** untuk briefing (etiket per bahasa + frasa pembuka/penutup + teks fallback mode teks). BE mengimplementasikan isinya sebagai data statis di `lib/domain/briefing.ts`; FE merender copy Bahasa Indonesia dari hasil endpoint, bukan dari dokumen ini.
+- Isi briefing **tidak boleh** dihasilkan LLM (biaya + risiko tidak konsisten antar sesi). Struktur data yang diharapkan: `etiquetteTips[]` (Bahasa Indonesia), `openingPhraseExample` (dalam `targetLang`), `closingPhraseExample` (dalam `targetLang`), `structureHint` (kode: `STAR` | `Situation-Problem-Approach` | `sopan`).
 
 ---
 
@@ -165,4 +174,5 @@ app/api/sessions/[sessionId]/briefing/route.ts
 - **Edge Cases:** Sesi tanpa `jobPostingId` (masih valid — `matchSummary` fokus pada kesiapan umum profil CV); memanggil `/plan` pada sesi `in_progress` ditolak `409 SESSION_STATE_INVALID`.
 - **Checklist Implementasi:**
   - [ ] Unit test `lib/domain/plan.ts` memverifikasi jumlah bobot selalu `1.00`.
-- **`[ISI]` Urutan Topik Baku (BR-03):** `01_PRD.md` §9 mencatat urutan topik `[ISI — dokumen 03]`; sementara menggunakan urutan adaptif dari LLM dengan bobot tetap `[0.10, 0.20, 0.20, 0.20, 0.15, 0.15]`.
+- - [ ] Unit test `lib/domain/plan.ts` memverifikasi bobot diikat ke **slot posisi**, bukan ke topik (lihat BR-PLAN-001).
+- **Urutan Topik (BR-03) — SELESAI:** desain di BR-PLAN-001 (urutan adaptif dari LLM, bobot per slot posisi `[0.10, 0.20, 0.20, 0.20, 0.15, 0.15]`) **sudah dikonfirmasi** pemilik produk pada 15 Des 2026. Kontrak `CC-04` ditutup. Tidak ada perubahan DTO yang menyertainya — `SessionPlanDTO` tetap sama.

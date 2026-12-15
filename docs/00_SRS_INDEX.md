@@ -3,7 +3,7 @@
 **Sumber kebenaran:** `01_PRD.md`, `00_PROJECT_CONTEXT.md`, `00_TECH_STACK.md`, `00_CODEBASE.md`
 **Versi:** 1.0
 **Tanggal:** 11 Desember 2026
-**Implementation Status:** Specification complete (29/29 berkas SRS modul telah ditulis di `docs/srs/`) — seluruh fitur kode berstatus `Pending` sampai scaffolding dan implementasi selesai.
+**Implementation Status:** Specification complete (29/29 berkas SRS modul telah ditulis di `docs/srs/`) — seluruh fitur kode berstatus `Pending` sampai scaffolding dan implementasi selesai. Keputusan tech stack sudah final; lihat **§10**.
 
 > Dokumen ini adalah **peta kerja untuk AI agent**. Dari sini agent meneruskan penulisan SRS, membagi pekerjaan antara agent FE dan agent BE, dan melacak penyambungan (wiring) keduanya.
 
@@ -87,25 +87,25 @@ Satu baris per API ID. Diisi oleh agent BE saat mendefinisikan endpoint dan dipe
 
 | API ID | Method dan Route | SRS BE (FR) | SRS FE (FR) | Hook FE | DTO (`types/`) | Wiring | Catatan |
 |---|---|---|---|---|---|---|---|
-| `API-OPS-001` | `GET /api/health` | `FR-OPS-BE-004` | — | — | `HealthDTO` | Not wired | Publik |
-| `API-OPS-002` | `GET /api/usage` | `FR-OPS-BE-003` | `FR-HOME-FE-001` | `use-home` | `UsageSummaryDTO` | Not wired | Kuota WIB |
-| `API-AUTH-001` | `POST /api/auth/register` | `FR-AUTH-BE-001` | `FR-AUTH-FE-002` | `use-auth` | `RegisterRequest`, `AuthUserResponse` | Not wired | + Consent |
-| `API-AUTH-002` | `POST /api/auth/login` | `FR-AUTH-BE-001` | `FR-AUTH-FE-001` | `use-auth` | `LoginRequest`, `AuthUserResponse` | Not wired | — |
-| `API-AUTH-003` | `POST /api/auth/demo` | `FR-AUTH-BE-004` | `FR-AUTH-FE-001` | `use-auth` | `AuthUserResponse` | Not wired | Sandbox `DEMO_JUDGE` |
-| `API-AUTH-004` | `POST /api/auth/logout` | `FR-AUTH-BE-001` | `FR-AUTH-FE-003` | `use-auth` | `LogoutResponse` | Not wired | — |
-| `API-AUTH-005` | `GET /api/auth/me` | `FR-AUTH-BE-001` | `FR-AUTH-FE-003` | `use-auth` | `AuthUserResponse` | Not wired | — |
-| `API-AUTH-006` | `POST /api/auth/consent` | `FR-AUTH-BE-003` | `FR-AUTH-FE-003` | `use-auth` | `ConsentRequest` | Not wired | — |
+| `API-OPS-001` | `GET /api/health` | `FR-OPS-BE-004` | — | — | `HealthDTO` | Verified | Publik |
+| `API-OPS-002` | `GET /api/usage` | `FR-OPS-BE-003` | `FR-HOME-FE-001` | `use-home` | `UsageSummaryDTO` | Verified | Kuota WIB |
+| `API-AUTH-001` | `POST /api/auth/register` | `FR-AUTH-BE-001` | `FR-AUTH-FE-002` | `use-auth` | `RegisterRequest`, `AuthUserResponse` | Verified | + Consent |
+| `API-AUTH-002` | `POST /api/auth/login` | `FR-AUTH-BE-001` | `FR-AUTH-FE-001` | `use-auth` | `LoginRequest`, `AuthUserResponse` | Verified | — |
+| `API-AUTH-003` | `POST /api/auth/demo` | `FR-AUTH-BE-004` | `FR-AUTH-FE-001` | `use-auth` | `AuthUserResponse` | Not wired | Sandbox `DEMO_JUDGE` (Batch 4) |
+| `API-AUTH-004` | `POST /api/auth/logout` | `FR-AUTH-BE-001` | `FR-AUTH-FE-003` | `use-auth` | `LogoutResponse` | Verified | — |
+| `API-AUTH-005` | `GET /api/auth/me` | `FR-AUTH-BE-001` | `FR-AUTH-FE-003` | `use-auth` | `AuthUserResponse` | Verified | — |
+| `API-AUTH-006` | `POST /api/auth/consent` | `FR-AUTH-BE-003` | `FR-AUTH-FE-003` | `use-auth` | `ConsentRequest` | Verified | — |
 | `API-AUTH-007` | `GET /api/auth/google` | `FR-AUTH-BE-002` | `FR-AUTH-FE-001` | — | OAuth redirect | Not wired | — |
-| `API-DOC-001` | `POST /api/documents` | `FR-DOC-BE-001`, `FR-DOC-BE-002` | `FR-DOC-FE-001`, `FR-DOC-FE-002` | `use-documents` | `DocumentDTO` | Not wired | File / paste |
-| `API-DOC-002` | `GET /api/documents` | `FR-DOC-BE-002` | `FR-DOC-FE-003` | `use-documents` | `DocumentDTO` | Not wired | — |
-| `API-DOC-003` | `DELETE /api/documents/[documentId]` | `FR-DOC-BE-003` | `FR-DOC-FE-003` | `use-documents` | `DeleteResponse` | Not wired | — |
-| `API-PROF-001` | `POST /api/profile/extract` | `FR-PROF-BE-001` | `FR-PROF-FE-001` | `use-profile` | `ProfileDTO` | Not wired | — |
-| `API-PROF-002` | `GET /api/profile` | `FR-PROF-BE-002` | `FR-PROF-FE-001` | `use-profile` | `ProfileDTO` | Not wired | — |
-| `API-PROF-003` | `PATCH /api/profile` | `FR-PROF-BE-002` | `FR-PROF-FE-001` | `use-profile` | `UpdateProfileRequest`, `ProfileDTO` | Not wired | — |
-| `API-PROF-004` | `GET /api/language-notes` | `FR-PROF-BE-003` | `FR-PROF-FE-002`, `FR-HOME-FE-001` | `use-language-notes` | `LanguageNoteDTO` | Not wired | — |
-| `API-PROF-005` | `PATCH/DELETE /api/language-notes/[noteId]` | `FR-PROF-BE-003` | `FR-PROF-FE-002` | `use-language-notes` | `LanguageNoteDTO` | Not wired | — |
-| `API-JOB-001` | `POST /api/job-postings` | `FR-JOB-BE-001`, `FR-JOB-BE-002` | `FR-JOB-FE-001` | `use-job-posting` | `CreateJobPostingRequest`, `JobPostingDTO` | Not wired | SSRF guard |
-| `API-JOB-002` | `GET /api/job-postings/[jobId]` | `FR-JOB-BE-003` | `FR-JOB-FE-002` | `use-job-posting` | `JobPostingDTO` | Not wired | — |
+| `API-DOC-001` | `POST /api/documents` | `FR-DOC-BE-001`, `FR-DOC-BE-002` | `FR-DOC-FE-001`, `FR-DOC-FE-002` | `use-documents` | `DocumentDTO` | Verified | File / paste · TXT/PDF/DOCX teruji |
+| `API-DOC-002` | `GET /api/documents` | `FR-DOC-BE-002` | `FR-DOC-FE-003` | `use-documents` | `DocumentDTO` | Verified | — |
+| `API-DOC-003` | `DELETE /api/documents/[documentId]` | `FR-DOC-BE-003` | `FR-DOC-FE-003` | `use-documents` | `DeleteResponse` | Verified | — |
+| `API-PROF-001` | `POST /api/profile/extract` | `FR-PROF-BE-001` | `FR-PROF-FE-001` | `use-profile` | `ProfileDTO` | Verified | — |
+| `API-PROF-002` | `GET /api/profile` | `FR-PROF-BE-002` | `FR-PROF-FE-001` | `use-profile` | `ProfileDTO` | Verified | — |
+| `API-PROF-003` | `PATCH /api/profile` | `FR-PROF-BE-002` | `FR-PROF-FE-001` | `use-profile` | `UpdateProfileRequest`, `ProfileDTO` | Verified | — |
+| `API-PROF-004` | `GET /api/language-notes` | `FR-PROF-BE-003` | `FR-PROF-FE-002`, `FR-HOME-FE-001` | `use-language-notes` | `LanguageNoteDTO` | Verified | — |
+| `API-PROF-005` | `PATCH/DELETE /api/language-notes/[noteId]` | `FR-PROF-BE-003` | `FR-PROF-FE-002` | `use-language-notes` | `LanguageNoteDTO` | Verified | — |
+| `API-JOB-001` | `POST /api/job-postings` | `FR-JOB-BE-001`, `FR-JOB-BE-002` | `FR-JOB-FE-001` | `use-job-posting` | `CreateJobPostingRequest`, `JobPostingDTO` | Verified | SSRF guard |
+| `API-JOB-002` | `GET /api/job-postings/[jobId]` | `FR-JOB-BE-003` | `FR-JOB-FE-002` | `use-job-posting` | `JobPostingDTO` | Verified | — |
 | `API-PLAN-001` | `POST /api/sessions` | `FR-PLAN-BE-001` | `FR-PLAN-FE-001` | `use-plan` | `SessionSummaryDTO` | Not wired | Kuota sesi |
 | `API-PLAN-002` | `POST /api/sessions/[sessionId]/plan` | `FR-PLAN-BE-002` | `FR-PLAN-FE-001`, `FR-PLAN-FE-002` | `use-plan` | `SessionPlanDTO` | Not wired | 6 topik bobot |
 | `API-PLAN-003` | `GET /api/sessions/[sessionId]/briefing` | `FR-PLAN-BE-003` | `FR-PLAN-FE-003` | `use-plan` | `BriefingDTO` | Not wired | — |
@@ -114,12 +114,12 @@ Satu baris per API ID. Diisi oleh agent BE saat mendefinisikan endpoint dan dipe
 | `API-INT-003` | `POST /api/sessions/[sessionId]/turns/[turnNo]/answer` | `FR-INT-BE-001` | `FR-INT-FE-002` | `use-interview` | `SubmitAnswerRequest`, `SubmitAnswerResponse` | Not wired | Idempotent |
 | `API-INT-004` | `POST /api/sessions/[sessionId]/turns/[turnNo]/hint` | `FR-INT-BE-003` | `FR-INT-FE-003` | `use-interview` | `HintDTO` | Not wired | Practice only |
 | `API-INT-005` | `POST /api/sessions/[sessionId]/stop` | `FR-INT-BE-002` | `FR-INT-FE-004` | `use-interview` | `StopSessionResponse` | Not wired | Partial/abandoned |
-| `API-EVAL-001` | `GET /api/answers/[answerId]/evaluation` | `FR-EVAL-BE-001`, `FR-EVAL-BE-002` | `FR-EVAL-FE-001`, `FR-EVAL-FE-002` | `use-evaluation` | `EvaluationDTO` | Not wired | Polling 3s |
+| `API-EVAL-001` | `GET /api/answers/[answerId]/evaluation` | `FR-EVAL-BE-001`, `FR-EVAL-BE-002` | `FR-EVAL-FE-001`, `FR-EVAL-FE-002` | `use-evaluation` | `EvaluationDTO` | Not wired | Polling 3s · reaper bila `evaluating` > 2 menit |
 | `API-EVAL-002` | `POST /api/answers/[answerId]/evaluation/retry` | `FR-EVAL-BE-003` | `FR-EVAL-FE-001` | `use-evaluation` | `RetryEvaluationResponse` | Not wired | — |
 | `API-EVAL-003` | `POST /api/corrections/[correctionId]/report` | `FR-EVAL-BE-003` | `FR-EVAL-FE-003` | `use-evaluation` | `CorrectionDTO` | Not wired | — |
 | `API-REP-001` | `GET /api/sessions/[sessionId]/report` | `FR-REP-BE-001`, `FR-REP-BE-002` | `FR-REP-FE-001`—`003` | `use-report` | `ReportDTO` | Not wired | — |
-| `API-SPCH-001` | `POST /api/speech/transcribe` | `FR-SPCH-BE-001` | `FR-SPCH-FE-003` | `use-speech` | `TranscribeResponseDTO` | Not wired | No audio stored |
-| `API-SPCH-002` | `POST /api/speech/tts` | `FR-SPCH-BE-002` | `FR-SPCH-FE-002` | `use-speech` | `TtsRequest`, `audio/mpeg` | Not wired | — |
+| `API-SPCH-001` | `POST /api/speech/transcribe` | `FR-SPCH-BE-001` | `FR-SPCH-FE-003` | `use-speech` | `TranscribeResponseDTO` | Not wired | No audio stored · maks **4 MB** (kompresi client) · STT primer Groq |
+| `API-SPCH-002` | `POST /api/speech/tts` | `FR-SPCH-BE-002` | `FR-SPCH-FE-002` | `use-speech` | `TtsRequest`, `audio/mpeg` | Not wired | Primer Azure Neural · fallback Edge TTS |
 | `API-HOME-001` | `GET /api/home/summary` | `FR-HOME-BE-001` | `FR-HOME-FE-001` | `use-home` | `HomeSummaryDTO` | Not wired | — |
 | `API-HOME-002` | `GET /api/sessions` | `FR-HOME-BE-002` | `FR-HOME-FE-002` | `use-home` | `SessionListItemDTO` | Not wired | Cursor pagination |
 | `API-HOME-003` | `DELETE /api/sessions/[sessionId]` | `FR-HOME-BE-002` | `FR-HOME-FE-002` | `use-home` | `DeleteResponse` | Not wired | Cascade |
@@ -252,3 +252,38 @@ Agent penulis SRS memakai kerangka berikut agar semua modul seragam.
 | Workflow | `WF-[MOD]-NNN` | `WF-INT-001` |
 
 Pemetaan ID lama dokumen 01 (`BR-01…25`) ke ID modul ada di `01_PRD.md` §9. Setiap BR di SRS BE mencantumkan ID lamanya bila ada, agar penelusuran ke dokumen 01 tidak putus.
+
+---
+
+## 10. Keputusan Teknis Final (ADR)
+
+> Dikonfirmasi user pada **14 Desember 2026**. Detail lengkap dan alasan ada di `docs/00_TECH_STACK.md` §1 dan `docs/EXECUTION_LOG.md` entri `EXEC-004`.
+
+| ID | Keputusan | Nilai final | Modul SRS yang terdampak |
+|---|---|---|---|
+| TS-01 | Stack Next.js | Next.js 16 App Router + React 19 + TS strict | Seluruh modul |
+| TS-02 | Autentikasi | Session cookie custom di `lib/auth/session.ts` (`crypto.scrypt`, nol library) | `AUTH` |
+| TS-03 | PostgreSQL | Supabase (free tier) - **diubah 15 Des 2026**, lihat `CC-05` | Seluruh modul |
+| TS-04 | LLM | aerolink `https://cgapi.aerolink.lat/v1` · `gpt-6-luna` → fallback `gpt-6.1-terra` | `OPS`, `PROF`, `JOB`, `PLAN`, `INT`, `EVAL`, `REP`, `CAR` |
+| TS-05 | UI kit | HeroUI v3 | Seluruh SRS FE |
+| TS-06 | Library ikon | `iconoir-react` | Seluruh SRS FE |
+| TS-07 | Validasi | Zod | Seluruh SRS BE |
+| TS-08 | Ekstraksi dokumen | `unpdf` (PDF) + `mammoth` (DOCX) | `DOC` |
+| TS-09 | Pola akses Azure Speech | Route Handler (kunci tidak pernah ke browser) | `SPCH` |
+| TS-10 | Tugas latar | Lazy check saat `GET /api/sessions` + reaper `evaluating` | `INT`, `EVAL` |
+| TS-11 | Test runner | Vitest | `OPS`, `EVAL` (scoring & verification) |
+| TS-12 | Batas token global | 10.000.000 token/hari | `OPS` |
+| TS-13 | Stack suara | STT Groq Whisper → Azure fallback · TTS Azure Neural → Edge fallback · Pronunciation Azure (`en-US`) | `SPCH` |
+
+### Perubahan Kontrak yang Tersimpan di Dokumen Ini
+
+| ID | Perubahan | Dampak |
+|---|---|---|
+| `CC-01` | Batas audio jawaban **10 MB → 4 MB**; client wajib kompresi WebM/Opus | `SRS_SPCH_BE.md` VR-SPCH-001, `SRS_SPCH_FE.md` |
+| `CC-02` | Evaluasi dijalankan asinkron lewat `after()` + reaper (bukan inline blocking) | `SRS_EVAL_BE.md`, `SRS_INT_BE.md`, `SRS_EVAL_FE.md` |
+| `CC-03` | Penyedia STT/TTS/Pronunciation berubah (lihat TS-13) | `SRS_SPCH_BE.md` |
+| `CC-04` | Urutan topik adaptif (bukan statis); bobot per slot ditetapkan di kode — **dikonfirmasi 15 Des 2026** | `SRS_PLAN_BE.md`, `01_PRD.md` §9 |
+| `CC-05` | Penyedia database **Neon → Supabase** (free tier); driver `postgres` (postgres.js) + Drizzle ORM, **bukan** `@supabase/supabase-js`; koneksi lewat Supavisor pooler dengan `prepare: false`. Ditambah tabel ke-18 `rate_limit_buckets` untuk rate limit berbasis database | `00_TECH_STACK.md` TS-03, `SRS_OPS_BE.md`, `SRS_AUTH_BE.md` §8, `02_BATCH_ROADMAP.md` §3.2 |
+| `CC-06` | Field profil `organization`, `period`, `degreeOrMajor`, `selfLevel` menjadi **nullable** (`string \| null`); "tidak diketahui" direpresentasikan `null`, bukan string kosong | `types/profile.ts`, `SRS_PROF_BE.md` §5, `00_CODEBASE.md` §11 |
+
+Status wiring per 15 Des 2026 (`EXEC-007`): **21 API Batch 1 berstatus `Verified`** (sudah diimplementasikan dan diuji gate otomatis terhadap Supabase + LLM live). 22 API sisanya masih `Not wired` karena belum ada implementasi kode - 21 di antaranya milik Batch 2–5, dan `API-AUTH-003` (sandbox `DEMO_JUDGE`) milik Batch 4.

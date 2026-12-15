@@ -40,7 +40,11 @@ Client mengirim jawaban (POST /api/sessions/[sessionId]/turns/[turnNo]/answer + 
 
 ### BR-INT-005: Sesi `abandoned` & Lanjut Lintas Perangkat *(ex BR-16)*
 - Seluruh state sesi (`status`, `current_turn`, `turns`, `answers`) disimpan di PostgreSQL sehingga pengguna dapat melanjutkan sesi `in_progress` dari perangkat lain (`GET /api/sessions/[sessionId]/state`).
-- Sesi `in_progress` yang tidak aktif melebihi ambang waktu ditandai `abandoned` (lihat Open Issues `TS-10`).
+- Sesi `in_progress` yang tidak aktif melebihi ambang **2 jam** sejak `last_activity_at` ditandai `abandoned`.
+- **Mekanisme (TS-10): *lazy check*, bukan cron).** Vercel Cron Hobby hanya berjalan 2×/hari — terlalu kasar untuk ambang 2 jam. Penandaan dilakukan saat `GET /api/sessions` (daftar sesi) dibaca: satu query `UPDATE sessions SET status='abandoned' WHERE user_id = ? AND status='in_progress' AND last_activity_at < now() - interval '2 hours'` dijalan **sebelum** query daftar. Update ini idempotent dan berjalan di dalam transaksi.
+- `GET /api/sessions/[sessionId]/state` juga menjalankan pengecekan yang sama untuk sesi itu saja, supaya pengguna yang langsung membuka tautan sesi lama melihat status `abandoned` yang benar.
+- **Reaper evaluasi (terpisah):** baris `evaluations` yang menggantung pada status `evaluating` dipulihkan oleh reaper yang dipicu polling `GET /api/answers/[answerId]/evaluation` (lihat `SRS_EVAL_BE.md` BR-EVAL-007).
+- `last_activity_at` diperbarui pada setiap `POST .../answer`, `GET .../state`, dan `POST .../hint`.
 
 ### BR-INT-006: Laporan Parsial *(ex BR-17)*
 - Pengguna dapat menghentikan sesi lebih awal (`POST /api/sessions/[sessionId]/stop`). Jika terdapat **≥ 1 jawaban**, status berubah menjadi `partial` dan laporan parsial dapat dibuat. Jika `0` jawaban, status menjadi `abandoned`.
@@ -131,6 +135,7 @@ Client mengirim jawaban (POST /api/sessions/[sessionId]/turns/[turnNo]/answer + 
 }
 ```
 - **Idempotency:** Jika `idempotencyKey` sama sudah tersimpan pada `(sessionId, turnNo)`, kembalikan hasil yang sama (`200 OK`) tanpa memanggil LLM ulang.
+- **Asinkron (BR-EVAL-007):** respons `201` dikirim **segera** dengan `evaluationStatus = 'pending'`; pekerjaan evaluasi dijalankan di luar jalur request lewat Next.js `after()`. Route handler yang memanggil `after()` wajib menetapkan `maxDuration`.
 - **Error mapping:** `400 VALIDATION_ERROR`, `409 SESSION_STATE_INVALID`, `429 QUOTA_EXCEEDED`, `502 PROVIDER_UNAVAILABLE`.
 
 ### API-INT-004: Kerangka Jawaban dari Fakta CV (Khusus Mode Latihan)
@@ -177,6 +182,7 @@ Client mengirim jawaban (POST /api/sessions/[sessionId]/turns/[turnNo]/answer + 
 types/interview.ts         # InterviewStateDTO, SubmitAnswerRequest, SubmitAnswerResponse, HintDTO
 lib/domain/interview.ts    # validasi panjang jawaban 1..4000, normalisasi delivery.tone
 lib/prompts/interviewer.ts
+lib/sessions/abandon.ts    # markAbandonedSessions(userId) — lazy check 2 jam
 app/api/sessions/[sessionId]/start/route.ts
 app/api/sessions/[sessionId]/state/route.ts
 app/api/sessions/[sessionId]/turns/[turnNo]/answer/route.ts
@@ -187,5 +193,6 @@ app/api/sessions/[sessionId]/stop/route.ts
 ---
 
 ## 8. Open Issues dan `[ISI]`
-1. **`[ISI]` TS-10 (Mekanisme Abandon Sesi):** Belum ditetapkan ambang waktu inaktif (mis. 2 jam / 24 jam) dan apakah ditandai via Vercel Cron atau *lazy check* saat `GET /sessions` dibaca.
+1. **TS-10 (SELESAI):** **Lazy check** saat `GET /api/sessions` (dan `GET .../state`) dengan ambang **2 jam** sejak `last_activity_at`; **bukan** Vercel Cron (Hobby = 2×/hari, terlalu kasar). Reaper `evaluating` dipicu polling `GET /api/answers/[id]/evaluation` bila sudah > 2 menit.
 2. **`[ISI]` F-INT-09 (Tingkat Kesulitan Adaptif):** Fitur `Low` (Batch 5 Stretch); belum masuk kontrak MVP.
+3. **Catatan skema (TERPENUHI):** kolom `sessions.last_activity_at` dan index `(status, last_activity_at)` **sudah ada** di §6 Data Model modul `PLAN` — tidak perlu kolom baru.

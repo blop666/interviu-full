@@ -1,6 +1,6 @@
 # SRS DOC — Backend
 **Modul:** Dokumen (`DOC`) · **Feature PRD:** F-DOC-01—06 · **Versi:** 1.0
-**Implementation Status:** Pending
+**Implementation Status:** Implemented (Batch 1 - `EXEC-006`; verifikasi runtime tertunda karena `DATABASE_URL` belum diisi)
 **SRS FE terkait:** `docs/srs/fe/SRS_DOC_FE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.2 & §9, `00_PROJECT_CONTEXT.md` §5, `00_CODEBASE.md` §4 & §11
 
@@ -32,6 +32,7 @@ Client (POST /api/documents)
 
 ### BR-DOC-002: Batas Input & Jumlah Dokumen *(ex BR-14)*
 - Ukuran berkas maksimal **4 MB** (`4_194_304` bytes).
+- Batas ini **selaras** dengan batas body request Vercel (4,5 MB) dan **sama** dengan batas audio rekaman jawaban (`SRS_SPCH_BE.md` VR-SPCH-001) — satu konstanta untuk seluruh unggahan.
 - Panjang teks hasil ekstraksi atau teks tempel minimal **50 karakter** dan maksimal **60.000 karakter**.
 - Dokumen tambahan (`kind = 'supporting'`) maksimal **3 dokumen per sesi**; CV utama (`kind = 'cv'`) maksimal **1 per sesi**.
 
@@ -115,15 +116,15 @@ Kontrak envelope standar: `ApiSuccess<T>` (`{ data, meta: { requestId } }`) dan 
 
 ## 5. Functional Requirements
 
-### FR-DOC-BE-001: Unggah & Ekstraksi PDF/DOCX/TXT di Memori (Status: Pending)
+### FR-DOC-BE-001: Unggah & Ekstraksi PDF/DOCX/TXT di Memori (Status: Implemented - Batch 1)
 - **Feature:** F-DOC-01, F-DOC-02, F-DOC-05 · **Implements:** `API-DOC-001`
 - **Acceptance:** `AC-DOC-BE-001` — File PDF/DOCX valid ≤ 4 MB diekstrak menjadi teks bersih dan disimpan tanpa file biner; file > 4 MB ditolak `413`; PDF scan/kosong mengembalikan `422 EXTRACTION_FAILED`.
 
-### FR-DOC-BE-002: Fallback Tempel Teks & Dokumen Tambahan (Status: Pending)
+### FR-DOC-BE-002: Fallback Tempel Teks & Dokumen Tambahan (Status: Implemented - Batch 1)
 - **Feature:** F-DOC-03, F-DOC-04 · **Implements:** `API-DOC-001`, `API-DOC-002`
 - **Acceptance:** `AC-DOC-BE-002` — Teks tempel 50–60.000 karakter tersimpan; dokumen `supporting` ke-4 pada sesi yang sama ditolak `409 CONFLICT`.
 
-### FR-DOC-BE-003: Hapus Dokumen Terisolasi (Status: Pending)
+### FR-DOC-BE-003: Hapus Dokumen Terisolasi (Status: Implemented - Batch 1)
 - **Feature:** F-DOC-06 · **Implements:** `API-DOC-003`
 - **Acceptance:** `AC-DOC-BE-003` — Pengguna hanya dapat menghapus dokumen miliknya; akses milik pengguna lain mengembalikan `404`.
 
@@ -142,10 +143,14 @@ Kontrak envelope standar: `ApiSuccess<T>` (`{ data, meta: { requestId } }`) dan 
 ```text
 types/document.ts          # DocumentDTO, CreateDocumentPasteRequest
 lib/domain/document.ts     # validasi file MIME/magic bytes, batas 4MB & 60k char
-lib/documents/extractor.ts # extractTextFromBuffer(buffer, mime)
+lib/documents/extractor.ts # extractTextFromBuffer(buffer, mime) — PDF: unpdf, DOCX: mammoth, TXT: decode UTF-8
+lib/documents/pdf.ts       # extractPdfText() via unpdf
+lib/documents/docx.ts      # extractDocxText() via mammoth
 app/api/documents/route.ts
 app/api/documents/[documentId]/route.ts
 ```
+
+> **TS-08 (SELESAI):** `unpdf` untuk PDF dan `mammoth` untuk DOCX — keduanya **pure JS tanpa native binding**, sehingga aman di runtime Vercel serverless (tidak butuh `node-canvas`/binding native). `pdf-parse` **ditolak** karena bergantung pada binding native pada versi lama.
 
 ---
 
@@ -155,3 +160,6 @@ app/api/documents/[documentId]/route.ts
   - [ ] Tidak ada `fs.writeFile` untuk berkas unggahan user.
   - [ ] Unit test `lib/domain/document.ts` untuk batas ukuran, karakter, dan magic bytes.
 - **`[ISI]` TS-08 (Library Ekstraksi PDF/DOCX):** Pilihan final package (mis. `unpdf` / `pdf-parse` untuk PDF dan `mammoth` untuk DOCX) agar kompatibel dengan runtime Vercel serverless.
+- **TS-08 (SELESAI):** **`unpdf`** (PDF) + **`mammoth`** (DOCX). Keduanya pure JS → aman di Vercel serverless tanpa binding native. Pemeriksaan magic bytes tetap wajib sebelum memanggil parser (pertahanan lapis pertama terhadap file berbahaya).
+- **`[ISI]` Batas karakter PDF hasil ekstraksi:** `unpdf` mengembalikan teks per halaman; perlu Putusan apakah `extracted_text` digabung dengan pemisah `\n\n` atau spasi — memengaruhi konsistensi `char_count` dan verifikasi kutipan. **Belum dikunci.**
+- **`[ISI]` Timeout ekstraksi:** `API-DOC-001` menetapkan timeout 10.000 ms. `mammoth` pada DOCX besar (≤ 4 MB) dapat melampaui itu pada instance Vercel cold start. Perlu diukur saat implementasi.

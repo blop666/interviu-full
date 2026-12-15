@@ -44,7 +44,7 @@ Pelajar SMK dan lulusan baru di Indonesia yang menarget magang atau kerja di per
 - **Pre-existing code:** `[ISI — tidak ada / sebutkan]`.
 - **Pustaka pihak ketiga yang sudah diputuskan:** `robot-heads` (maskot, lisensi MIT). Atribusi wajib dicantumkan di README, halaman Privasi & Cara Kerja, dan proposal.
 - **Referensi desain (bukan salinan):** template 8B.com **Pipit** (nuansa) dan **Saylo** (struktur panel bahasa), keduanya gratis berlisensi MIT. Hasil akhir harus orisinal; jangan menyalin markup, copy, atau aset.
-- **Pemakaian AI di produk:** LLM (penyedia `[ISI]`), Azure AI Speech, ElevenLabs.
+- **Pemakaian AI di produk:** LLM **aerolink** (`gpt-6-luna` → fallback `gpt-6.1-terra`), STT **Groq Whisper** (fallback Azure AI Speech), TTS **Azure AI Speech Neural** (fallback Edge TTS), Pronunciation Assessment **Azure AI Speech** (`en-US` saja). ElevenLabs tidak dipakai di MVP.
 - **Pemakaian AI saat pengembangan:** agent FE dan BE bekerja dari SRS. Wajib disebut di proposal.
 
 ---
@@ -95,18 +95,20 @@ Daftar/Masuk → Unggah CV (+ lowongan, opsional) → Agent memahami profil dan 
 |---|---|
 | `LEARNER` | Hanya data miliknya sendiri |
 | `DEMO_JUDGE` | Sandbox demo; tidak menyentuh data pengguna nyata |
-| `ADMIN` | `[ISI]` — panel admin di luar cakupan MVP; hanya metadata operasional (log AI, kuota) tanpa isi percakapan |
+| `ADMIN` | Panel admin di luar cakupan MVP; jika dibutuhkan hanya metadata operasional (log AI, kuota) tanpa isi percakapan — tidak ada endpoint admin di MVP |
 | `TEACHER` | P2 / di luar MVP; read-only |
 
 ### Pihak Ketiga
 
 | Pihak | Peran | Status |
 |---|---|---|
-| LLM provider | Perencanaan, pertanyaan, evaluasi, laporan | `[ISI]` — endpoint xKiro belum terverifikasi (RK-01) |
-| Azure AI Speech | STT dan Pronunciation Assessment | Diputuskan |
-| ElevenLabs | TTS pertanyaan interviewer | Diputuskan |
-| Hosting | Vercel | `USULAN` |
-| Database | PostgreSQL | `[ISI — penyedia]` |
+| LLM provider | Perencanaan, pertanyaan, evaluasi, laporan | **Diputuskan** — aerolink `https://cgapi.aerolink.lat/v1` (OpenAI-compatible); `gpt-6-luna` → fallback `gpt-6.1-terra` |
+| Groq (Whisper) | STT (transkrip jawaban) | **Diputuskan** — primer, free tier 8 jam audio/hari |
+| Azure AI Speech | TTS + Pronunciation Assessment + STT fallback | **Diputusan** — free tier 500.000 char TTS/bulan + 5 jam STT/bulan |
+| Edge TTS | TTS fallback tanpa kuota | **Diputuskan** — dipakai hanya saat Azure F0 habis |
+| ElevenLabs | TTS premium opsional | **Ditunda** — free tier hanya 10.000 karakter (≈ 8 sesi); tidak dipakai di MVP |
+| Hosting | Vercel Hobby | **Diputuskan** |
+| Database | PostgreSQL (Supabase) | **Diputuskan** |
 
 ---
 
@@ -161,7 +163,7 @@ lib/domain · lib/scoring · lib/verification   ← logika murni, dapat diuji
         │
 lib/providers/{llm, stt, pronunciation, tts}  ← adapter + kontrak ternormalisasi
         │
-PostgreSQL (Drizzle) · Azure Speech · ElevenLabs · LLM gateway
+        PostgreSQL (Drizzle) · Azure Speech · Groq Whisper · Edge TTS · LLM gateway (aerolink)
 ```
 
 ### Pipeline Wawancara
@@ -174,7 +176,7 @@ CV + lowongan → Ekstraksi profil → Analisis lowongan → Kecocokan
 → ... ulang sampai 6 giliran → Laporan → Pembaruan Catatan Bahasa
 ```
 
-### Komponen AI (USULAN — pemetaan ke ID A1–A7 dok 03 `[ISI]`)
+### Komponen AI (pemetaan ke ID A1–A7 dok 03 belum tersedia — pemetaan internal dipakai)
 
 | Komponen | Tugas | Keluaran |
 |---|---|---|
@@ -200,10 +202,10 @@ Empat interface internal; implementasi vendor hanya hidup di `lib/providers/**`.
 
 | Interface | Implementasi awal | Keluaran ternormalisasi |
 |---|---|---|
-| `LLMProvider` | `[ISI]` | teks atau JSON + token + latency |
-| `SpeechToTextProvider` | Azure AI Speech | transkrip, bahasa, confidence |
-| `PronunciationAssessmentProvider` | Azure AI Speech | skor per kata dan metrik; metrik tak tersedia = `not_available` |
-| `TextToSpeechProvider` | ElevenLabs | audio + opsional `alignment` |
+| `LLMProvider` | aerolink (`gpt-6-luna` → `gpt-6.1-terra`) | teks atau JSON + token + latency |
+| `SpeechToTextProvider` | Groq Whisper (primer) → Azure AI Speech (fallback) | transkrip, bahasa, confidence |
+| `PronunciationAssessmentProvider` | Azure AI Speech (hanya `en-US`) | skor per kata dan metrik; metrik tak tersedia = `not_available` |
+| `TextToSpeechProvider` | Azure AI Speech Neural (primer) → Edge TTS (fallback) | audio + opsional `alignment` |
 
 Fakta provider yang sudah diverifikasi dari dokumentasi resmi:
 - Azure Pronunciation Assessment memberi akurasi, fluency, completeness, dan prosody, dengan detail kata, suku kata, dan fonem. **Prosody hanya tersedia untuk en-US**, jadi Deutsch dan 日本語 menampilkan `not_available`.
@@ -223,11 +225,11 @@ Fakta provider yang sudah diverifikasi dari dokumentasi resmi:
 
 ### Kuota dan Kontrol Biaya (BR-15)
 - Per pengguna per hari (zona WIB): maksimal **3 sesi baru** dan **40 pemanggilan AI**; nilai dapat dikonfigurasi lewat environment.
-- Batas token global harian: `[ISI — sesuai kuota API]`.
+- Batas token global harian: **10.000.000 token** (`QUOTA_GLOBAL_TOKENS_PER_DAY`) ≈ 240 sesi/hari. Batas suara: **28.800 detik/hari** (`QUOTA_GLOBAL_SPEECH_SECONDS_PER_DAY`, selaras free tier Groq) dan **18.000 detik/bulan** (`QUOTA_SPEECH_SECONDS_PER_MONTH`, selaras free tier Azure F0).
 - Kuota habis → tawarkan Sesi Contoh, bukan layar kosong.
 
 ### Pekerjaan Latar
-- Sesi `in_progress` yang tidak aktif ditandai `abandoned` (BR-16). `[ISI]` — ambang waktu dan mekanisme (cron atau penandaan saat dibaca).
+- Sesi `in_progress` yang tidak aktif ditandai `abandoned` (BR-16) lewat **lazy check** saat `GET /api/sessions` dibaca, dengan ambang **2 jam** sejak `last_activity_at` (TS-10). Evaluasi yang menggantung pada status `evaluating` dipulihkan oleh **reaper** yang dipicu polling `GET /api/answers/[id]/evaluation` bila sudah melewati 2 menit.
 - Pembersihan sesi dan data sesuai permintaan hapus pengguna (BR-13).
 
 ### Pemantauan

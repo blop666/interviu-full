@@ -1,0 +1,221 @@
+import { z } from "zod";
+
+import { db } from "@/lib/db";
+import { aiRuns, type AiRunStatus } from "@/lib/db/schema";
+import { env } from "@/lib/env";
+import { HttpError } from "@/lib/http";
+import { callOpenAICompatible } from "@/lib/providers/llm/openai-compatible";
+import { extractJsonPayload } from "@/lib/providers/llm/json";
+import { stubProvider } from "@/lib/providers/llm/stub";
+import type {
+  LLMCallOptions,
+  LLMCallResult,
+  LLMMessage,
+} from "@/lib/providers/llm/types";
+import { consumeAiCallQuota, consumeGlobalTokens } from "@/lib/quota/usage";
+
+const REPAIR_INSTRUCTION =
+  [
+    "PENTING: keluarkan HANYA satu objek JSON valid.",
+    "Jangan menulis markdown fence, penjelasan, atau teks apa pun sebelum/sesudah JSON.",
+    "Isi setiap field dengan informasi yang benar-benar ada pada data; JANGAN mengembalikan objek kosong (semua null / array kosong) - bila sebuah bagian tidak ada, gunakan array kosong pada field itu saja, tetapi field lain tetap harus terisi.",
+    "Pastikan kunci JSON persis sama dengan skema keluaran di atas, tanpa menambah atau mengubah nama kunci.",
+  ].join(" ");
+
+export type StructuredRunOptions<T> = {
+  component: string;
+  system: string;
+  user: string;
+  schema: z.ZodType<T>;
+  userId?: string | null;
+  sessionId?: string | null;
+  maxOutputTokens?: number;
+  /**
+   * Pemeriksaan tambahan DI LUAR skema Zod.
+   *
+   * Zod hanya memastikan "bentuk" data benar. Model kadang mengembalikan
+   * objek yang bentuknya sempurna tetapi isinya kosong (semua `null`,
+   * semua array kosong) - misalnya saat ia gagal membaca CV. Hasil seperti
+   * itu HARUS diperlakukan sebagai keluaran tidak valid agar gateway
+   * mencoba model fallback, bukan menyimpan profil kosong tanpa suara.
+   */
+  isMeaningful?: (data: T) => boolean;
+};
+
+const EMPTY_OUTPUT = "EMPTY_OUTPUT";
+
+async function callProvider(
+  model: string,
+  options: LLMCallOptions,
+): Promise<LLMCallResult> {
+  if (env.LLM_PROVIDER_MODE === "stub") {
+    return stubProvider.complete(model, options);
+  }
+  return callOpenAICompatible(model, options);
+}
+
+async function logAiRun(params: {
+  userId?: string | null;
+  sessionId?: string | null;
+  component: string;
+  provider: string;
+  model: string;
+  tokensIn: number;
+  tokensOut: number;
+  latencyMs: number;
+  status: AiRunStatus;
+  errorCode?: string | null;
+}): Promise<void> {
+  try {
+    await db.insert(aiRuns).values({
+      userId: params.userId ?? null,
+      sessionId: params.sessionId ?? null,
+      component: params.component,
+      provider: params.provider,
+      model: params.model,
+      tokensIn: params.tokensIn,
+      tokensOut: params.tokensOut,
+      latencyMs: params.latencyMs,
+      status: params.status,
+      errorCode: params.errorCode ?? null,
+    });
+  } catch (error) {
+    console.error("[interviu] gagal menulis ai_runs", {
+      component: params.component,
+      reason: error instanceof Error ? error.message : "unknown",
+    });
+  }
+}
+
+/**
+ * Gerbang satu pintu ke LLM (BR-OPS-004).
+ *
+ * Urutan: cek DEMO_ONLY -> cek kuota AI -> percobaan 1 (model primary) ->
+ * percobaan 2 (model fallback, lebih besar + instruksi perbaikan) ->
+ * bila keduanya gagal: EVALUATION_INVALID_OUTPUT.
+ *
+ * Setiap percobaan menulis satu baris `ai_runs` (metadata saja).
+ */
+export async function runStructuredJson<T>(
+  options: StructuredRunOptions<T>,
+): Promise<T> {
+  if (env.DEMO_ONLY) {
+    throw new HttpError(
+      "PROVIDER_UNAVAILABLE",
+      "Mode demo sedang aktif: layanan AI dinonaktifkan sementara. Silakan gunakan Sesi Contoh.",
+    );
+  }
+
+  if (options.userId) {
+    await consumeAiCallQuota(options.userId);
+  }
+
+  const attempts: Array<{ model: string; repair: boolean }> = [
+    { model: env.LLM_MODEL_PRIMARY, repair: false },
+    { model: env.LLM_MODEL_FALLBACK, repair: true },
+  ];
+
+  for (const attempt of attempts) {
+    const messages: LLMMessage[] = [
+      { role: "system", content: options.system },
+      { role: "user", content: options.user },
+    ];
+
+    if (attempt.repair) {
+      messages[0] = {
+        role: "system",
+        content: `${options.system}\n\n${REPAIR_INSTRUCTION}`,
+      };
+    }
+
+    let result: LLMCallResult;
+    try {
+      result = await callProvider(attempt.model, {
+        component: options.component,
+        messages,
+        json: true,
+        maxOutputTokens: options.maxOutputTokens,
+        userId: options.userId ?? null,
+        sessionId: options.sessionId ?? null,
+      });
+    } catch (error) {
+      await logAiRun({
+        userId: options.userId ?? null,
+        sessionId: options.sessionId ?? null,
+        component: options.component,
+        provider: env.LLM_PROVIDER_MODE === "stub" ? "stub" : "aerolink",
+        model: attempt.model,
+        tokensIn: 0,
+        tokensOut: 0,
+        latencyMs: 0,
+        status: "error",
+        errorCode: "PROVIDER_ERROR",
+      });
+      console.error("[interviu] panggilan LLM gagal", {
+        component: options.component,
+        model: attempt.model,
+        reason: error instanceof Error ? error.message : "unknown",
+      });
+      continue;
+    }
+
+    await consumeGlobalTokens(result.tokensIn + result.tokensOut);
+
+    const payload = extractJsonPayload(result.rawContent);
+    if (payload === undefined) {
+      await logAiRun({
+        userId: options.userId ?? null,
+        sessionId: options.sessionId ?? null,
+        component: options.component,
+        provider: result.provider,
+        model: result.model,
+        tokensIn: result.tokensIn,
+        tokensOut: result.tokensOut,
+        latencyMs: result.latencyMs,
+        status: "invalid_output",
+        errorCode: "NOT_JSON",
+      });
+      continue;
+    }
+
+    const validated = options.schema.safeParse(payload);
+    const meaningful =
+      validated.success &&
+      (options.isMeaningful === undefined || options.isMeaningful(validated.data));
+
+    if (!meaningful) {
+      await logAiRun({
+        userId: options.userId ?? null,
+        sessionId: options.sessionId ?? null,
+        component: options.component,
+        provider: result.provider,
+        model: result.model,
+        tokensIn: result.tokensIn,
+        tokensOut: result.tokensOut,
+        latencyMs: result.latencyMs,
+        status: "invalid_output",
+        errorCode: validated.success ? EMPTY_OUTPUT : "SCHEMA_MISMATCH",
+      });
+      continue;
+    }
+
+    await logAiRun({
+      userId: options.userId ?? null,
+      sessionId: options.sessionId ?? null,
+      component: options.component,
+      provider: result.provider,
+      model: result.model,
+      tokensIn: result.tokensIn,
+      tokensOut: result.tokensOut,
+      latencyMs: result.latencyMs,
+      status: "success",
+    });
+
+    return validated.data;
+  }
+
+  throw new HttpError(
+    "EVALUATION_INVALID_OUTPUT",
+    "Layanan penilaian sedang tidak dapat memproses data ini. Coba lagi sebentar.",
+  );
+}

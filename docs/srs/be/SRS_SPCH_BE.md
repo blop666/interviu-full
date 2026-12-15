@@ -9,17 +9,17 @@
 ## 1. Ringkasan dan Alur (`WF-SPCH-001`)
 
 Modul `SPCH` membungkus seluruh layanan suara di balik kontrak ternormalisasi (`lib/providers/{stt,pronunciation,tts}`):
-- **STT (`SpeechToTextProvider`):** Azure AI Speech untuk `en-US`, `de-DE`, `ja-JP`.
+- **STT (`SpeechToTextProvider`):** **Groq Whisper** (`whisper-large-v3-turbo`) sebagai primer untuk `en-US`, `de-DE`, `ja-JP`; **Azure AI Speech** sebagai fallback.
 - **Pronunciation Assessment (`PronunciationAssessmentProvider`):** Azure AI Speech sebagai pendamping; metrik tidak didukung (mis. `prosody` di `de-DE`/`ja-JP`) dikembalikan sebagai `"not_available"`.
-- **TTS (`TextToSpeechProvider`):** ElevenLabs untuk membacakan pertanyaan interviewer dan tombol `"Dengar contoh"` kata pengucapan.
+- **TTS (`TextToSpeechProvider`):** **Azure AI Speech Neural** sebagai primer untuk membacakan pertanyaan interviewer dan tombol `"Dengar contoh"`; **Edge TTS** sebagai fallback saat kuota Azure habis.
 - **Prinsip privasi keras (`BR-SPCH-004`):** Audio hanya diproses di memori untuk STT/Pronunciation lalu dibuang; **tidak pernah disimpan** ke DB atau object storage.
 
 ```text
 Client (POST /api/speech/transcribe)
   → requireAuth() + consentGranted === true
   → cek ownership sessionId + cek kuota AI/speech (OPS)
-  → validasi audio multipart (format, ukuran ≤ 10 MB)
-  → panggil SpeechToTextProvider (Azure) di memori
+  → validasi audio multipart (format, ukuran ≤ 4 MB; client wajib kompresi WebM/Opus)
+  → panggil SpeechToTextProvider (Groq → fallback Azure) di memori
   → jika assessPronunciation === true:
       - panggil PronunciationAssessmentProvider (Azure)
       - jika targetLang !== 'en-US' → set prosodyStatus = 'not_available'
@@ -31,14 +31,18 @@ Client (POST /api/speech/transcribe)
 
 ## 2. Business Rules
 
-### BR-SPCH-001: Azure untuk STT & Pronunciation *(ex BR-20)*
+### BR-SPCH-001: Groq Whisper untuk STT, Azure untuk Pronunciation *(ex BR-20)*
 - Transkrip suara dan penilaian pengucapan dijalankan via adapter `lib/providers/stt` dan `lib/providers/pronunciation`.
+- **STT primer:** Groq Whisper `whisper-large-v3-turbo` (free tier 8 jam audio/hari, multi-bahasa). **STT fallback:** Azure AI Speech (free tier 5 jam/bulan).
+- **Pronunciation Assessment:** hanya lewat Azure AI Speech, dan hanya untuk `en-US`.
 - `prosody` hanya tersedia untuk `en-US`; untuk `de-DE` dan `ja-JP` wajib mengembalikan `"not_available"`.
 - Kata yang salah dikenali STT (`confidence < 0.65`) tidak boleh otomatis divonis salah ucap.
 
-### BR-SPCH-002: ElevenLabs untuk TTS *(ex BR-21)*
+### BR-SPCH-002: Azure Neural TTS dengan Edge TTS sebagai Fallback *(ex BR-21)*
 - Audio pertanyaan dan `"Dengar contoh"` kata dihasilkan lewat `lib/providers/tts` melalui endpoint server (kunci API tidak pernah dikirim ke browser).
-- Untuk `purpose = 'pronunciation_example'`, gunakan cache memori/HTTP (`Cache-Control: private, max-age=3600`) agar pemutaran ulang kata yang sama tidak membebani kuota ElevenLabs (`RK-NEW-04`).
+- **Primer:** Azure AI Speech Neural — free tier 500.000 karakter/bulan (cukup untuk ± 500 sesi). **Fallback:** Edge TTS (tanpa kuota). ElevenLabs hanya opsional premium dan **tidak dipakai di MVP** (free tier hanya ± 8 sesi).
+- **Voice interviewer** — satu jenis kelamin konsisten lintas bahasa: `en-US-AndrewNeural`, `de-DE-ConradNeural`, `ja-JP-DaichiNeural`. Nada interviewer diturunkan lewat SSML `<prosody rate="-10%" pitch="-2%">` agar tidak terdengar robot.
+- Untuk `purpose = 'pronunciation_example'`, gunakan cache memori/HTTP (`Cache-Control: private, max-age=3600`) agar pemutaran ulang kata yang sama tidak membebani kuota provider (`RK-NEW-04`).
 
 ### BR-SPCH-003: Kontrak Provider Ternormalisasi *(ex BR-23)*
 - Route Handler hanya mengenal interface `SpeechToTextProvider`, `PronunciationAssessmentProvider`, dan `TextToSpeechProvider` (bukan SDK vendor langsung).
@@ -47,15 +51,22 @@ Client (POST /api/speech/transcribe)
 - Buffer audio yang dikirim ke `/api/speech/transcribe` tidak pernah ditulis ke disk, filesystem, storage, atau DB.
 - Bila provider speech gagal atau timeout, kembalikan `502 PROVIDER_UNAVAILABLE` sehingga FE otomatis turun ke mode teks tanpa membatalkan sesi wawancara.
 
+### BR-SPCH-005: Kompresi di Client & Batas 4 MB
+- Batas body request Vercel adalah **4.5 MB**; karena itu rekaman jawaban dibatasi **4 MB** (`4_194_304` bytes) di sisi server.
+- Client **wajib** merekam sebagai `audio/webm;codecs=opus` dengan bitrate ≈ 32 kbps, sehingga rekaman 120 detik ≈ 0,5 MB.
+- Berkas yang melebihi 4 MB ditolak `413 PAYLOAD_TOO_LARGE` dengan pesan yang mengarahkan pengguna ke mode teks (bukan `VALIDATION_ERROR`, agar FE menampilkan copy yang tepat).
+- Rantai fallback STT (Groq → Azure) dan TTS (Azure → Edge) dicoba otomatis sebelum mengembalikan `502`; fallback tidak boleh menggandakan biaya pemanggilan pada kondisi normal.
+
 ---
 
 ## 3. Validation Rules
 
 ### VR-SPCH-001: Upload Audio Jawaban (`/api/speech/transcribe`)
-- Format audio yang diizinkan: `audio/webm`, `audio/ogg`, `audio/wav`, `audio/mp4` (maks **10 MB**, `10_485_760` bytes).
+- Format audio yang diizinkan: `audio/webm` (disarankan `codecs=opus`), `audio/ogg`, `audio/wav`, `audio/mp4` (maks **4 MB**, `4_194_304` bytes).
 - `targetLang`: `'en-US' | 'de-DE' | 'ja-JP'`.
 - `sessionId`: UUID milik `authorizedUserId`.
 - `turnNo`: integer `1..6`.
+- Audio melebihi 4 MB → `413 PAYLOAD_TOO_LARGE` dengan pesan yang menyarankan mode teks.
 
 ### VR-SPCH-002: Request TTS (`/api/speech/tts`)
 - `text`: string trim, **1..1.200 karakter**.
@@ -100,6 +111,7 @@ Client (POST /api/speech/transcribe)
 }
 ```
 - **Error mapping lengkap:** `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `404 NOT_FOUND`, `413 PAYLOAD_TOO_LARGE`, `429 QUOTA_EXCEEDED` / `RATE_LIMITED`, `502 PROVIDER_UNAVAILABLE`.
+- **Rantai fallback STT:** Groq Whisper dicoba lebih dulu; bila gagal/timeout, dicoba Azure AI Speech; bila keduanya gagal → `502 PROVIDER_UNAVAILABLE`.
 - **Timeout:** 15.000 ms.
 
 ### API-SPCH-002: Sintesis Suara Pertanyaan / Contoh Kata (TTS)
@@ -108,6 +120,7 @@ Client (POST /api/speech/transcribe)
 - **Request Body (`TtsRequest`):** `{ "text": "project", "targetLang": "en-US", "purpose": "pronunciation_example" }`
 - **Response (`200 OK`):** Stream binary `audio/mpeg` (dengan header `Cache-Control: private, max-age=3600` untuk `pronunciation_example`).
 - **Error mapping:** `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `429 RATE_LIMITED`, `502 PROVIDER_UNAVAILABLE`.
+- **Rantai fallback TTS:** Azure AI Speech Neural dicoba lebih dulu; bila gagal/timeout, dicoba Edge TTS; bila keduanya gagal → `502 PROVIDER_UNAVAILABLE` (pertanyaan tetap tampil sebagai teks di FE).
 
 ---
 
@@ -148,6 +161,8 @@ app/api/speech/tts/route.ts
 - **Edge Cases:** Audio hening tanpa ucapan (STT mengembalikan transkrip kosong → `400 VALIDATION_ERROR` `"Suara tidak terdengar, silakan ulangi atau ketik teks"`), `DEMO_ONLY=true` membuat TTS/STT mengembalikan `502 PROVIDER_UNAVAILABLE` agar tidak memakan biaya.
 - **Checklist Implementasi:**
   - [ ] Tidak ada `ELEVENLABS_API_KEY` atau `AZURE_SPEECH_KEY` yang dikirim ke client.
-- **`[ISI]` TS-09 (Pola Akses Azure Speech):** Menggunakan Route Handler (`API-SPCH-001`) agar kunci permanen tetap di server.
+- **TS-09 (Pola Akses Azure Speech):** **SELESAI** — Route Handler (`API-SPCH-001`) agar kunci permanen tetap di server.
+- **`[ISI]` Paket Edge TTS (fallback TTS):** Endpoint Edge TTS bersifat *unofficial* (protokol reverse-engineered). Bila dipakai, package baru wajib dicatat di `docs/EXECUTION_LOG.md` beserta alasannya (aturan allowlist `00_TECH_STACK.md` §3). Alternatif resmi: ElevenLabs (berbayar) atau menaikkan kuota Azure.
+- **`[ISI]` Stabilitas free tier:** kuota Groq (8 jam/hari) dan Azure F0 (5 jam/bulan) dapat berubah sewaktu-waktu; `QUOTA_GLOBAL_SPEECH_SECONDS_PER_DAY` dan `QUOTA_SPEECH_SECONDS_PER_MONTH` wajib diverifikasi ulang setiap kali provider diganti.
 - **`[ISI]` Uji Golden Set Ucapan Bebas (`01_PRD.md` §4):** Memastikan `completeness` tidak menyesatkan pada ucapan bebas.
 - **`[ISI]` F-SPCH-08 (Timestamp TTS):** Berprioritas `Low` (Batch 5 Stretch).

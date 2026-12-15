@@ -1,6 +1,6 @@
 # SRS JOB — Backend
 **Modul:** Lowongan (`JOB`) · **Feature PRD:** F-JOB-01—05 · **Versi:** 1.0
-**Implementation Status:** Pending
+**Implementation Status:** Implemented (Batch 1 - `EXEC-006`; verifikasi runtime tertunda karena `DATABASE_URL` + `LLM_API_KEY` belum diisi)
 **SRS FE terkait:** `docs/srs/fe/SRS_JOB_FE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.4 & §9, `00_PROJECT_CONTEXT.md` §5, `00_CODEBASE.md` §4 & §13
 
@@ -33,6 +33,11 @@ Client (POST /api/job-postings)
 - Hanya skema `http:` dan `https:` yang diizinkan (tolak `file:`, `ftp:`, `gopher:`, dll.).
 - Sebelum koneksi dan pada setiap redirect (maks **2 redirect**), resolve DNS (`dns.lookup`) dan **blokir** seluruh alamat loopback (`127.0.0.0/8`, `::1`), privat (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`), link-local (`169.254.0.0/16` termasuk metadata cloud AWS/GCP), dan multicast.
 - Timeout total fetch **8.000 ms**; ukuran respons maksimal **1 MB** (`1_048_576` bytes).
+- **robots.txt (keputusan final):** pemeriksaan **sederhana** — ambil `https://<host>/robots.txt` (timeout 2.000 ms, maks 64 KB, **abaikan** error jaringan apa pun), lalu cari blok yang berlaku untuk `User-agent: *`:
+  - bila blok tersebut memuat `Disallow: /` (setelah normalisasi whitespace dan mengabaikan baris komentar `#`) → **tolak fetch** dengan `422 JOB_FETCH_FAILED`.
+  - selain itu → **boleh** fetch.
+  - **Tidak** ada parser `robots.txt` penuh (tanpa penanganan `Allow`, `Disallow` per-path, `Crawl-delay`, atau wildcard `*`/`$`). Ini disengaja: tujuannya penghormatan dasar, bukan kepatuhan penuh pada RFC 9309.
+  - Bila `robots.txt` tidak ditemukan / timeout / status non-2xx → **boleh** fetch (fail-open).
 
 ### BR-JOB-002: Deteksi Bahasa Lowongan (`F-JOB-04`)
 - Analisis lowongan menghasilkan `detectedLanguage` (`en` | `de` | `ja` | `id` | `other`) dan `suggestedTargetLang` (`en-US` | `de-DE` | `ja-JP` | `null`). Pengguna tetap bebas memilih bahasa target di tahap `PLAN`.
@@ -111,15 +116,15 @@ Kontrak envelope standar: `ApiSuccess<T>` (`{ data, meta: { requestId } }`) dan 
 
 ## 5. Functional Requirements
 
-### FR-JOB-BE-001: Analisis Lowongan dari Teks Tempel (Status: Pending)
+### FR-JOB-BE-001: Analisis Lowongan dari Teks Tempel (Status: Implemented - Batch 1)
 - **Feature:** F-JOB-01 · **Implements:** `API-JOB-001`
 - **Acceptance:** `AC-JOB-BE-001` — Teks 30–30.000 karakter diekstrak menjadi `roleTitle`, `requirements[]`, dan `suggestedTargetLang` yang lolos skema JSON.
 
-### FR-JOB-BE-002: Fetch Link Lowongan Aman SSRF (Status: Pending)
+### FR-JOB-BE-002: Fetch Link Lowongan Aman SSRF (Status: Implemented - Batch 1)
 - **Feature:** F-JOB-02, F-JOB-03 · **Implements:** `API-JOB-001`
 - **Acceptance:** `AC-JOB-BE-002` — URL mengarah ke `127.0.0.1` / `169.254.169.254` / IP privat atau redirect ke IP privat ditolak sebelum koneksi; situs yang gagal dibaca mengembalikan `422 JOB_FETCH_FAILED`.
 
-### FR-JOB-BE-003: Deteksi Bahasa Lowongan (Status: Pending)
+### FR-JOB-BE-003: Deteksi Bahasa Lowongan (Status: Implemented - Batch 1)
 - **Feature:** F-JOB-04 · **Implements:** `API-JOB-001`, `API-JOB-002`
 - **Acceptance:** `AC-JOB-BE-003` — Lowongan berbahasa Jerman/Jepang/Inggris menghasilkan `suggestedTargetLang` yang sesuai (`de-DE`/`ja-JP`/`en-US`).
 
@@ -139,6 +144,7 @@ Kontrak envelope standar: `ApiSuccess<T>` (`{ data, meta: { requestId } }`) dan 
 types/job.ts               # JobPostingDTO, CreateJobPostingRequest
 lib/domain/job.ts          # validasi panjang teks 30..30k & format URL
 lib/security/ssrf.ts       # isSafePublicIp(), safeFetchText() + unit tests
+lib/security/robots.ts     # isDisallowedByRobots(host) — cek User-agent: * + Disallow: / saja
 lib/prompts/analyze-job.ts
 app/api/job-postings/route.ts
 app/api/job-postings/[jobId]/route.ts
@@ -150,4 +156,5 @@ app/api/job-postings/[jobId]/route.ts
 - **Edge Cases:** Redirect berantai > 2 kali (ditolak `422 JOB_FETCH_FAILED`), halaman SPA yang hanya merender `<div id="root"></div>` tanpa teks (terdeteksi teks < 30 char → `422 JOB_FETCH_FAILED`), DNS rebinding dicegah dengan validasi IP hasil resolve sebelum fetch.
 - **Checklist Implementasi:**
   - [ ] Unit test `lib/security/ssrf.ts` mencakup IPv4 privat, IPv6 loopback, dan `169.254.169.254`.
-- **`[ISI]` Robots.txt Policy:** Konfirmasi apakah `safeFetchText` perlu parser `robots.txt` penuh atau cukup cek `User-agent: *` + `Disallow: /` pada domain target.
+  - [ ] Unit test `lib/security/robots.ts` mencakup: `User-agent: *` + `Disallow: /` → ditolak; `Disallow: /admin` saja → **diizinkan**; `robots.txt` 404 → diizinkan (fail-open); baris komentar `#` diabaikan.
+- **Robots.txt Policy (SELESAI):** cukup cek **`User-agent: *` + `Disallow: /`** pada domain target. Parser penuh tidak dipakai. Rasional: fetch hanya dilakukan atas inisiatif pengguna sendiri (1 lowongan per permintaan, rate limit 10/10 menit), dan target adalah halaman lowongan publik — bukan crawler.
