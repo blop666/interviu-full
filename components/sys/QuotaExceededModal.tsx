@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Button, Modal } from "@heroui/react";
-import { Play, WarningTriangle } from "iconoir-react";
+import { Eye, WarningTriangle } from "iconoir-react";
 import { subscribeSystemEvent } from "@/lib/api-client";
 
 export function QuotaExceededModal() {
@@ -50,7 +50,7 @@ export function QuotaExceededModal() {
                 onClick={() => setOpen(false)}
                 className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[var(--color-primary)] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[var(--color-primary-hover)]"
               >
-                <Play className="h-4 w-4" />
+                <Eye className="h-4 w-4" aria-hidden="true" />
                 Lihat Sesi Contoh
               </Link>
             </Modal.Footer>

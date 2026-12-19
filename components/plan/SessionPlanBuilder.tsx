@@ -11,7 +11,7 @@ import {
   Radio,
   RadioGroup,
 } from "@heroui/react";
-import { ArrowRight, Globe, Sparks, WarningTriangle } from "iconoir-react";
+import { TaskList, Translate, WarningTriangle } from "iconoir-react";
 import { useCreateSession, useGeneratePlan } from "@/hooks/use-plan";
 import type { PracticeLevel, SessionPlanDTO } from "@/types/plan";
 import type { InterviewMode, TargetLang } from "@/types/profile";
@@ -121,7 +121,7 @@ export function SessionPlanBuilder({
                       : "border-[var(--color-border)] text-[var(--color-secondary)]"
                   }`}
                 >
-                  <Globe className="h-3.5 w-3.5 shrink-0" />
+              <Translate className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>{opt.label.split(" ")[1]}</span>
                 </Button>
               ))}
@@ -201,7 +201,7 @@ export function SessionPlanBuilder({
             onPress={handleGenerate}
             className="min-h-[44px] w-full rounded-full bg-[var(--color-primary)] text-sm font-medium text-white"
           >
-            <Sparks className="h-4 w-4" />
+            <TaskList className="h-4 w-4" aria-hidden="true" />
             {isBusy
               ? "Menyusun Rencana 6 Topik..."
               : !isProfileConfirmed
@@ -273,7 +273,6 @@ export function SessionPlanBuilder({
             className="mt-5 min-h-[44px] w-full rounded-full bg-[var(--color-primary)] text-sm font-medium text-white"
           >
             <span>Lanjut ke Briefing</span>
-            <ArrowRight className="h-4 w-4" />
           </Button>
         </Card>
       )}

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Card } from "@heroui/react";
-import { Play } from "iconoir-react";
+import { Rewind } from "iconoir-react";
 import type { HomeSummaryDTO } from "@/types/home";
 
 export function ActiveSessionBanner({
@@ -28,7 +28,7 @@ export function ActiveSessionBanner({
           href={`/room/${session.id}`}
           className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[var(--color-primary)] px-5 text-sm font-medium text-white transition-colors hover:bg-[var(--color-primary-hover)]"
         >
-          <Play className="h-4 w-4" />
+          <Rewind className="h-4 w-4" aria-hidden="true" />
           Lanjutkan Wawancara
         </Link>
       </div>

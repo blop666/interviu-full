@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Card } from "@heroui/react";
-import { CheckCircle, Globe, Play, ShieldCheck, Sparks } from "iconoir-react";
+import { Eye, Lock, Microphone, QuoteMessage, Translate } from "iconoir-react";
 import { Wordmark } from "@/components/layout/Wordmark";
 
 const LANGUAGE_CARDS = [
@@ -78,7 +78,7 @@ export default function LandingPage() {
                 href="/contoh"
                 className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-6 text-sm font-medium text-[var(--color-on-surface)] transition-colors hover:bg-[var(--color-surface-mist)]"
               >
-                <Play className="h-4 w-4" />
+                <Eye className="h-4 w-4" aria-hidden="true" />
                 Lihat Sesi Contoh
               </Link>
             </div>
@@ -93,7 +93,7 @@ export default function LandingPage() {
               >
                 <div className="flex items-center justify-between">
                   <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-primary)]">
-                    <Globe className="h-4 w-4" />
+                    <Translate className="h-4 w-4" aria-hidden="true" />
                     {lang.label}
                   </span>
                   <span className="rounded-full bg-[var(--color-surface-mist)] px-2.5 py-0.5 text-xs text-[var(--color-secondary)]">
@@ -118,7 +118,7 @@ export default function LandingPage() {
       <section className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <div className="rounded-2xl bg-[var(--color-cream)] p-6 lg:col-span-5 lg:p-8">
-            <Sparks className="h-6 w-6 text-[var(--color-primary)]" />
+            <QuoteMessage className="h-6 w-6 text-[var(--color-primary)]" aria-hidden="true" />
             <h2 className="mt-4 font-serif-display text-2xl text-[var(--color-on-surface)]">
               Umpan balik yang jujur dan bisa diverifikasi.
             </h2>
@@ -131,7 +131,7 @@ export default function LandingPage() {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-7">
             <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
-              <CheckCircle className="h-5 w-5 text-[var(--color-primary)]" />
+              <Microphone className="h-5 w-5 text-[var(--color-primary)]" aria-hidden="true" />
               <h3 className="mt-3 text-base font-semibold text-[var(--color-on-surface)]">
                 Mode Simulasi &amp; Latihan
               </h3>
@@ -142,7 +142,7 @@ export default function LandingPage() {
             </Card>
 
             <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
-              <ShieldCheck className="h-5 w-5 text-[var(--color-primary)]" />
+              <Lock className="h-5 w-5 text-[var(--color-primary)]" aria-hidden="true" />
               <h3 className="mt-3 text-base font-semibold text-[var(--color-on-surface)]">
                 Privasi Terkendali
               </h3>

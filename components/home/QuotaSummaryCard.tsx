@@ -1,70 +1,50 @@
 "use client";
 
-import type { CSSProperties } from "react";
-import { Card, Label, ProgressBar } from "@heroui/react";
-import { Timer } from "iconoir-react";
+import UsageMeter from "@/components/ui/usage-meter";
 import type { HomeSummaryDTO } from "@/types/home";
 
 export function QuotaSummaryCard({ quota }: { quota: HomeSummaryDTO["quota"] }) {
   const exhausted = quota.sessionsUsed >= quota.sessionsLimit;
 
   return (
-    <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-medium text-[var(--color-secondary)]">
-            Kuota Sesi Hari Ini (WIB)
-          </p>
-          <p className="mt-2 font-serif-display text-2xl text-[var(--color-on-surface)] tabular-nums">
-            {quota.sessionsUsed} / {quota.sessionsLimit} sesi
-          </p>
+    <div className="surface-shell p-2.5 sm:p-3">
+      <div className="surface-inner-card p-3.5 sm:p-4">
+        <UsageMeter
+          label="Kuota hari ini (WIB)"
+          limit={quota.sessionsLimit}
+          unit="sesi"
+          decimals={0}
+          segments={[
+            {
+              id: "sessions",
+              label: "Sesi terpakai",
+              value: quota.sessionsUsed,
+            },
+          ]}
+          freeLabel="Sisa sesi"
+          overLabel="Melebihi batas"
+          nearLabel="Hampir habis"
+          freeBadgeSuffix="tersisa"
+          overBadgeSuffix="melebihi"
+          captionOfLabel="dari"
+          captionUsedSuffix="terpakai"
+          captionFreeSuffix="tersisa"
+          captionOverSuffix="melebihi batas"
+        />
+
+        <div className="mt-2.5 flex items-center justify-between border-t border-[var(--color-border-subtle)] pt-2 text-xs">
+          <span className="font-medium text-[var(--color-secondary)]">Panggilan AI hari ini</span>
+          <span className="font-semibold text-[var(--color-on-surface)] tabular-nums">
+            {quota.aiCallsUsed} / {quota.aiCallsLimit}
+          </span>
         </div>
-        <Timer className="h-5 w-5 shrink-0 text-[var(--color-primary)]" />
+
+        {exhausted && (
+          <p className="mt-2 text-xs font-medium text-[var(--color-on-surface)]">
+            Kuota sesi hari ini habis. Gunakan Sesi Contoh untuk tetap berlatih.
+          </p>
+        )}
       </div>
-
-      <ProgressBar
-        aria-label="Sesi terpakai hari ini"
-        className="mt-4"
-        style={
-          {
-            "--progress-bar-fill": exhausted
-              ? "var(--danger)"
-              : "var(--color-primary)",
-          } as CSSProperties
-        }
-        color="accent"
-        value={quota.sessionsUsed}
-        maxValue={quota.sessionsLimit}
-      >
-        <Label className="text-xs text-[var(--color-secondary)]">
-          Sesi terpakai · {quota.sessionsUsed} dari {quota.sessionsLimit}
-        </Label>
-        <ProgressBar.Track>
-          <ProgressBar.Fill />
-        </ProgressBar.Track>
-      </ProgressBar>
-
-      <ProgressBar
-        aria-label="Panggilan AI terpakai hari ini"
-        className="mt-4"
-        style={{ "--progress-bar-fill": "var(--color-secondary)" } as CSSProperties}
-        color="default"
-        value={quota.aiCallsUsed}
-        maxValue={quota.aiCallsLimit}
-      >
-        <Label className="text-xs text-[var(--color-secondary)]">
-          Panggilan AI · {quota.aiCallsUsed} dari {quota.aiCallsLimit}
-        </Label>
-        <ProgressBar.Track>
-          <ProgressBar.Fill />
-        </ProgressBar.Track>
-      </ProgressBar>
-
-      {exhausted && (
-        <p className="mt-4 text-xs font-medium text-[var(--color-on-surface)]">
-          Kuota sesi hari ini habis. Gunakan Sesi Contoh untuk tetap berlatih.
-        </p>
-      )}
-    </Card>
+    </div>
   );
 }

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@heroui/react";
-import { ArrowLeft, ClipboardCheck, Globe, Page, Suitcase } from "iconoir-react";
+import { ArrowLeft, Microscope, Page, Suitcase, Translate } from "iconoir-react";
 import { CvUploadPanel } from "@/components/doc/CvUploadPanel";
 import { SupportingDocsList } from "@/components/doc/SupportingDocsList";
 import { JobInputPanel } from "@/components/job/JobInputPanel";
@@ -29,13 +29,13 @@ const SETUP_STEPS = [
     step: 3,
     title: "Bahasa & Mode",
     subtitle: "Pilih bahasa dan gaya latihan.",
-    icon: Globe,
+    icon: Translate,
   },
   {
     step: 4,
     title: "Penilaian AI",
     subtitle: "Umpan balik Isi & Bahasa.",
-    icon: ClipboardCheck,
+    icon: Microscope,
   },
 ];
 

@@ -4,7 +4,13 @@ import { use, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, Card, Skeleton } from "@heroui/react";
-import { ArrowLeft, CheckCircle, Microphone, Play, WarningTriangle } from "iconoir-react";
+import {
+  ArrowLeft,
+  Check,
+  Microphone,
+  MicrophoneSpeaking,
+  WarningTriangle,
+} from "iconoir-react";
 import { useBriefing } from "@/hooks/use-plan";
 
 export default function BriefingPage({
@@ -109,7 +115,7 @@ export default function BriefingPage({
 
           {micStatus === "ready" && (
             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-800">
-              <CheckCircle className="h-4 w-4" />
+              <Check className="h-4 w-4" aria-hidden="true" />
               Mikrofon siap digunakan.
             </span>
           )}
@@ -137,7 +143,7 @@ export default function BriefingPage({
           onPress={() => router.push(`/room/${sessionId}`)}
           className="min-h-[48px] rounded-full bg-[var(--color-primary)] px-6 text-sm font-medium text-white"
         >
-          <Play className="h-4 w-4" />
+          <MicrophoneSpeaking className="h-4 w-4" aria-hidden="true" />
           Mulai Wawancara
         </Button>
       </div>

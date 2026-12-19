@@ -14,10 +14,31 @@
   --color-secondary: #47457c;
   --color-border: #cbd5e1;
   --color-border-subtle: #e2e8f0;
+  --container-app: 1180px;
+  /* Radius scale (lihat DESIGN.md §3) */
+  --radius-shell: 1.75rem; /* 28px — panel luar */
+  --radius-inner: 1.375rem; /* 22px — panel dalam */
+  --radius-field: 0.75rem; /* 12px — input / field */
+  --radius-modal: 1.25rem; /* 20px — modal / popover */
+  /* Spacing rhythm (lihat DESIGN.md §3) */
+  --space-section: 1.5rem; /* 24px — jarak antar seksi */
+  --space-panel: 1.25rem; /* 20px — gap antar panel dalam grid */
+  --space-inset: 1rem; /* 16px — padding isi panel */
   --shadow-soft: 0 14px 34px -18px rgba(29, 27, 94, 0.35);
+  --surface-panel: color-mix(in oklab, var(--color-surface) 88%, var(--color-surface-tint));
+  --surface-tile-primary: color-mix(in oklab, var(--color-primary) 82%, #000);
+  --surface-tile-deep: var(--color-on-surface);
+  --inset-hairline: inset 0 0 0 1px var(--color-border);
 }
 
+@theme inline {
+  --font-sans: var(--font-sans), system-ui, sans-serif;
+  --font-serif: var(--font-serif), Georgia, serif;
+}
+
+html,
 body {
+  overflow-x: clip;
   background-color: var(--color-background);
   color: var(--color-on-surface);
   font-family: var(--font-sans), system-ui, sans-serif;
@@ -25,6 +46,38 @@ body {
 
 .font-serif-display {
   font-family: var(--font-serif), Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.kpi-number {
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  line-height: 0.95;
+  font-variant-numeric: tabular-nums;
+}
+
+.card-title-sans {
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  color: var(--color-on-surface);
+}
+
+.surface-shell {
+  background: var(--surface-panel);
+  box-shadow: var(--inset-hairline), var(--shadow-soft);
+  border-radius: var(--radius-shell);
+}
+
+.surface-inner-card {
+  background: var(--color-surface);
+  box-shadow: var(--inset-hairline);
+  border-radius: var(--radius-inner);
 }
 
 .font-jp {

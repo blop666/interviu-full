@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
-import { Platypi, Plus_Jakarta_Sans, Noto_Sans_JP } from "next/font/google";
+import { Platypi, Quicksand, Noto_Sans_JP } from "next/font/google";
 import { Providers } from "./providers";
 import "./globals.css";
 
 const platypi = Platypi({
   subsets: ["latin"],
-  weight: ["400", "600"],
+  weight: ["400", "500", "600"],
   variable: "--font-serif",
   display: "swap",
 });
 
-const plusJakarta = Plus_Jakarta_Sans({
+const quicksand = Quicksand({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-sans",
@@ -38,7 +38,7 @@ export default function RootLayout({
   return (
     <html
       lang="id"
-      className={`${platypi.variable} ${plusJakarta.variable} ${notoSansJp.variable}`}
+      className={`${platypi.variable} ${quicksand.variable} ${notoSansJp.variable}`}
     >
       <body className="min-h-screen bg-[var(--color-background)] text-[var(--color-on-surface)] antialiased">
         <Providers>{children}</Providers>

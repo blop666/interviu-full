@@ -41,22 +41,51 @@
 | Peran | Font Family | Bobot | Aturan |
 |---|---|---|---|
 | **Display, Heading (H1–H2), Wordmark** | `Platypi` | `400` (heading), `600` (wordmark) | *Sentence case*, `letter-spacing: -0.02em`, `line-height: 1.1`. Dilarang all-caps dengan tracking lebar. |
-| **Body, UI, Tombol, Label, Form** | `Plus Jakarta Sans` / `DM Sans` *(padanan web-font resmi Google Fonts terdekat dari Miranda Sans)* | `400`, `500`, `600` | `line-height: 1.55`. Angka statistik, skor, bobot, dan timer **wajib** memakai `tabular-nums`. |
+| **Body, UI, Tombol, Label, Form** | `Quicksand` | `400`, `500`, `600`, `700` | `line-height: 1.55`. Angka statistik, skor, bobot, dan timer **wajib** memakai `tabular-nums`. |
 | **Teks Bahasa Jepang (`ja-JP`)** | `Noto Sans JP` | `400`, `500`, `700` | Wajib dimuat via `next/font/google` agar huruf kanji/kana pada briefing, pertanyaan, dan Sesi Contoh terbaca tajam. |
 
 ---
 
 ## 3. Bentuk, Radius & Elevasi
 
-- **Radius App (`(app)/**`):** Lebih dewasa daripada landing (`00_PROJECT_CONTEXT.md` §14):
-  - Input / Field: `12px` (`rounded-xl`)
-  - Card / Panel App: `16px` (`rounded-2xl`)
-  - Modal / Popover: `16px–20px` (`rounded-2xl`)
-  - Button & Chip: `9999px` (`rounded-full`)
-- **Radius Landing (`/`):**
-  - Hero / Showcase Panel: `24px–32px` (`rounded-3xl`)
-- **Elevasi Tunggal:**
-  - `--shadow-soft: 0 14px 34px -18px rgba(29, 27, 94, 0.35);` (hanya untuk navbar melayang, modal, dan kartu fokus; kartu biasa cukup `border border-[var(--color-border)]`).
+### 3.1 Radius
+
+Token CSS (lihat `app/globals.css`):
+
+| Token CSS | Nilai | Pemakaian | Kelas Tailwind ekuivalen |
+|---|---|---|---|
+| `--radius-shell` | `28px` (`1.75rem`) | Panel luar aplikasi (`surface-shell`) | `rounded-[28px]` |
+| `--radius-inner` | `22px` (`1.375rem`) | Panel dalam aplikasi (`surface-inner-card`) | `rounded-[22px]` |
+| `--radius-field` | `12px` (`0.75rem`) | Input / Field | `rounded-xl` |
+| `--radius-modal` | `20px` (`1.25rem`) | Modal / Popover | `rounded-[20px]` |
+| — | `9999px` | Button & Chip | `rounded-full` |
+
+- **Radius App (`(app)/**`):** `28px` panel luar dan `22px` panel dalam (lebih bulat & matang, selaras `StudyStreakCard`). Radius `rounded-2xl` (`16px`) **hanya** untuk elemen kecil (chip, badge, well, bar).
+- **Radius Landing (`/`):** Hero / Showcase Panel `24px–32px` (`rounded-3xl`).
+
+### 3.2 Spacing
+
+Token CSS (lihat `app/globals.css`):
+
+| Token CSS | Nilai | Pemakaian |
+|---|---|---|
+| `--space-section` | `24px` (`1.5rem`) | Jarak antar seksi halaman (`space-y-6`) |
+| `--space-panel` | `20px` (`1.25rem`) | Gap antar panel dalam satu grid (`gap-5`) |
+| `--space-inset` | `16px` (`1rem`) | Padding isi panel dalam (`p-4`) |
+
+Rhythm antar seksi **tidak boleh seragam**: gunakan `--space-section` untuk batas seksi besar, `--space-panel` untuk gap grid panel, dan jarak lebih rapat (`gap-3`/`gap-3.5`) di dalam satu panel. Seluruh halaman **dilarang** memakai pola `space-y-4` + `grid lg:grid-cols-12` yang sama persis.
+
+### 3.3 Container & Elevasi
+
+- `--container-app: 1180px` (maksimal lebar area konten di `AppShell`)
+- `--shadow-soft: 0 14px 34px -18px rgba(29, 27, 94, 0.35);` (hanya untuk navbar melayang, modal, dan kartu fokus; kartu biasa cukup `border border-[var(--color-border)]`).
+
+### 3.4 Aturan Repetisi Layout
+
+- **Anatomi panel harus bervariasi.** Dilarang memakai ulang kombinasi yang sama (`surface-shell` → `surface-inner-card` → header `card-title-sans` + link aksi kanan) di semua panel. Variasikan lewat: panel tanpa shell, panel dengan chart besar, panel strip, panel daftar, panel gauge tunggal, panel tile berwarna.
+- **Link aksi tidak boleh berpola.** Maksimal satu link aksi berpola panah per halaman. Teks aksi (`Kelola`, `Riwayat`, `Semua`) tanpa ikon panah dekoratif.
+- **Kartu metrik tidak boleh seragam.** Satu baris KPI wajib berisi minimal satu kartu "leader" (lebih lebar, ada sparkline/progress) dan maksimal dua kartu ringkas.
+- **Ikon dekoratif.** Panah, kilau, dan ikon generik AI (`Sparks`) dilarang muncul sebagai hiasan pada tombol/panel.
 
 ---
 
@@ -72,5 +101,6 @@
 
 ## 5. Aturan Browser, Motion & Ikon
 - **Icon Family Lock:** **Hanya** `iconoir-react`. Dilarang meng-import `lucide-react` atau library lain.
+- **Ikon harus semantik, satu ikon satu tujuan.** Ikon yang sama tidak boleh dipakai untuk 2 aksi berbeda lintas halaman. Ikon generik AI (`Sparks`, `Spark`, `CircleSpark`) dilarang sebagai ikon fitur; pakai ikon domain (`LightBulb`, `Brain`, `RobotHead` tidak tersedia → `Brain`). Ikon dekoratif pada tombol/link (mis. `ArrowRight` di setiap CTA) dilarang.
 - **Firefox & Reduced Motion:** Efek *scroll-driven animation* (`animation-timeline: view()`) hanya di Landing Page dan wajib dibungkus `@supports (animation-timeline: view())` + `@media (prefers-reduced-motion: no-preference)`.
 - **Minimal Touch Target:** Semua tombol dan tautan interaktif minimal `44px × 44px` di mobile (`360–414px`).

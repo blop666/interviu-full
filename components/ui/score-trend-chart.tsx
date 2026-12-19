@@ -22,7 +22,7 @@ interface ScoreTrendChartProps {
 }
 
 const DEFAULT_W = 560;
-const CHART_H = 210;
+const CHART_H = 225;
 const PAD = { top: 14, right: 14, bottom: 26, left: 32 };
 const TICKS = [0, 25, 50, 75, 100];
 const TIP_W = 136;

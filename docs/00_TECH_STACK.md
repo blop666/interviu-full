@@ -104,6 +104,9 @@ Hanya package berikut yang boleh dipakai. Package di luar daftar harus dicatat d
 | `robot-heads` | Maskot | Diputuskan |
 | UI kit | Komponen | `[ISI]` TS-05 |
 | Library ikon (satu) | Ikon | `[ISI]` TS-06 |
+| `iconoir-react` | Library ikon (satu) | Dipasang & dipakai (kunci di `DESIGN.md` §5) |
+| `@heroui/react` | UI kit (primer) | Dipasang & dipakai |
+| `recharts` | Chart SVG (line/area/composed) | Dipasang & dipakai sejak `EXEC-022`; belum dicatat di allowlist sebelumnya |
 | Library validasi skema | Boundary validation | `[ISI]` TS-07 |
 | Pustaka ekstraksi PDF dan DOCX | Baca dokumen | `[ISI]` TS-08 |
 | `microsoft-cognitiveservices-speech-sdk` atau REST langsung | Azure Speech | `[ISI]` TS-09 |

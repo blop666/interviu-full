@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Button, Card, Input, Label, Tabs, TextArea, TextField } from "@heroui/react";
-import { CheckCircle, Compass, Suitcase, WarningTriangle } from "iconoir-react";
+import { Check, Compass, Suitcase, WarningTriangle } from "iconoir-react";
 import { useAnalyzeJob } from "@/hooks/use-job-posting";
 import { ApiClientError } from "@/types/api";
 import type { JobPostingDTO } from "@/types/job";
@@ -76,7 +76,7 @@ export function JobInputPanel({ currentJob, onJobAnalyzed }: JobInputPanelProps)
         </div>
         {currentJob && (
           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">
-            <CheckCircle className="h-3.5 w-3.5" />
+            <Check className="h-3.5 w-3.5" aria-hidden="true" />
             Teranalisis
           </span>
         )}

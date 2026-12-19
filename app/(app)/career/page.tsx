@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, Card, Skeleton } from "@heroui/react";
-import { ArrowRight, Compass, Sparks, WarningTriangle } from "iconoir-react";
+import { Compass, LightBulb, WarningTriangle } from "iconoir-react";
 import { useMe } from "@/hooks/use-auth";
 import { useCareerSuggestions } from "@/hooks/use-career";
 import { useAnalyzeJob } from "@/hooks/use-job-posting";
@@ -122,7 +122,7 @@ export default function CareerPage() {
               onPress={handleGenerate}
               className="min-h-[44px] shrink-0 rounded-full bg-[var(--color-primary)] px-5 text-sm font-medium text-white"
             >
-              <Sparks className="h-4 w-4" />
+              <LightBulb className="h-4 w-4" aria-hidden="true" />
               {suggestCareer.isPending ? "Menganalisis CV..." : "Lihat Saran Arah Karier"}
             </Button>
           </Card>
@@ -171,7 +171,6 @@ export default function CareerPage() {
                       <span>
                         {busyId === item.id ? "Menyiapkan Sesi..." : "Latih Posisi Ini"}
                       </span>
-                      <ArrowRight className="h-3.5 w-3.5" />
                     </Button>
                   </Card>
                 ))}

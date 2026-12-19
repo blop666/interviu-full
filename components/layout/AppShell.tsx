@@ -5,33 +5,157 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Button } from "@heroui/react";
 import {
-  ClipboardCheck,
+  Compass,
   Home,
+  InfoCircle,
   LogOut,
   Menu,
-  Play,
+  Microphone,
+  NavArrowRight,
   Plus,
+  Reports,
   Settings,
-  User,
   Xmark,
 } from "iconoir-react";
+import {
+  Sidebar,
+  SidebarFooter,
+  SidebarHeader,
+  SidebarItem,
+  SidebarNav,
+  SidebarSection,
+  SidebarToggle,
+  useSidebar,
+} from "@/components/ui/sidebar";
 import { Wordmark } from "./Wordmark";
-import { useLogout } from "@/hooks/use-auth";
+import { useLogout, useMe } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 
-const RAIL_ITEMS = [
+const WORKSPACE_ITEMS = [
   { href: "/home", label: "Beranda", icon: Home },
-  { href: "/setup", label: "Mulai Latihan", icon: Play },
-  { href: "/career", label: "Arah Karier", icon: User },
-  { href: "/history", label: "Riwayat & Laporan", icon: ClipboardCheck },
+  { href: "/practice", label: "Mulai Latihan", icon: Microphone },
+  { href: "/career", label: "Arah Karier", icon: Compass },
+  { href: "/history", label: "Riwayat & Laporan", icon: Reports },
+];
+
+const SETTINGS_ITEMS = [
   { href: "/settings", label: "Pengaturan", icon: Settings },
 ];
+
+const ALL_NAV_ITEMS = [...WORKSPACE_ITEMS, ...SETTINGS_ITEMS];
+
+function InterviuMark() {
+  const { collapsed } = useSidebar();
+  return (
+    <div className="flex min-w-0 items-center gap-2.5">
+      <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-white/15 font-serif-display text-sm font-semibold text-white">
+        iU
+      </div>
+      {!collapsed && (
+        <span className="truncate font-serif-display text-base font-normal tracking-tight text-white">
+          InterviU
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Motivational info panel shown above the user footer */
+function SidebarMotivationPanel() {
+  const { collapsed } = useSidebar();
+  if (collapsed) return null;
+  return (
+    <div className="mx-2.5 mb-2 rounded-xl bg-[var(--color-primary)]/90 p-3">
+      <div className="flex items-start gap-2">
+        <InfoCircle className="mt-0.5 size-4 shrink-0 text-white/70" aria-hidden="true" />
+        <div className="min-w-0">
+          <p className="text-[12px] font-semibold leading-snug text-white">
+            Terus belajar, raih masa depanmu!
+          </p>
+          <p className="mt-0.5 text-[11px] leading-snug text-white/65">
+            Latihan rutin meningkatkan kepercayaan diri dalam wawancara.
+          </p>
+        </div>
+        <Link
+          href="/practice"
+          aria-label="Mulai latihan"
+          className="ml-auto flex size-6 shrink-0 items-center justify-center rounded-full bg-white/20 text-white transition-colors hover:bg-white/30"
+        >
+          <NavArrowRight className="size-3.5" />
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function SidebarUserFooter({
+  name,
+  email,
+  onLogout,
+  isPending,
+}: {
+  name: string;
+  email: string;
+  onLogout: () => void;
+  isPending: boolean;
+}) {
+  const { collapsed } = useSidebar();
+  const initial = (name.trim().charAt(0) || "P").toUpperCase();
+
+  return (
+    <>
+      <div
+        className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-primary)] text-xs font-semibold text-white"
+        aria-hidden="true"
+      >
+        {initial}
+      </div>
+      {!collapsed && (
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[12.5px] font-medium leading-tight text-white">
+            {name}
+          </div>
+          {email && (
+            <div className="truncate text-[11px] leading-tight text-white/60">
+              {email}
+            </div>
+          )}
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={onLogout}
+        disabled={isPending}
+        title="Keluar"
+        aria-label="Keluar"
+        className="flex size-7 shrink-0 items-center justify-center rounded-lg text-white/70 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-40"
+      >
+        <LogOut className="size-4" />
+      </button>
+    </>
+  );
+}
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { data: meData } = useMe();
   const logout = useLogout();
+
+  const user = meData?.user;
+
+  const isActive = (href: string) => {
+    if (href === "/practice") {
+      return (
+        pathname === "/practice" ||
+        pathname.startsWith("/room") ||
+        pathname.startsWith("/briefing") ||
+        pathname.startsWith("/setup")
+      );
+    }
+    return pathname === href || (href !== "/home" && pathname.startsWith(href));
+  };
 
   const handleLogout = async () => {
     await logout.mutateAsync();
@@ -40,55 +164,58 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen bg-[var(--color-surface-mist)]/60">
-      {/* Desktop Dark Indigo Icon-Rail */}
-      <aside className="hidden w-[72px] shrink-0 flex-col items-center justify-between bg-[var(--color-on-surface)] py-5 text-white lg:flex">
-        <div className="flex flex-col items-center gap-6">
-          <Link
-            href="/home"
-            title="InterviU"
-            aria-label="InterviU Beranda"
-            className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/10 font-serif-display text-lg font-semibold text-white transition-colors hover:bg-white/20"
-          >
-            iU
-          </Link>
+      {/* Desktop Collapsible Indigo Sidebar */}
+      <aside className="sticky top-0 hidden h-screen shrink-0 lg:block">
+        <Sidebar variant="collapsible" width={244} collapsedWidth={68} aria-label="Navigasi utama">
+          <SidebarHeader>
+            <InterviuMark />
+            <SidebarToggle className="ml-auto" />
+          </SidebarHeader>
 
-          <nav aria-label="Navigasi utama" className="flex flex-col items-center gap-2">
-            {RAIL_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const active =
-                pathname === item.href ||
-                (item.href !== "/home" && pathname.startsWith(item.href));
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  title={item.label}
-                  aria-label={item.label}
-                  className={cn(
-                    "flex h-11 w-11 items-center justify-center rounded-xl transition-colors",
-                    active
-                      ? "bg-[var(--color-primary)] text-white shadow-sm"
-                      : "text-white/70 hover:bg-white/10 hover:text-white"
-                  )}
-                >
-                  <Icon className="h-5 w-5" />
-                </Link>
-              );
-            })}
-          </nav>
-        </div>
+          <SidebarNav>
+            <SidebarSection label="Latihan">
+              {WORKSPACE_ITEMS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <SidebarItem
+                    key={item.href}
+                    href={item.href}
+                    icon={<Icon className="size-[18px]" />}
+                    active={isActive(item.href)}
+                  >
+                    {item.label}
+                  </SidebarItem>
+                );
+              })}
+            </SidebarSection>
 
-        <Button
-          type="button"
-          variant="ghost"
-          isIconOnly
-          onPress={handleLogout}
-          isDisabled={logout.isPending}
-          aria-label="Keluar"
-          className="h-11 w-11 rounded-xl text-white/70 hover:bg-white/10 hover:text-white"
-        >
-          <LogOut className="h-5 w-5" />
-        </Button>
+            <SidebarSection label="Akun">
+              {SETTINGS_ITEMS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <SidebarItem
+                    key={item.href}
+                    href={item.href}
+                    icon={<Icon className="size-[18px]" />}
+                    active={isActive(item.href)}
+                  >
+                    {item.label}
+                  </SidebarItem>
+                );
+              })}
+            </SidebarSection>
+          </SidebarNav>
+
+          <SidebarMotivationPanel />
+          <SidebarFooter>
+            <SidebarUserFooter
+              name={user?.name ?? "Peserta"}
+              email={user?.email ?? ""}
+              onLogout={handleLogout}
+              isPending={logout.isPending}
+            />
+          </SidebarFooter>
+        </Sidebar>
       </aside>
 
       {/* Mobile Drawer */}
@@ -115,11 +242,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </Button>
               </div>
               <nav className="space-y-1">
-                {RAIL_ITEMS.map((item) => {
+                {ALL_NAV_ITEMS.map((item) => {
                   const Icon = item.icon;
-                  const active =
-                    pathname === item.href ||
-                    (item.href !== "/home" && pathname.startsWith(item.href));
+                  const active = isActive(item.href);
                   return (
                     <Link
                       key={item.href}
@@ -129,7 +254,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                         "flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-sm font-medium",
                         active
                           ? "bg-[var(--color-primary)] text-white"
-                          : "text-white/75 hover:bg-white/10 hover:text-white"
+                          : "text-white/75 hover:bg-white/10 hover:text-white",
                       )}
                     >
                       <Icon className="h-5 w-5 shrink-0" />
@@ -138,7 +263,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   );
                 })}
                 <Link
-                  href="/setup"
+                  href="/practice"
                   onClick={() => setMobileOpen(false)}
                   className="mt-2 flex min-h-[44px] items-center gap-3 rounded-xl bg-white/10 px-3 text-sm font-medium text-white"
                 >
@@ -177,7 +302,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Button>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">
+        <main className="w-full flex-1 px-4 py-3 sm:px-6">
           {children}
         </main>
       </div>

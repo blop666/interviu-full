@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Card, Tabs } from "@heroui/react";
-import { ArrowLeft, CheckCircle, Play, ShieldCheck, Sparks } from "iconoir-react";
+import { ArrowLeft, Check, Eye, Lock, Notes } from "iconoir-react";
 import { Wordmark } from "@/components/layout/Wordmark";
 import { useSampleSession } from "@/hooks/use-demo";
 import type { TargetLang } from "@/types/profile";
@@ -40,7 +40,7 @@ export default function SampleSessionPage() {
       <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
         <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-tint)]/60 p-4 sm:p-5">
           <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[var(--color-primary)]">
-            <Play className="h-4 w-4" />
+            <Eye className="h-4 w-4" aria-hidden="true" />
             <span>Sesi Contoh Statis (Tanpa Login &amp; Tanpa Panggilan AI)</span>
           </div>
           <h1 className="mt-2 font-serif-display text-2xl text-[var(--color-on-surface)] sm:text-3xl">
@@ -84,7 +84,7 @@ export default function SampleSessionPage() {
 
               <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
                 <div className="flex items-center gap-2 text-[var(--color-primary)]">
-                  <Sparks className="h-4 w-4" />
+                  <Notes className="h-4 w-4" aria-hidden="true" />
                   <h2 className="font-serif-display text-lg text-[var(--color-on-surface)]">
                     Jejak Keputusan Agent
                   </h2>
@@ -143,7 +143,7 @@ export default function SampleSessionPage() {
                     className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3.5 text-xs"
                   >
                     <div className="flex items-center gap-1.5 font-medium text-emerald-800">
-                      <CheckCircle className="h-3.5 w-3.5" />
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
                       Koreksi Terverifikasi
                     </div>
                     <p className={`mt-1.5 text-[var(--color-secondary)] ${isJp ? "font-jp" : ""}`}>
@@ -159,7 +159,7 @@ export default function SampleSessionPage() {
             ))}
 
             <div className="flex items-center gap-2 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-mist)]/50 p-3.5 text-xs text-[var(--color-secondary)]">
-              <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--color-primary)]" />
+                    <Lock className="h-4 w-4 shrink-0 text-[var(--color-primary)]" aria-hidden="true" />
               <span>{sample.report.pronunciationCard.noteId}</span>
             </div>
           </div>

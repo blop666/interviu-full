@@ -29,6 +29,17 @@ let stubSessions: SessionListItemDTO[] = [
     languageScore: 70,
     createdAt: "2026-12-10T09:30:00.000Z",
   },
+  {
+    id: "stub-session-003",
+    targetLang: "en-US",
+    level: "beginner",
+    mode: "practice",
+    status: "completed",
+    currentTurn: 6,
+    contentScore: 68,
+    languageScore: 65,
+    createdAt: "2026-12-09T14:00:00.000Z",
+  },
 ];
 
 const SESSION_PAGE_SIZE = 10;
@@ -44,6 +55,11 @@ export function useHomeSummary(userId: string) {
           activeSession: null,
           scoreTrend: stubSessions
             .filter((s) => s.contentScore !== null && s.languageScore !== null)
+            .slice()
+            .sort(
+              (a, b) =>
+                new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+            )
             .map((s) => ({
               sessionId: s.id,
               date: s.createdAt,

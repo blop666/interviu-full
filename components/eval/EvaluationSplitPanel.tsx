@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button, Card, Modal, ProgressBar, Skeleton, TextArea } from "@heroui/react";
-import { CheckCircle, Refresh, WarningTriangle } from "iconoir-react";
+import { Check, Refresh, WarningTriangle } from "iconoir-react";
 import { CopyButton } from "@/components/ui/copy-button";
 import {
   useAnswerEvaluation,
@@ -144,7 +144,7 @@ export function EvaluationSplitPanel({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1 font-medium text-emerald-800">
-                      <CheckCircle className="h-3.5 w-3.5" />
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
                       Kutipan Terverifikasi
                     </span>
                     <CopyButton value={corr.suggestedFix} />

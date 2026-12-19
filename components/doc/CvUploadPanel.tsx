@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Button, Card, Input, ProgressBar, Tabs, TextArea, TextField, Label } from "@heroui/react";
-import { CheckCircle, Page, Upload, WarningTriangle } from "iconoir-react";
+import { Check, Page, Upload, WarningTriangle } from "iconoir-react";
 import { usePasteDocument, useUploadDocument } from "@/hooks/use-documents";
 import { ApiClientError } from "@/types/api";
 import type { DocumentDTO } from "@/types/document";
@@ -92,7 +92,7 @@ export function CvUploadPanel({ userId, currentCv }: CvUploadPanelProps) {
         </div>
         {currentCv && (
           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">
-            <CheckCircle className="h-3.5 w-3.5" />
+            <Check className="h-3.5 w-3.5" aria-hidden="true" />
             CV siap
           </span>
         )}

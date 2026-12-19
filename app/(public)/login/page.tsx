@@ -4,7 +4,7 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Form, Input, InputGroup, Label, Separator, TextField } from "@heroui/react";
-import { Eye, EyeClosed, Play, WarningTriangle } from "iconoir-react";
+import { Eye, EyeClosed, UserCircle, WarningTriangle } from "iconoir-react";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { useDemoLogin, useLogin } from "@/hooks/use-auth";
 
@@ -138,7 +138,7 @@ function LoginContent() {
           isDisabled={isBusy}
           className="min-h-[44px] w-full rounded-full border-[var(--color-border)] text-sm font-medium text-[var(--color-on-surface)]"
         >
-          <Play className="h-4 w-4" />
+          <UserCircle className="h-4 w-4" aria-hidden="true" />
           {demoLogin.isPending ? "Membuka Sandbox..." : "Coba Akun Demo Juri"}
         </Button>
         <Link

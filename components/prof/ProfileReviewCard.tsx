@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button, Card, Input, Label, Tag, TagGroup, TextArea, TextField } from "@heroui/react";
-import { CheckCircle, Plus, WarningTriangle } from "iconoir-react";
+import { Check, Plus, WarningTriangle } from "iconoir-react";
 import { useUpdateProfile } from "@/hooks/use-profile";
 import type { ProfileDTO } from "@/types/profile";
 
@@ -83,7 +83,7 @@ export function ProfileReviewCard({
               : "border-amber-200 bg-amber-50 text-amber-800"
           }`}
         >
-          <CheckCircle className="h-3.5 w-3.5" />
+          <Check className="h-3.5 w-3.5" aria-hidden="true" />
           {profile.isConfirmed ? "Terkonfirmasi" : "Perlu Konfirmasi"}
         </span>
       </div>

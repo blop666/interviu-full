@@ -13,7 +13,7 @@ import {
   Skeleton,
   TextField,
 } from "@heroui/react";
-import { CheckCircle, Trash, WarningTriangle } from "iconoir-react";
+import { Check, Trash, WarningTriangle } from "iconoir-react";
 import { LanguageNotesManager } from "@/components/prof/LanguageNotesManager";
 import { useMe } from "@/hooks/use-auth";
 import {
@@ -105,7 +105,7 @@ export default function SettingsPage() {
 
         {savedNotice && (
           <div className="mt-3 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-medium text-emerald-800">
-            <CheckCircle className="h-4 w-4" />
+            <Check className="h-4 w-4" aria-hidden="true" />
             <span>Pengaturan berhasil disimpan.</span>
           </div>
         )}
