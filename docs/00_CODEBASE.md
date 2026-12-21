@@ -34,6 +34,7 @@ app/
     page.tsx                  # landing (H1)
     login/  register/         # H12
     contoh/                   # Sesi Contoh
+    orbs/                     # Galeri status agent (noindex)
   (app)/
     home/                     # H13
     setup/                    # H2
@@ -49,15 +50,18 @@ app/
   providers.tsx
 components/
   ui/                         # primitive reusable
-  mascot/                     # satu-satunya tempat mengimpor robot-heads
+  mascot/                     # satu-satunya tempat mengimpor robot-heads & visi-react
   [module]/                   # UI per fitur
 hooks/
   use-[resource].ts           # TanStack Query hooks
   use-audio-level.ts
+  use-live-call.ts           # Mode panggilan Room: mic + VAD + auto transcribe/submit + TTS otomatis
   use-mascot-state.ts
   use-microphone.ts
+  use-speech.ts              # useTranscribeAudio, usePlayTts, useTtsSpeaker
 lib/
   api-client.ts
+  live-audio.ts              # stepVad murni (ambang RMS, potong diam, batas durasi)
   query-client.ts
   query-keys.ts
   env.ts
@@ -81,7 +85,7 @@ scripts/
   llm-smoke.ts
 ```
 
-Aturan: `page.tsx` hanya mengatur komposisi dan layout; logika domain di `lib/`; query dan mutation di `hooks/`; komponen tidak mengakses DB, secret, atau nama vendor. `robot-heads` hanya diimpor dari `components/mascot/`.
+Aturan: `page.tsx` hanya mengatur komposisi dan layout; logika domain di `lib/`; query dan mutation di `hooks/`; komponen tidak mengakses DB, secret, atau nama vendor. `robot-heads` hanya diimpor dari `components/mascot/Mascot.tsx`, `visi-react` hanya dari `components/mascot/VisiMascot.tsx`, `thinking-orbs` hanya dari `components/ui/thinking-orbs.tsx`.
 
 ---
 

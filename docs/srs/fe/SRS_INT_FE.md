@@ -8,22 +8,24 @@
 
 ## 1. Ringkasan dan Layar
 
-Modul `INT` adalah layar inti **Ruang Wawancara** (`/room/[sessionId]`, kode layar `H5`), tempat pengguna melihat pertanyaan interviewer (didampingi Maskot `MASC` + audio TTS `SPCH` bila aktif), melihat **Jejak Keputusan**, mengirim jawaban teks atau suara secara idempotent, meminta **Kerangka Jawaban** di mode Latihan, serta menghentikan sesi lebih awal untuk laporan parsial.
+Modul `INT` adalah layar inti **Ruang Wawancara** (`/room/[sessionId]`, kode layar `H5`). Fase aktifnya berjalan sebagai **panggilan video**: interviewer (Maskot `MASC` + audio TTS `SPCH`) memenuhi layar, mikrofon menyala terus-menerus, jawaban suara terkirim otomatis, dan informasi non-video (pertanyaan, jawaban, pengucapan) muncul dalam satu **panel obrolan di kanan bawah**. Modul ini juga menyediakan jalur **Balas lewat Teks** sebagai cadangan bila mikrofon tidak tersedia.
 
 | Layar | Kode | Rute | Guard Akses | Layout Blueprint |
 |---|---|---|---|---|
-| Ruang Wawancara | H5 | `/room/[sessionId]` | Wajib login + pemilik sesi | App shell `h-screen overflow-hidden flex` (sidebar progres + stage pertanyaan + composer) |
+| Ruang Wawancara | H5 | `/room/[sessionId]` | Wajib login + pemilik sesi | Panggilan layar penuh: panggung interviewer (Visi) + bar kontrol bawah (Mic, Speaker, Akhiri) + panel obrolan kanan bawah |
 
 ### Alur UX Utama
 ```text
 Masuk /room/[sessionId]
   → GET /api/sessions/[sessionId]/state (atau POST /start jika masih draft)
-  → Maskot tampil + TTS membacakan pertanyaan aktif (bila suara aktif)
-  → Pengguna menjawab via VoiceRecorderBar (SPCH) atau ketik langsung di AnswerComposer
-  → Opsional (Mode Latihan): klik "Bantu Kerangka Jawaban" → POST /hint
-  → Klik "Kirim Jawaban" (+ idempotencyKey) → POST /turns/[turnNo]/answer
-  → Mode Latihan: tampilkan panel evaluasi EVAL (polling 3s) | Mode Simulasi: langsung lanjut pertanyaan berikutnya
-  → Setelah giliran 6 selesai → arahkan ke /report/[sessionId]
+  → Briefing singkat → hitung mundur → fase aktif (panggilan)
+  → Mikrofon menyala otomatis; Visi membacakan pertanyaan (TTS), panel obrolan kanan bawah terbuka
+  → Pengguna bicara seperti pada panggilan; panel tetap terbuka untuk melihat jawaban & pengucapan
+  → Diam 1.5 detik / 45 detik maksimum → rekaman dipotong → transkrip dikirim OTOMATIS
+      (POST /api/speech/transcribe → POST /turns/[turnNo]/answer, idempotencyKey)
+  → Visi membacakan pertanyaan berikutnya; panel obrolan menampilkan pertanyaan, jawaban, pengucapan
+  → Mikrofon gagal → banner galat + kolom "Balas lewat Teks" di panel obrolan (sesi tetap berjalan)
+  → Setelah giliran terakhir selesai → arahkan ke /report/[sessionId]
 ```
 
 ---
@@ -36,7 +38,10 @@ Masuk /room/[sessionId]
 | Bubble Tanya–Jawab | `ui-libbrary/cult-ui/.../ui/speech-bubble.tsx` & `ui-libbrary/spectrum-ui/.../cards/chat.tsx` | Adaptasi untuk riwayat giliran interviewer vs jawaban user dengan token `DESIGN.md`. |
 | Panel Samping / Hint | `ui-libbrary/cult-ui/.../ui/floating-panel.tsx` | Gunakan compound `FloatingPanelRoot/Trigger/Content/Form` (tutup Escape) untuk menampilkan `PracticeHintCard` tanpa mengganggu composer. |
 | Kontrol & Dialog | `ui-libbrary/heroui`: `Card`, `ProgressBar`, `Badge`, `Disclosure`, `Button`, `TextArea`, `AlertDialog`, `Alert`, `Skeleton`, `Spinner` | Gunakan compound `<AlertDialog><AlertDialog.Backdrop><AlertDialog.Container><AlertDialog.Dialog>...` HeroUI v3 untuk konfirmasi `StopSessionDialog`. |
+| Tanda Status Agent (Orb) | `components/ui/thinking-orbs.tsx` (`@yogesharc/thinking-orbs`, MIT) | Sphere titik SVG sebagai tanda suara di bawah caption panggung; warna lewat `currentColor` (token `--color-primary`), `prefers-reduced-motion` → diam. Dipetakan dari `MascotAppState`, bukan skor jawaban. |
 | Ikon | `ui-libbrary/iconoir` (`iconoir-react`) | `SendDiagonal`, `Microphone`, `SoundHigh`, `LightBulb`, `Pause`, `NavArrowDown`. |
+| Panel obrolan Ruang Wawancara | `ui-libbrary/heroui`: `Button` (tombol dengarkan) + shell sendiri `components/interview/RoomChatPanel.tsx` | Dialog non-modal di kanan bawah; isi 3 blok: Pertanyaan, Jawaban kita, Pengucapan. Kolom "Balas lewat Teks" hanya tampil saat mikrofon gagal. |
+| Bar kontrol panggilan | `ui-libbrary/heroui`: `Button`, `AlertDialog` | Tombol bulat `size-11` (Mic, Speaker, Akhiri) di atas `border-t` putih; ikon `iconoir-react`. |
 
 ---
 
@@ -56,24 +61,36 @@ Masuk /room/[sessionId]
 - **Aksesibilitas:** `aria-live="polite"` saat pertanyaan baru muncul; kontras tenang dan fokus (`UNIVERSAL_DESIGN_PLAYBOOK.md` §4.4).
 - **Acceptance:** `AC-INT-FE-001` — Membuka URL `/room/[sessionId]` dari perangkat lain memulihkan giliran terakhir dengan tepat.
 
-### FR-INT-FE-002: Composer Jawaban Teks, Draft Lokal & Anti Double-Submit (Status: Pending — Stub BE)
+### FR-INT-FE-002: Mode Panggilan Langsung (Mic Permanen, Auto-Submit) & Jalur Cadangan Teks (Status: Pending — Stub BE)
 - **Feature:** F-INT-04
 - **Memakai API:** `API-INT-003` (`POST /turns/[turnNo]/answer`)
-- **Komponen UI Library:** Adaptasi `prompt-composer` + `TextArea`, `Button`, `Badge`, `Alert`.
+- **Komponen UI Library:** `Button`, `Badge`, `Alert`, `Skeleton`; tidak ada composer di fase aktif.
 - **State UI:**
-  - Wrapper `rounded-2xl` dengan `focus-within` (tanpa kotak outline ganda browser pada `<textarea>`).
-  - Counter karakter `0 / 4.000` (`tabular-nums`). Jika `< 80` karakter, tampilkan helper peringatan lembut (`"Jawaban cukup singkat, yakin ingin mengirim?"`) tanpa memblokir pengiriman.
-  - Draf jawaban disimpan di `localStorage` per `(sessionId, turnNo)` agar aman bila sesi login kedaluwarsa (`SYS`).
-  - Setiap percobaan submit menghasilkan `idempotencyKey` UUID yang sama jika terjadi retry jaringan pada jawaban yang sama; tombol kirim `isDisabled` saat mutation berjalan.
-- **Query/Mutation:** `useSubmitAnswer(sessionId)` (`retry: 0`, invalidate `queryKeys.session(sessionId)` & `queryKeys.turns(sessionId)`).
-- **Acceptance:** `AC-INT-FE-002` — Jawaban > 4.000 karakter dicegah; klik ganda tidak mengirim dua kali; draf aman saat 401.
+  - **Tidak ada tombol "Kirim Jawaban" maupun "Rekam Jawaban".** Mikrofon aktif terus-menerus (`getUserMedia` + `MediaRecorder`).
+  - **Auto-submit:** jenjang diam `1.5 s` atau durasi maksimum `45 s` memotong rekaman → transkrip dikirim otomatis dengan `inputMode: "voice"` + `idempotencyKey` UUID.
+  - Segmen lebih pendek dari `900 ms` dianggap bukan jawaban, diabaikan (tanpa request).
+  - Tombol **Mic** mematikan input (audio dibuang, rekaman tidak dipotong); tombol **Speaker** mematikan TTS otomatis interviewer.
+  - **Cadangan teks:** bila mikrofon ditolak/tidak didukung, banner galat muncul dengan aksi "Balas lewat Teks" → kolom textarea di panel obrolan (`max 4.000` karakter, counter `tabular-nums`) → submit manual → giliran berikutnya tetap dibacakan TTS.
+  - Anti double-submit: satu segmen = satu request; `idempotencyKey` baru dibuat per segmen.
+- **Query/Mutation:** `useSubmitAnswer(sessionId)` (`retry: 0`, invalidate `queryKeys.session(sessionId)` & `queryKeys.turns(sessionId)`); hook live: `hooks/use-live-call.ts`; logika potong-segmen murni: `lib/live-audio.ts` (`stepVad`).
+- **Acceptance:** `AC-INT-FE-002` — Pengguna tidak pernah menekan tombol kirim; jawaban > 4.000 karakter dicegah di jalur teks; mic mati tidak membocorkan audio.
 
 ### FR-INT-FE-003: Kerangka Jawaban (Latihan) & Umpan Balik Langsung (Status: Pending — Stub BE)
 - **Feature:** F-INT-02, F-INT-07
 - **Memakai API:** `API-INT-004` (`POST /turns/[turnNo]/hint`) + polling `EVAL`
-- **Komponen UI Library:** `Button`, `Card`, `Chip`, `Skeleton`, `Alert` (atau `floating-panel`).
-- **State UI:** Tombol `"Bantu Kerangka Jawaban"` hanya muncul di `mode === 'practice'`. Setelah jawaban terkirim di mode Latihan, tampilkan panel evaluasi (`EVAL`) yang melakukan polling hingga `ready` atau `failed`. Di mode Simulasi, panel evaluasi tidak ditampilkan sampai Laporan akhir.
+- **Komponen UI Library:** `Button`, `Chip`, `Skeleton`, `Alert`.
+- **State UI:** Skor aspek + koreksi bahasa hanya tampil di Laporan (`/report/[sessionId]`, `EvaluationSplitPanel`). Di `/room` tidak ada permukaan penilaian — panel obrolan hanya berisi Pertanyaan, Jawaban kita, Pengucapan. Mode Simulasi tidak bocorkan skor/koreksi di tengah wawancara.
 - **Acceptance:** `AC-INT-FE-003` — Mode Simulasi tidak membocorkan skor/koreksi di tengah wawancara.
+
+### FR-INT-FE-005: Panel Obrolan Ruang Wawancara (Status: Pending — Stub BE)
+- **Feature:** F-INT-01, F-INT-07
+- **Komponen UI Library:** `Button` HeroUI v3 (tombol dengarkan), `AlertDialog` (konfirmasi akhiri).
+- **State UI:** Satu panel non-modal di kanan bawah (`components/interview/RoomChatPanel.tsx`), dibuka manual lewat tombol `ChatLines` dan otomatis saat Visi mulai bicara / mikrofon gagal. Isi tiga blok:
+  - *Pertanyaan:* topik + teks pertanyaan (`aria-live="polite"`) + tombol dengarkan.
+  - *Jawaban kita:* jawaban terakhir yang terkirim (suara atau ketik).
+  - *Pengucapan:* skor akurasi per kata (dari `TranscribeResponseDTO.pronunciation`).
+  - *Balas lewat Teks:* textarea cadangan (`max 4.000` karakter) — hanya tampil saat mikrofon gagal.
+- **Acceptance:** `AC-INT-FE-005` — Panggung interviewer tetap kosong dari teks UI; tidak ada pop-up modal di tengah layar.
 
 ### FR-INT-FE-004: Hentikan Sesi Lebih Awal (Status: Pending — Stub BE)
 - **Feature:** F-INT-06
@@ -97,13 +114,14 @@ Masuk /room/[sessionId]
 
 ```text
 app/(app)/room/[sessionId]/page.tsx
+components/ui/thinking-orbs.tsx  # Orb tanda status agent (MIT, currentColor)
 components/interview/
-  InterviewRoomShell.tsx    # App shell h-screen + progres 6 giliran + area chat
-  QuestionStageCard.tsx     # Pertanyaan aktif, tombol putar TTS, Jejak Keputusan
-  AnswerComposer.tsx        # Adaptasi prompt-composer (focus-within, counter, hint, mic)
-  PracticeHintCard.tsx      # Kerangka poin dari fakta CV
-  StopSessionDialog.tsx     # AlertDialog konfirmasi stop
+  RoomChatPanel.tsx         # Panel obrolan kanan bawah (Pertanyaan, Jawaban kita, Pengucapan)
+components/mascot/
+  VisiMascot.tsx            # Interviewer layar penuh (visi-react, size="full")
 hooks/use-interview.ts      # useInterviewState, useStartInterview, useSubmitAnswer, useAnswerHint, useStopSession
+hooks/use-live-call.ts      # Mode panggilan: mic + VAD + auto transcribe/submit + TTS otomatis
+lib/live-audio.ts           # stepVad murni (ambang RMS, potong diam, batas durasi)
 ```
 
 ---
@@ -126,10 +144,15 @@ hooks/use-interview.ts      # useInterviewState, useStartInterview, useSubmitAns
 ---
 
 ## 8. Edge Cases, Checklist & Open Issues (`[ISI]`)
-- **Edge Cases:** Pengguna menekan Enter di `AnswerComposer` (Enter membuat baris baru atau Ctrl+Enter mengirim agar tidak terkirim tak sengaja di mobile); teks panjang/URL di bubble memakai `break-words`.
+- **Edge Cases:**
+  - Mikrofon ditolak saat sesi berjalan → banner galat + jalur "Balas lewat Teks"; giliran tetap dapat dijawab manual.
+  - Pengguna diam > 45 detik di tengah jawaban → segmen dipotong otomatis dan dikirim, sehingga tidak ada jawaban yang menggantung.
+  - Noise latar (> 0,05 RMS) terpotong sebagai jawaban → segmen < 900 ms dibuang, rekaman dilanjutkan.
+  - Pengguna mengunci mikrofon di tengah panggilan → giliran berjalan lewat teks tanpa kehilangan sesi.
 - **Checklist Implementasi:**
-  - [ ] Uji layout `InterviewRoomShell` di 360px dan 1280px (tanpa horizontal scroll).
-  - [ ] Pastikan `AnswerComposer` bebas kotak outline ganda browser.
+  - [ ] Uji layout panggilan di 360px dan 1280px (tanpa horizontal scroll; bar kontrol tidak wrap).
+  - [ ] Pastikan `MediaStream`/`AudioContext` dibersihkan saat keluar dari Room.
+  - [ ] Pastikan tidak ada tombol kirim/rekam di fase aktif.
   - [ ] Seluruh ikon dari `iconoir-react`.
 - **`[ISI]` TS-05 & TS-06:** Menunggu konfirmasi final HeroUI v3 & `iconoir-react`.
 
@@ -163,8 +186,13 @@ export interface InterviewStateDTO {
 | Copy Key | Teks Default (Bahasa Indonesia) |
 |---|---|
 | `int.room.progress` | `"Pertanyaan {current} dari 6"` |
-| `int.composer.placeholder` | `"Tulis jawaban Anda di sini atau gunakan mikrofon..."` |
-| `int.composer.shortWarn` | `"Jawaban cukup singkat (< 80 karakter), yakin ingin mengirim?"` |
+| `int.call.micOn` | `"Matikan Mic"` |
+| `int.call.micOff` | `"Aktifkan Mic"` |
+| `int.call.speakerOn` | `"Matikan Suara Visi"` |
+| `int.call.speakerOff` | `"Aktifkan Suara Visi"` |
+| `int.call.textFallback` | `"Balas lewat Teks"` |
+| `int.call.micDenied` | `"Izin mikrofon ditolak atau mikrofon tidak tersedia."` |
+| `int.composer.placeholder` | `"Ketik jawaban Anda di sini…"` |
 | `int.hint.cta` | `"Bantu Kerangka Jawaban"` |
 | `int.stop.cta` | `"Akhiri Sesi"` |
 
@@ -174,8 +202,8 @@ export interface InterviewStateDTO {
 
 | Breakpoint | Perilaku Layout |
 |---|---|
-| **Mobile (`360–414px`)** | Sidebar progres berubah menjadi header bar ringkas + Maskot `sm` (`72px`) di atas stage pertanyaan; composer sticky di bawah (`pb-safe`). |
-| **Tablet (`768px`)** | Stage & composer terpusat `max-w-3xl mx-auto`. |
-| **Desktop (`1280px+`)** | `h-screen overflow-hidden flex`: panel kiri `w-72` (Maskot + progres 6 topik + Jejak Keputusan), area utama `flex-1 overflow-y-auto` + composer di bawah. |
+| **Mobile (`360–414px`)** | Panggung occupies `100dvh` (tanpa margin shell, `-mx-4 -my-3`); bar atas ringkas (tombol beranda + `Qx/N` + timer); bar kontrol bawah 3 tombol (Mic, Speaker, Akhiri); panel obrolan penuh lebar (`min(360px, 100vw - 2rem)`). |
+| **Tablet (`768px`)** | Panggung `100dvh` penuh; semua tombol kontrol tampil; panel obrolan di kanan bawah (non-modal). |
+| **Desktop (`1280px+`)** | Panggung `100dvh` penuh (`lg:h-[calc(100dvh-1.5rem)]`), Visi `size="full"` = `clamp(200px, min(56vh, 84vw), 560px)`; bar kontrol terpusat di bawah. |
 
 - **Standardisasi Codebase:** Pemanggilan API lewat `lib/api-client.ts`; `queryKeys.turns(sessionId)`; seluruh ikon dari `iconoir-react`.

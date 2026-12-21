@@ -42,7 +42,7 @@ export default function UnderstandPage({
       {isLoading ? (
         <Skeleton className="h-72 w-full rounded-2xl" />
       ) : !profile ? (
-        <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6 text-center">
+          <Card className="card-tinted p-6 text-center">
           <p className="text-sm font-medium text-[var(--color-on-surface)]">
             Profil CV belum tersedia.
           </p>

@@ -14,6 +14,7 @@ const GroupContext = React.createContext<GroupContextValue | null>(null);
 export interface SelectableCardGroupProps {
   label?: string;
   description?: string;
+  "aria-label"?: string;
   value: string | null;
   onChange: (value: string) => void;
   children: React.ReactNode;
@@ -23,6 +24,7 @@ export interface SelectableCardGroupProps {
 export function SelectableCardGroup({
   label,
   description,
+  "aria-label": ariaLabel,
   value,
   onChange,
   children,
@@ -35,6 +37,7 @@ export function SelectableCardGroup({
       <div
         role="radiogroup"
         aria-labelledby={label ? `${groupId}-label` : undefined}
+        aria-label={!label ? ariaLabel : undefined}
         className={cn("space-y-1.5", className)}
       >
         {(label || description) && (
@@ -93,11 +96,11 @@ export function SelectableCard({
       aria-checked={selected}
       onClick={() => ctx.onChange(value)}
       className={cn(
-        "relative flex items-start gap-2.5 rounded-xl border p-2.5 text-left transition-all duration-150",
+        "flex items-start gap-2.5 rounded-2xl p-3 text-left transition-colors duration-150",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]",
         selected
-          ? "border-[var(--color-primary)] bg-[var(--color-surface-tint)]/55 shadow-xs"
-          : "border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-secondary)]/50 hover:bg-[var(--color-surface-mist)]/45",
+          ? "bg-[var(--color-primary)] text-white shadow-xs"
+          : "bg-[var(--color-surface-mist)] hover:bg-[var(--color-surface-tint)]",
         className,
       )}
     >
@@ -106,38 +109,46 @@ export function SelectableCard({
           className={cn(
             "mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg",
             selected
-              ? "bg-[var(--color-primary)] text-white"
-              : "bg-[var(--color-surface-mist)] text-[var(--color-secondary)]",
+              ? "bg-white/20 text-white"
+              : "bg-[var(--color-surface)] text-[var(--color-secondary)]",
           )}
         >
           {icon}
         </span>
       )}
-      <span className="min-w-0 flex-1 pr-5">
-        <span className="block text-xs font-semibold text-[var(--color-on-surface)]">
-          {label}
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center justify-between gap-2">
+          <span
+            className={cn(
+              "text-xs font-semibold",
+              selected ? "text-white" : "text-[var(--color-on-surface)]",
+            )}
+          >
+            {label}
+          </span>
+          <span
+            aria-hidden="true"
+            className={cn(
+              "flex size-4 shrink-0 items-center justify-center rounded-full transition-colors",
+              selected
+                ? "bg-white text-[var(--color-primary)]"
+                : "border border-[var(--color-border)]",
+            )}
+          >
+            {selected && <Check className="h-2.5 w-2.5" aria-hidden="true" />}
+          </span>
         </span>
         {description && (
-          <span className="mt-0.5 block text-[11px] leading-snug text-[var(--color-secondary)]">
+          <span
+            className={cn(
+              "mt-0.5 block text-[11px] leading-snug",
+              selected ? "text-white/80" : "text-[var(--color-secondary)]",
+            )}
+          >
             {description}
           </span>
         )}
         {children}
-      </span>
-      <span
-        aria-hidden="true"
-        className={cn(
-          "absolute top-2.5 right-2.5 flex size-4 items-center justify-center rounded-full transition-opacity",
-          selected
-            ? "text-[var(--color-primary)] opacity-100"
-            : "text-[var(--color-border)] opacity-60",
-        )}
-      >
-        {selected ? (
-          <Check className="h-4 w-4" aria-hidden="true" />
-        ) : (
-          <span className="size-3.5 rounded-full border border-[var(--color-border)]" />
-        )}
       </span>
     </button>
   );

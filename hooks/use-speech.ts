@@ -1,5 +1,6 @@
 "use client";
 
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, USE_STUB_BE } from "@/lib/api-client";
 import type { TargetLang } from "@/types/profile";
@@ -58,4 +59,64 @@ export function usePlayTts() {
       });
     },
   });
+}
+
+/**
+ * Memutar teks sebagai suara dan resolve ketika suara selesai.
+ * Stub BE → fallback `SpeechSynthesis` browser.
+ *
+ * Identitas fungsi dijaga stabil (isi diambil dari ref) supaya efek pemanggil
+ * tidak restart saat render ulang.
+ */
+export function useTtsSpeaker() {
+  const { mutateAsync } = usePlayTts();
+  const requestRef = useRef(mutateAsync);
+  useEffect(() => {
+    requestRef.current = mutateAsync;
+  }, [mutateAsync]);
+  const [isPlaying, setIsPlaying] = useState(false);
+
+  const speak = useCallback(
+    async (text: string, targetLang: TargetLang, purpose: TtsRequest["purpose"]) => {
+      try {
+        const blob = await requestRef.current({ text, targetLang, purpose });
+        if (blob) {
+          const url = URL.createObjectURL(blob);
+          await new Promise<void>((resolve) => {
+            const audio = new Audio(url);
+            const done = () => {
+              setIsPlaying(false);
+              resolve();
+            };
+            audio.onplay = () => setIsPlaying(true);
+            audio.onended = done;
+            audio.onerror = done;
+            void audio.play().catch(done);
+          });
+          URL.revokeObjectURL(url);
+          return;
+        }
+      } catch {
+        // TTS BE gagal → lanjut ke SpeechSynthesis browser.
+      }
+
+      if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+      await new Promise<void>((resolve) => {
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = targetLang;
+        utter.onstart = () => setIsPlaying(true);
+        const done = () => {
+          setIsPlaying(false);
+          resolve();
+        };
+        utter.onend = done;
+        utter.onerror = done;
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(utter);
+      });
+    },
+    [],
+  );
+
+  return { speak, isPlaying };
 }

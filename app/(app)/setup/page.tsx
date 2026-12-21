@@ -72,9 +72,9 @@ export default function SetupPage() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-6 rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface-tint)]/35 p-4 sm:p-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left Dark Indigo Stepper */}
-        <aside className="rounded-2xl bg-[var(--color-on-surface)] p-5 text-white lg:col-span-4 lg:p-6">
+        <aside className="card-indigo p-5 lg:col-span-4 lg:p-6">
           <p className="border-b border-white/15 pb-3 text-[11px] font-semibold tracking-wider text-white/75 uppercase">
             Persiapan Wawancara
           </p>
@@ -106,7 +106,7 @@ export default function SetupPage() {
                   <div className="min-w-0">
                     <p
                       className={`text-sm font-semibold ${
-                        isCurrent ? "text-[#93c5fd]" : "text-white"
+                        isCurrent ? "text-[var(--color-tertiary)]" : "text-white"
                       }`}
                     >
                       {item.title}
@@ -120,7 +120,7 @@ export default function SetupPage() {
         </aside>
 
         {/* Right Single-Step Content */}
-        <section className="flex flex-col justify-between space-y-5 lg:col-span-8 lg:px-2">
+        <section className="card-flat flex flex-col justify-between space-y-5 p-5 sm:p-6 lg:col-span-8">
           {activeStep === 1 ? (
             <div className="space-y-4">
               <div>

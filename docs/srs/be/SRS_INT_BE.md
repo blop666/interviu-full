@@ -1,5 +1,5 @@
 # SRS INT — Backend
-**Modul:** Ruang Wawancara (`INT`) · **Feature PRD:** F-INT-01—09 · **Versi:** 1.0
+**Modul:** Ruang Wawancara (`INT`) · **Feature PRD:** F-INT-01—09 · **Versi:** 1.1
 **Implementation Status:** Pending
 **SRS FE terkait:** `SRS_INT_FE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.6 & §9, `00_PROJECT_CONTEXT.md` §5–6, `00_CODEBASE.md` §4 & §12
@@ -9,6 +9,8 @@
 ## 1. Ringkasan dan Alur (`WF-INT-001`)
 
 Modul `INT` mengorkestrasi jalannya wawancara **6 giliran** (`turns` 1..6), menghasilkan pertanyaan interviewer sesuai rencana & bahasa target, mendukung pertanyaan lanjutan adaptif (`F-INT-03`), menerima jawaban teks/transkrip secara idempotent, memicu evaluasi asinkron (`EVAL`), menyediakan **Kerangka Jawaban** dari fakta CV di mode Latihan (`F-INT-07`), melanjutkan sesi lintas perangkat (`F-INT-05`), serta menghentikan sesi lebih awal untuk laporan parsial (`F-INT-06`).
+
+> **Catatan UI (v1.1 — Mode Panggilan Layar Penuh):** `/room/[sessionId]` kini berjalan sebagai **mode panggilan suara penuh** (`hooks/use-live-call.ts`) dengan 3 tombol kontrol (Mic, Speaker, Akhiri), maskot `VisiMascot` (`visi-react`) + voice orb, dan panel obrolan (`RoomChatPanel`). Alur otomatis per giliran: mikrofon permanen dengan VAD di browser → `POST /api/speech/transcribe` → otomatis kirim jawaban ke `POST /api/sessions/[sessionId]/turns/[turnNo]/answer` (`inputMode: "voice"`) → otomatis putar `nextTurn.questionText` via `POST /api/speech/tts`. Panel Tips/Penilaian/Ringkasan inline tidak lagi ditampilkan di `/room` (hasil evaluasi dibuka di `/report/[sessionId]`), namun BE tetap menjalankan evaluasi asinkron pada setiap submit jawaban agar laporan siap saat sesi berakhir. Endpoint `API-INT-004` (`/hint`) tetap dipertahankan untuk kompatibilitas/mode teks.
 
 ```text
 POST /api/sessions/[sessionId]/start

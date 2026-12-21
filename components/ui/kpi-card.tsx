@@ -65,7 +65,7 @@ export function KpiCard({
   const id = React.useId().replace(/[^a-zA-Z0-9]/g, "");
   const hasSeries = Boolean(series && series.length >= 2);
   const data = hasSeries ? (series as number[]) : [];
-  const c = color ?? ((delta ?? 0) >= 0 ? "#2f29a6" : "#dc2626");
+  const c = color ?? ((delta ?? 0) >= 0 ? "var(--color-primary)" : "var(--color-red-600)");
   const showSparkline = variant === "leader" && hasSeries;
   const W = 120;
   const H = 38;
@@ -80,8 +80,14 @@ export function KpiCard({
     .join(" ");
 
   return (
-    <div className={cn("surface-shell flex flex-col justify-between p-2.5 sm:p-3", className)}>
-      <div className="surface-inner-card flex flex-1 flex-col justify-between gap-2.5 p-3.5 text-[var(--color-on-surface)]">
+    <div
+      className={cn(
+        variant === "compact" ? "card-tinted" : "card-flat",
+        "flex flex-col justify-between p-4 sm:p-5",
+        className,
+      )}
+    >
+      <div className="flex flex-1 flex-col justify-between gap-2.5 text-[var(--color-on-surface)]">
         <div className="flex items-center gap-2 text-[13px] font-semibold tracking-[-0.01em] text-[var(--color-on-surface)]">
           {icon && (
             <span className="flex size-6 items-center justify-center rounded-lg bg-[var(--color-surface-tint)] text-[var(--color-primary)]">
@@ -91,7 +97,7 @@ export function KpiCard({
           <span>{label}</span>
         </div>
 
-        <div className="flex items-end justify-between gap-3 rounded-2xl bg-[var(--color-surface-mist)]/55 p-3 ring-1 ring-[var(--color-border-subtle)]">
+        <div className="flex items-end justify-between gap-3 rounded-2xl bg-[var(--color-surface)]/70 p-3">
           <div className="flex flex-col gap-1">
             <div className="flex items-baseline gap-1">
               <span className="kpi-number text-[30px] text-[var(--color-on-surface)] sm:text-[34px]">

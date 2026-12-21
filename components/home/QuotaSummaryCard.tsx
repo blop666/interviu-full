@@ -7,8 +7,7 @@ export function QuotaSummaryCard({ quota }: { quota: HomeSummaryDTO["quota"] }) 
   const exhausted = quota.sessionsUsed >= quota.sessionsLimit;
 
   return (
-    <div className="surface-shell p-2.5 sm:p-3">
-      <div className="surface-inner-card p-3.5 sm:p-4">
+    <div className="card-glass p-4 sm:p-5">
         <UsageMeter
           label="Kuota hari ini (WIB)"
           limit={quota.sessionsLimit}
@@ -45,6 +44,5 @@ export function QuotaSummaryCard({ quota }: { quota: HomeSummaryDTO["quota"] }) 
           </p>
         )}
       </div>
-    </div>
   );
 }

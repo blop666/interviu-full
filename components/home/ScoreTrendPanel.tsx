@@ -18,7 +18,7 @@ const chartConfig = {
   },
   languageScore: {
     label: "Skor Bahasa",
-    color: "#0ea5e9",
+    color: "var(--color-chart-secondary)",
   },
 } satisfies ChartConfig;
 
@@ -40,7 +40,7 @@ function ScoreCustomTooltip({
   if (!active || !payload?.length) return null;
 
   return (
-    <div className="min-w-[148px] rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-2.5 shadow-md">
+    <div className="min-w-[148px] rounded-xl bg-[var(--color-surface)]/90 p-2.5 shadow-sm">
       <div className="mb-1.5 text-[11px] font-medium text-[var(--color-secondary)]">
         {label}
       </div>
@@ -101,8 +101,8 @@ export function ScoreTrendPanel({
   }));
 
   return (
-    <Card className={`surface-shell flex flex-col border-0 p-2.5 sm:p-3 ${className}`}>
-      <div className="surface-inner-card flex flex-1 flex-col justify-between p-3.5 sm:p-4">
+    <Card className={`card-glass flex flex-col p-4 sm:p-5 ${className}`}>
+      <div className="flex flex-1 flex-col justify-between">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="card-title-sans">Perkembangan Skor</h2>
           <Link

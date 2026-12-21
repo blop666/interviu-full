@@ -98,7 +98,7 @@ export default function SettingsPage() {
         </p>
       </div>
 
-      <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 sm:p-6">
+      <Card className="card-tinted p-5 sm:p-6">
         <h2 className="font-serif-display text-lg text-[var(--color-on-surface)]">
           Identitas &amp; Preferensi Default
         </h2>
@@ -206,7 +206,7 @@ export default function SettingsPage() {
 
       {userId && <LanguageNotesManager userId={userId} />}
 
-      <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 sm:p-6">
+      <Card className="card-cream p-5 sm:p-6">
         <h2 className="font-serif-display text-lg text-[var(--color-on-surface)]">
           Persetujuan Privasi &amp; AI
         </h2>
@@ -226,7 +226,7 @@ export default function SettingsPage() {
       </Card>
 
       {/* Danger Zone */}
-      <Card className="rounded-2xl border border-red-200 bg-red-50/40 p-5 sm:p-6">
+      <Card className="rounded-[28px] border border-red-200 bg-red-50/40 p-5 sm:p-6">
         <h2 className="font-serif-display text-lg text-red-900">
           Zona Berbahaya — Hapus Akun Permanen
         </h2>
@@ -255,7 +255,7 @@ export default function SettingsPage() {
       <Modal isOpen={deleteOpen} onOpenChange={setDeleteOpen}>
         <Modal.Backdrop>
           <Modal.Container>
-            <Modal.Dialog className="mx-4 max-w-md rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
+            <Modal.Dialog className="mx-4 max-w-md card-flat p-6">
               <Modal.CloseTrigger />
               <Modal.Header>
                 <Modal.Heading className="font-serif-display text-lg text-red-800">

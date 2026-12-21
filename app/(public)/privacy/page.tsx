@@ -34,7 +34,7 @@ export default function PrivacyPage() {
           </div>
         </div>
 
-        <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 sm:p-6">
+      <Card className="card-tinted p-5 sm:p-6">
           <h2 className="font-serif-display text-lg text-[var(--color-on-surface)]">
             Data yang Disimpan vs Tidak Disimpan
           </h2>
@@ -61,7 +61,7 @@ export default function PrivacyPage() {
         <Accordion className="space-y-3">
           <Accordion.Item
             id="how-ai-works"
-            className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3"
+            className="card-flat px-5 py-3"
           >
             <Accordion.Heading>
               <Accordion.Trigger className="flex w-full items-center justify-between py-2 text-left text-sm font-semibold text-[var(--color-on-surface)]">
@@ -80,7 +80,7 @@ export default function PrivacyPage() {
 
           <Accordion.Item
             id="attributions"
-            className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3"
+            className="card-flat px-5 py-3"
           >
             <Accordion.Heading>
               <Accordion.Trigger className="flex w-full items-center justify-between py-2 text-left text-sm font-semibold text-[var(--color-on-surface)]">
@@ -93,6 +93,16 @@ export default function PrivacyPage() {
                 <p>
                   • Maskot interaktif menggunakan pustaka{" "}
                   <strong className="text-[var(--color-on-surface)]">robot-heads</strong> (lisensi
+                  MIT).
+                </p>
+                <p>
+                  • Maskot di Ruang Wawancara menggunakan pustaka{" "}
+                  <strong className="text-[var(--color-on-surface)]">visi-react</strong> (lisensi
+                  MIT).
+                </p>
+                <p>
+                  • Tanda status agent di Ruang Wawancara memakai komponen{" "}
+                  <strong className="text-[var(--color-on-surface)]">thinking-orbs</strong> (lisensi
                   MIT).
                 </p>
                 <p>

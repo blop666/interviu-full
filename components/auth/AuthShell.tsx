@@ -24,7 +24,7 @@ export function AuthShell({ title, subtitle, children }: AuthShellProps) {
         </Link>
       </div>
 
-      <Card className="w-full max-w-md rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6 shadow-[var(--shadow-soft)] sm:p-7">
+      <Card className="w-full max-w-md card-flat p-6 shadow-[var(--shadow-soft)] sm:p-7">
         <div className="mb-5">
           <h1 className="font-serif-display text-2xl text-[var(--color-on-surface)]">
             {title}

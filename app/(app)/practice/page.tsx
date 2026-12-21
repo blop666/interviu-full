@@ -8,11 +8,14 @@ import {
   BookStack,
   ChatBubbleTranslate,
   Check,
+  CheckCircle,
   ClockRotateRight,
   DesignPencil,
+  Globe,
   LightBulb,
+  List,
   Microphone,
-  MicrophoneSpeaking,
+  Play,
   Suitcase,
   TextBox,
   Timer,
@@ -35,7 +38,12 @@ import {
 import { useMe } from "@/hooks/use-auth";
 import { useDocuments } from "@/hooks/use-documents";
 import { useHomeSummary, useSessionsHistory } from "@/hooks/use-home";
-import type { SessionListItemDTO } from "@/types/home";
+import {
+  LANG_NAME,
+  STATUS_LABELS,
+  TOTAL_TURNS,
+  formatShortDate,
+} from "@/lib/session-format";
 import type { InterviewMode, TargetLang } from "@/types/profile";
 
 const LANG_OPTIONS: Array<SegmentedControlOption<TargetLang>> = [
@@ -53,6 +61,7 @@ const LANG_OPTIONS: Array<SegmentedControlOption<TargetLang>> = [
     value: "ja-JP",
     label: "日本語",
     sublabel: "(ja-JP)",
+    labelClassName: "font-jp",
   },
 ];
 
@@ -76,32 +85,6 @@ const MODE_OPTIONS: Array<{
   },
 ];
 
-const STATUS_LABELS: Record<SessionListItemDTO["status"], string> = {
-  completed: "Selesai",
-  in_progress: "Berjalan",
-  partial: "Parsial",
-  draft: "Draf",
-  abandoned: "Dibatalkan",
-};
-
-const LANG_NAME: Record<TargetLang, string> = {
-  "en-US": "Wawancara en-US",
-  "de-DE": "Wawancara de-DE",
-  "ja-JP": "Wawancara ja-JP",
-};
-
-const TOTAL_TURNS = 6;
-
-function formatShortDate(iso: string) {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat("id-ID", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(date);
-}
-
 export default function PracticeHubPage() {
   const router = useRouter();
   const { data: meData } = useMe();
@@ -109,6 +92,11 @@ export default function PracticeHubPage() {
 
   const [selectedLang, setSelectedLang] = useState<TargetLang>("en-US");
   const [selectedMode, setSelectedMode] = useState<InterviewMode>("practice");
+
+  const selectedLangLabel =
+    LANG_OPTIONS.find((o) => o.value === selectedLang)?.label ?? selectedLang;
+  const selectedModeLabel =
+    MODE_OPTIONS.find((o) => o.value === selectedMode)?.label ?? selectedMode;
 
   const { data: summary } = useHomeSummary(userId);
   const { data: historyData, isLoading } = useSessionsHistory(userId, {});
@@ -195,114 +183,158 @@ export default function PracticeHubPage() {
   return (
     <div className="space-y-6">
       {/* Top Launcher Band (StudyStreakCard 3-tier shell + deep contrast tile) */}
-      <Card className="surface-shell border-0 p-3 sm:p-3.5">
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:items-stretch">
-          <div className="surface-inner-card flex flex-col gap-4 p-4 sm:flex-row sm:items-start sm:p-5 lg:col-span-8">
-            <div className="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-surface)] shadow-xs">
-              <Mascot state="idle" size="md" />
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-stretch">
+        <div className="card-flat card-glow flex flex-col gap-5 p-5 sm:p-6 lg:col-span-8">
+          <div className="flex items-start gap-4">
+            <div className="flex size-20 shrink-0 items-center justify-center rounded-full bg-[var(--color-surface-tint)]">
+              <Mascot state="idle" size="sm" className="scale-90" showLabel={false} />
             </div>
 
-            <div className="min-w-0 flex-1 space-y-3">
-              <div>
-                <h1 className="font-serif-display text-2xl text-[var(--color-on-surface)] sm:text-3xl">
-                  Latihan Wawancara Baru
-                </h1>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 xl:grid-cols-12 xl:items-end">
-                <div className="space-y-1.5 xl:col-span-6">
-                  <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--color-on-surface)]">
-                    <Translate className="h-3.5 w-3.5 text-[var(--color-primary)]" aria-hidden="true" />
-                    Bahasa
-                  </span>
-                  <SegmentedControlTabs
-                    aria-label="Pilih bahasa wawancara"
-                    options={LANG_OPTIONS}
-                    value={selectedLang}
-                    onValueChange={setSelectedLang}
-                  />
-                </div>
-
-                <div className="xl:col-span-6">
-                  <SelectableCardGroup
-                    label="Mode"
-                    value={selectedMode}
-                    onChange={(val) => setSelectedMode(val as InterviewMode)}
-                  >
-                    {MODE_OPTIONS.map((mode) => (
-                      <SelectableCard
-                        key={mode.value}
-                        value={mode.value}
-                        label={mode.label}
-                        description={mode.description}
-                        icon={
-                          mode.icon === "practice" ? (
-                            <BookStack className="h-3.5 w-3.5" aria-hidden="true" />
-                          ) : (
-                            <Microphone className="h-3.5 w-3.5" aria-hidden="true" />
-                          )
-                        }
-                      />
-                    ))}
-                  </SelectableCardGroup>
-                </div>
-              </div>
+            <div className="min-w-0 flex-1">
+              <span className="text-[11px] font-semibold tracking-[0.14em] text-[var(--color-primary)] uppercase">
+                Sesi baru
+              </span>
+              <h1 className="mt-1 font-serif-display text-2xl text-[var(--color-on-surface)] sm:text-3xl">
+                Latihan Wawancara Baru
+              </h1>
+              <p className="mt-1.5 text-xs leading-relaxed text-[var(--color-secondary)]">
+                Pilih bahasa dan mode latihan, lalu mulai sesi dalam hitungan
+                detik.
+              </p>
             </div>
           </div>
 
-          {/* Right Preparation Deep Indigo Tile (StudyStreakCard contrast tile) */}
-          <div className="flex flex-col justify-between gap-3 rounded-[22px] bg-[var(--surface-tile-deep)] p-4 text-[#eef1f8] sm:p-5 lg:col-span-4">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[13px] font-semibold text-white/80">
+          <div className="space-y-4 border-t border-[var(--color-border-subtle)] pt-4">
+            <div className="space-y-2">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--color-on-surface)]">
+                <Translate className="h-3.5 w-3.5 text-[var(--color-primary)]" aria-hidden="true" />
+                Bahasa
+              </span>
+              <SegmentedControlTabs
+                aria-label="Pilih bahasa wawancara"
+                options={LANG_OPTIONS}
+                value={selectedLang}
+                onValueChange={setSelectedLang}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--color-on-surface)]">
+                <Microphone className="h-3.5 w-3.5 text-[var(--color-primary)]" aria-hidden="true" />
+                Mode
+              </span>
+              <SelectableCardGroup
+                aria-label="Pilih mode latihan"
+                value={selectedMode}
+                onChange={(val) => setSelectedMode(val as InterviewMode)}
+              >
+                {MODE_OPTIONS.map((mode) => (
+                  <SelectableCard
+                    key={mode.value}
+                    value={mode.value}
+                    label={mode.label}
+                    description={mode.description}
+                    icon={
+                      mode.icon === "practice" ? (
+                        <BookStack className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : (
+                        <Microphone className="h-3.5 w-3.5" aria-hidden="true" />
+                      )
+                    }
+                  />
+                ))}
+              </SelectableCardGroup>
+            </div>
+          </div>
+        </div>
+
+        {/* Right Preparation Deep Indigo Tile (StudyStreakCard contrast tile) */}
+        <div
+          className="card-indigo relative flex flex-col justify-between gap-5 overflow-hidden p-5 sm:p-6 lg:col-span-4"
+          style={{
+            backgroundImage:
+              "radial-gradient(120% 95% at 88% -12%, color-mix(in oklab, var(--color-tertiary) 30%, transparent) 0%, transparent 60%), linear-gradient(158deg, color-mix(in oklab, var(--color-primary) 58%, var(--color-on-surface)) 0%, var(--color-on-surface) 100%)",
+          }}
+        >
+
+          <div className="relative space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <span className="inline-flex items-center gap-2 rounded-full bg-white/12 px-3 py-1.5 text-sm font-semibold text-white">
+                <Suitcase className="h-4 w-4" aria-hidden="true" />
                 Persiapan
               </span>
-              <span
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                  hasCv
-                    ? "bg-emerald-400/20 text-emerald-200"
-                    : "bg-white/12 text-white/85"
-                }`}
-              >
-                <Check className="h-3 w-3" aria-hidden="true" />
-                {hasCv ? "CV siap" : "CV opsional"}
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/20 px-2.5 py-1 text-xs font-semibold text-emerald-200">
+                <CheckCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                Siap
               </span>
             </div>
 
-            <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/15 bg-white/8 p-2.5">
-              <div className="flex items-center gap-2.5">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-white/15 text-[var(--color-tertiary)]">
-                  <Suitcase className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <div>
+            <div className="rounded-2xl bg-white/10 p-3.5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
                   <span className="block text-[11px] text-white/70">
                     Target Lowongan
                   </span>
-                  <span className="block text-xs font-semibold text-white">
+                  <span className="block text-sm font-semibold text-white">
                     Profil aktif
                   </span>
                 </div>
+                <span
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                    hasCv
+                      ? "bg-emerald-400/20 text-emerald-200"
+                      : "bg-white/12 text-white/85"
+                  }`}
+                >
+                  <Check className="h-3 w-3" aria-hidden="true" />
+                  {hasCv ? "CV siap" : "CV opsional"}
+                </span>
               </div>
+
               <Link
                 href="/setup"
-                className="inline-flex min-h-[32px] shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 text-[11px] font-semibold text-white transition-colors hover:bg-white/20"
+                className="mt-3 inline-flex min-h-[32px] items-center gap-1.5 rounded-full bg-white/12 px-3 text-[11px] font-semibold text-white transition-colors hover:bg-white/22"
               >
                 <DesignPencil className="h-3 w-3" aria-hidden="true" />
                 Atur CV
               </Link>
             </div>
 
-            <Button
-              type="button"
-              variant="primary"
-              onPress={handleStartInterview}
-              className="min-h-[44px] w-full rounded-full bg-[var(--color-primary)] px-6 text-sm font-semibold text-white shadow-sm hover:bg-[var(--color-primary-hover)]"
-            >
-              <MicrophoneSpeaking className="h-4 w-4" aria-hidden="true" />
-              Mulai Wawancara
-            </Button>
+            <div className="space-y-2.5 border-t border-white/12 pt-3.5">
+              <span className="flex items-center gap-2 text-sm font-semibold text-white">
+                <List className="h-4 w-4 text-white/70" aria-hidden="true" />
+                Ringkasan Sesi
+              </span>
+
+              <div className="flex items-center justify-between gap-3 text-sm">
+                <span className="flex items-center gap-2 text-white/70">
+                  <Globe className="h-4 w-4" aria-hidden="true" />
+                  Bahasa
+                </span>
+                <span className="font-semibold text-white">{selectedLangLabel}</span>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 text-sm">
+                <span className="flex items-center gap-2 text-white/70">
+                  <Microphone className="h-4 w-4" aria-hidden="true" />
+                  Mode
+                </span>
+                <span className="font-semibold text-white">{selectedModeLabel}</span>
+              </div>
+            </div>
           </div>
+
+          <Button
+            type="button"
+            variant="primary"
+            onPress={handleStartInterview}
+            className="relative min-h-[46px] w-full rounded-full bg-white px-6 text-sm font-semibold text-[var(--color-primary)] shadow-sm hover:bg-[var(--color-surface-tint)]"
+          >
+            <Play className="h-4 w-4" aria-hidden="true" />
+            Mulai Wawancara
+          </Button>
         </div>
-      </Card>
+      </div>
 
       {/* KPI Strip: 1 leader (Isi, lebar + sparkline) + 2 kartu ringkas (Bahasa, Sesi Selesai) */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-12">
@@ -314,7 +346,7 @@ export default function PracticeHubPage() {
           deltaUnit=""
           caption="dari sesi lalu"
           series={contentSeries.length >= 2 ? contentSeries : undefined}
-          color="#2f29a6"
+          color="var(--color-primary)"
           icon={<TextBox className="h-3.5 w-3.5" aria-hidden="true" />}
           className="lg:col-span-6"
         />
@@ -327,14 +359,14 @@ export default function PracticeHubPage() {
           deltaUnit=""
           caption="dari sesi lalu"
           series={languageSeries.length >= 2 ? languageSeries : undefined}
-          color="#0ea5e9"
+          color="var(--color-chart-secondary)"
           icon={<ChatBubbleTranslate className="h-3.5 w-3.5" aria-hidden="true" />}
           variant="compact"
           className="lg:col-span-3"
         />
 
-        <Card className="surface-shell flex flex-col border-0 p-2.5 sm:p-3 lg:col-span-3">
-          <div className="surface-inner-card flex flex-1 flex-col justify-between gap-2.5 p-3.5">
+        <Card className="card-cream flex flex-col p-4 sm:p-5 lg:col-span-3">
+          <div className="flex flex-1 flex-col justify-between gap-2.5">
             <div className="flex items-center justify-between text-[13px] font-semibold tracking-[-0.01em] text-[var(--color-on-surface)]">
               <span className="flex items-center gap-2">
                 <span className="flex size-6 items-center justify-center rounded-lg bg-[var(--color-surface-tint)] text-[var(--color-primary)]">
@@ -344,7 +376,7 @@ export default function PracticeHubPage() {
               </span>
             </div>
 
-            <div className="rounded-2xl bg-[var(--color-surface-mist)]/55 p-3 ring-1 ring-[var(--color-border-subtle)]">
+            <div className="rounded-2xl bg-[var(--color-surface)]/70 p-3">
               <div className="flex items-center gap-2.5">
                 <span className="kpi-number text-[30px] text-[var(--color-on-surface)] sm:text-[34px]">
                   {completedSessions.length} / {sessions.length}
@@ -415,10 +447,61 @@ export default function PracticeHubPage() {
         </div>
       )}
 
-      {/* Bottom Workspace: Data Table (left 8 cols) + Next Practice Recommendation (right 4 cols) */}
-      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
-        <Card className="surface-shell border-0 p-2.5 sm:p-3 lg:col-span-8">
-          <div className="surface-inner-card overflow-hidden">
+      {/* Next Practice Recommendation: horizontal band (indeks rekomendasi) */}
+      <div
+        className="card-tinted relative flex flex-col gap-4 overflow-hidden p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between"
+        style={{
+          clipPath:
+            "polygon(0 10px, 10px 0, calc(100% - 44px) 0, 100% 44px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px))",
+        }}
+      >
+        <span
+          aria-hidden="true"
+          className="absolute top-0 right-0 h-11 w-11"
+          style={{
+            background:
+              "linear-gradient(225deg, var(--color-tertiary) 0 50%, transparent 50%)",
+          }}
+        />
+        <div className="relative flex items-start gap-3">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[var(--color-surface)]/70 text-[var(--color-primary)]">
+            <LightBulb className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <div>
+            <span className="text-[11px] font-semibold tracking-[0.14em] text-[var(--color-primary)] uppercase">
+              Rekomendasi
+            </span>
+            <h2 className="mt-0.5 text-[16px] font-semibold text-[var(--color-on-surface)]">
+              Latih jawaban STAR
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--color-secondary)]">
+              Perkuat struktur pengalaman kerja agar nilai Isi meningkat.
+            </p>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              <span className="rounded-full bg-[var(--color-surface)]/70 px-2.5 py-0.5 text-[11px] font-medium text-[var(--color-on-surface)]">
+                Behavioral
+              </span>
+              <span className="rounded-full bg-[var(--color-surface)]/70 px-2.5 py-0.5 text-[11px] font-medium text-[var(--color-secondary)]">
+                Menengah
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          onPress={handleStartInterview}
+          className="relative min-h-[40px] w-full shrink-0 rounded-full border-[var(--color-border)] bg-[var(--color-surface)] px-5 text-xs font-semibold text-[var(--color-on-surface)] hover:bg-[var(--color-surface-tint)] lg:w-auto"
+        >
+          Mulai Rekomendasi
+        </Button>
+      </div>
+
+      {/* Bottom Workspace: Data Table (full width) */}
+      <div className="grid grid-cols-1 items-stretch gap-4">
+        <Card className="card-flat overflow-hidden p-0">
+          <div className="flex flex-col">
             <div className="flex items-center justify-between gap-3 border-b border-[var(--color-border-subtle)] px-4 py-3 sm:px-5">
               <div className="flex items-center gap-2.5">
                 <span className="flex size-8 items-center justify-center rounded-xl bg-[var(--color-surface-tint)] text-[var(--color-primary)]">
@@ -448,59 +531,6 @@ export default function PracticeHubPage() {
             )}
           </div>
         </Card>
-
-        {/* Right: Practice Recommendation (folded corner, distinct dari panel shell+inner) */}
-        <div className="relative flex flex-col lg:col-span-4">
-          <div
-            className="surface-inner-card flex flex-1 flex-col justify-between gap-4 p-5 sm:p-6"
-            style={{
-              clipPath:
-                "polygon(0 10px, 10px 0, calc(100% - 44px) 0, 100% 44px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px))",
-            }}
-          >
-            <span
-              aria-hidden="true"
-              className="absolute top-0 right-0 h-11 w-11"
-              style={{
-                background:
-                  "linear-gradient(225deg, var(--color-surface-tint) 0 50%, transparent 50%)",
-              }}
-            />
-            <div className="space-y-3">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--color-primary)]">
-                <LightBulb className="h-4 w-4" aria-hidden="true" />
-                Rekomendasi
-              </span>
-
-              <div>
-                <h3 className="card-title-sans text-[16px]">
-                  Latih jawaban STAR
-                </h3>
-                <p className="mt-1 text-xs leading-relaxed text-[var(--color-secondary)]">
-                  Perkuat struktur pengalaman kerja agar nilai Isi meningkat.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap gap-2 pt-1">
-                <span className="rounded-full bg-[var(--color-surface-mist)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--color-on-surface)]">
-                  Behavioral
-                </span>
-                <span className="rounded-full bg-[var(--color-surface-mist)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--color-secondary)]">
-                  Menengah
-                </span>
-              </div>
-            </div>
-
-            <Button
-              type="button"
-              variant="outline"
-              onPress={handleStartInterview}
-              className="min-h-[40px] w-full rounded-full border-[var(--color-border)] bg-[var(--color-surface)] text-xs font-semibold text-[var(--color-on-surface)] hover:bg-[var(--color-surface-tint)]"
-            >
-              Mulai Rekomendasi
-            </Button>
-          </div>
-        </div>
       </div>
     </div>
   );

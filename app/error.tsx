@@ -17,7 +17,7 @@ export default function ErrorPage({
 
   return (
     <main className="flex min-h-[75vh] items-center justify-center px-4 py-12">
-      <Card className="w-full max-w-md rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6 text-center">
+      <Card className="w-full max-w-md card-flat p-6 text-center">
         <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-50 text-red-700">
           <WarningTriangle className="h-6 w-6" />
         </div>

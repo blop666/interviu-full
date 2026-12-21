@@ -82,7 +82,7 @@ export function FeedbackRatingCard({
     return (
       <div
         className={cn(
-          "rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 text-center",
+          "card-flat p-5 text-center",
           className,
         )}
         role="status"
@@ -115,7 +115,7 @@ export function FeedbackRatingCard({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-5",
+        "card-flat p-4 sm:p-5",
         className,
       )}
     >

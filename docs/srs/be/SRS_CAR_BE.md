@@ -1,5 +1,5 @@
 # SRS CAR — Backend
-**Modul:** Arah Karier (`CAR`) · **Feature PRD:** F-CAR-01—03 · **Versi:** 1.0
+**Modul:** Arah Karier (`CAR`) · **Feature PRD:** F-CAR-01—03 · **Versi:** 1.1
 **Implementation Status:** Pending
 **SRS FE terkait:** `docs/srs/fe/SRS_CAR_FE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.12 & §9, `00_PROJECT_CONTEXT.md` §2, `00_CODEBASE.md` §4
@@ -9,6 +9,8 @@
 ## 1. Ringkasan dan Alur (`WF-CAR-001`)
 
 Modul `CAR` melayani pengguna yang **belum memiliki lowongan kerja** (`F-JOB-05`) dengan memberikan **2–3 saran arah karier/posisi magang atau kerja pemula** berdasarkan fakta CV mereka (`BR-CAR-001`), tanpa mengklaim sebagai tes bakat atau psikotes resmi. Pengguna dapat langsung memilih salah satu saran untuk membuat lowongan sintetis (`JOB`) dan sesi wawancara baru (`PLAN`).
+
+> **Catatan UI (v1.1):** Halaman `/career` kini **otomatis memanggil** `POST /api/career/suggestions` saat halaman dibuka bila `profile?.id` sudah tersedia (selain tombol muat ulang manual). Untuk melindungi kuota AI (`QUOTA_AI_CALLS_PER_DAY`) dan rate limit (10 req / 10 menit), BE disarankan menerapkan cache singkat di server per `(profileId, profile.updatedAt, preferredLang)` atau menyimpan saran terakhir sehingga refresh halaman berulang tidak memicu panggilan LLM baru.
 
 ```text
 POST /api/career/suggestions

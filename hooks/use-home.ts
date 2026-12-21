@@ -2,45 +2,10 @@
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest, USE_STUB_BE } from "@/lib/api-client";
+import { listStubSessions, removeStubSession } from "@/lib/demo/stub-sessions";
 import { queryKeys } from "@/lib/query-keys";
 import type { PaginatedList } from "@/types/api";
 import type { HomeSummaryDTO, SessionListItemDTO } from "@/types/home";
-
-let stubSessions: SessionListItemDTO[] = [
-  {
-    id: "stub-session-001",
-    targetLang: "en-US",
-    level: "intermediate",
-    mode: "practice",
-    status: "completed",
-    currentTurn: 6,
-    contentScore: 81,
-    languageScore: 76,
-    createdAt: "2026-12-11T12:00:00.000Z",
-  },
-  {
-    id: "stub-session-002",
-    targetLang: "de-DE",
-    level: "beginner",
-    mode: "simulation",
-    status: "partial",
-    currentTurn: 3,
-    contentScore: 74,
-    languageScore: 70,
-    createdAt: "2026-12-10T09:30:00.000Z",
-  },
-  {
-    id: "stub-session-003",
-    targetLang: "en-US",
-    level: "beginner",
-    mode: "practice",
-    status: "completed",
-    currentTurn: 6,
-    contentScore: 68,
-    languageScore: 65,
-    createdAt: "2026-12-09T14:00:00.000Z",
-  },
-];
 
 const SESSION_PAGE_SIZE = 10;
 
@@ -51,6 +16,7 @@ export function useHomeSummary(userId: string) {
     staleTime: 30_000,
     queryFn: async () => {
       if (USE_STUB_BE) {
+        const stubSessions = listStubSessions();
         return {
           activeSession: null,
           scoreTrend: stubSessions
@@ -93,6 +59,7 @@ export function useSessionsHistory(
     initialPageParam: null as string | null,
     queryFn: async ({ pageParam }) => {
       if (USE_STUB_BE) {
+        const stubSessions = listStubSessions();
         const items = stubSessions.filter((s) => {
           if (filters.targetLang && s.targetLang !== filters.targetLang) return false;
           if (filters.status && s.status !== filters.status) return false;
@@ -131,7 +98,7 @@ export function useDeleteSession(userId: string) {
   return useMutation({
     mutationFn: async (sessionId: string) => {
       if (USE_STUB_BE) {
-        stubSessions = stubSessions.filter((s) => s.id !== sessionId);
+        removeStubSession(sessionId);
         return { deleted: true, id: sessionId };
       }
       return apiRequest<{ deleted: boolean; id: string }>(

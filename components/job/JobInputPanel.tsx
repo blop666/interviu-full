@@ -64,7 +64,7 @@ export function JobInputPanel({ currentJob, onJobAnalyzed }: JobInputPanelProps)
   };
 
   return (
-    <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 sm:p-6">
+    <Card className="card-flat p-5 sm:p-6">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="font-serif-display text-xl text-[var(--color-on-surface)]">
@@ -157,7 +157,7 @@ export function JobInputPanel({ currentJob, onJobAnalyzed }: JobInputPanelProps)
       </Tabs>
 
       {currentJob && (
-        <div className="mt-4 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-mist)]/50 p-3.5">
+        <div className="mt-4 rounded-xl bg-[var(--color-surface-mist)]/50 p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm font-semibold text-[var(--color-on-surface)]">
               {currentJob.roleTitle}

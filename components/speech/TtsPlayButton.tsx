@@ -1,9 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import { Button } from "@heroui/react";
 import { SoundHigh } from "iconoir-react";
-import { usePlayTts } from "@/hooks/use-speech";
+import { useTtsSpeaker } from "@/hooks/use-speech";
 import type { TargetLang } from "@/types/profile";
 
 interface TtsPlayButtonProps {
@@ -11,6 +10,7 @@ interface TtsPlayButtonProps {
   targetLang: TargetLang;
   purpose: "question" | "pronunciation_example";
   label?: string;
+  isDisabled?: boolean;
   onSpeakingChange?: (speaking: boolean) => void;
 }
 
@@ -19,47 +19,16 @@ export function TtsPlayButton({
   targetLang,
   purpose,
   label = "Putar Suara",
+  isDisabled = false,
   onSpeakingChange,
 }: TtsPlayButtonProps) {
-  const playTts = usePlayTts();
-  const [isPlaying, setIsPlaying] = useState(false);
+  const { speak, isPlaying } = useTtsSpeaker();
 
   const handlePlay = async () => {
+    onSpeakingChange?.(true);
     try {
-      const blob = await playTts.mutateAsync({ text, targetLang, purpose });
-      if (!blob) {
-        // Stub mode: fallback to browser SpeechSynthesis if available
-        if (typeof window !== "undefined" && "speechSynthesis" in window) {
-          const utter = new SpeechSynthesisUtterance(text);
-          utter.lang = targetLang;
-          utter.onstart = () => {
-            setIsPlaying(true);
-            onSpeakingChange?.(true);
-          };
-          utter.onend = () => {
-            setIsPlaying(false);
-            onSpeakingChange?.(false);
-          };
-          window.speechSynthesis.cancel();
-          window.speechSynthesis.speak(utter);
-        }
-        return;
-      }
-
-      const url = URL.createObjectURL(blob);
-      const audio = new Audio(url);
-      audio.onplay = () => {
-        setIsPlaying(true);
-        onSpeakingChange?.(true);
-      };
-      audio.onended = () => {
-        setIsPlaying(false);
-        onSpeakingChange?.(false);
-        URL.revokeObjectURL(url);
-      };
-      await audio.play();
-    } catch {
-      setIsPlaying(false);
+      await speak(text, targetLang, purpose);
+    } finally {
       onSpeakingChange?.(false);
     }
   };
@@ -69,7 +38,7 @@ export function TtsPlayButton({
       type="button"
       variant="outline"
       size="sm"
-      isDisabled={playTts.isPending || isPlaying}
+      isDisabled={isDisabled || isPlaying}
       onPress={handlePlay}
       className="min-h-[36px] rounded-full border-[var(--color-border)] px-3 text-xs font-medium"
     >

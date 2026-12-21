@@ -27,7 +27,7 @@ export function SessionHistoryList({
         return (
           <li
             key={session.id}
-            className="flex flex-col justify-between gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:flex-row sm:items-center"
+            className="flex flex-col justify-between gap-3 card-flat p-4 sm:flex-row sm:items-center"
           >
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex flex-wrap items-center gap-2 text-xs">

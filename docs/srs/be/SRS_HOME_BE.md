@@ -1,5 +1,5 @@
 # SRS HOME — Backend
-**Modul:** Beranda dan Riwayat (`HOME`) · **Feature PRD:** F-HOME-01—05 · **Versi:** 1.0
+**Modul:** Beranda dan Riwayat (`HOME`) · **Feature PRD:** F-HOME-01—05 · **Versi:** 1.1
 **Implementation Status:** Pending
 **SRS FE terkait:** `docs/srs/fe/SRS_HOME_FE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.11, `00_TECH_STACK.md` §7, `00_CODEBASE.md` §4 & §11
@@ -8,11 +8,14 @@
 
 ## 1. Ringkasan dan Alur (`WF-HOME-001`)
 
-Modul `HOME` menyediakan data agregat untuk **Beranda** (`/home`) dan **Riwayat Sesi** (`/history`), meliputi:
+Modul `HOME` menyediakan data agregat untuk **Beranda** (`/home`), **Hub Latihan** (`/practice`), dan **Riwayat Sesi** (`/history`), meliputi:
 1. Ringkasan sesi aktif (`in_progress`) agar pengguna bisa melanjutkan lintas perangkat.
 2. Tren perkembangan skor Isi & Bahasa antar sesi (`F-HOME-03`).
 3. Ringkasan kuota harian WIB (`OPS`) dan jumlah Catatan Bahasa Pribadi (`PROF`).
 4. Daftar riwayat sesi dengan **cursor pagination** (`{ items, nextCursor }`) serta penghapusan sesi milik pengguna (`F-HOME-05`).
+   - Catatan UI (v1.1): `/history` kini khusus sebagai **indeks sesi** (KPI rata-rata, grafik perbandingan antar sesi, filter status, tabel riwayat, hapus sesi). Detail evaluasi & review per giliran dibuka di `/report/[sessionId]` (`REP`).
+   - Catatan UI (v1.1): `QuotaSummaryCard` di `/home` membaca kuota dari `HomeSummaryDTO.quota` (`GET /api/home/summary`), bukan dari `GET /api/usage`.
+   - Catatan UI (v1.1): `StudyStreakCard` di `/home` saat ini memakai data stub/turunan lokal (`lib/study-streak.ts`); `HomeSummaryDTO` belum mengirim durasi belajar harian (opsional untuk fase berikutnya).
 
 ```text
 GET /api/home/summary

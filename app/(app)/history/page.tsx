@@ -1,7 +1,7 @@
 "use client";
 
-import { ReportDashboardView } from "@/components/report/ReportDashboardView";
+import { HistoryOverviewView } from "@/components/history/HistoryOverviewView";
 
 export default function HistoryPage() {
-  return <ReportDashboardView />;
+  return <HistoryOverviewView />;
 }

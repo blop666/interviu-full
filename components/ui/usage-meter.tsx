@@ -45,10 +45,10 @@ export interface UsageMeterProps {
 type Status = "ok" | "near" | "over";
 
 const SEGMENT_COLORS = [
-  "var(--color-primary, #2f29a6)",
-  "#4f46e5",
-  "#0ea5e9",
-  "#10b981",
+  "var(--color-primary)",
+  "var(--color-chart-tertiary)",
+  "var(--color-chart-secondary)",
+  "var(--color-emerald-500)",
 ];
 
 function AnimatedNumber({

@@ -11,7 +11,7 @@ export function ActiveSessionBanner({
   session: NonNullable<HomeSummaryDTO["activeSession"]>;
 }) {
   return (
-    <Card className="rounded-2xl border border-[var(--color-primary)]/25 bg-[var(--color-surface-tint)]/70 p-5">
+    <Card className="card-tinted p-5">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <p className="text-xs font-medium text-[var(--color-secondary)]">Sesi Berjalan</p>

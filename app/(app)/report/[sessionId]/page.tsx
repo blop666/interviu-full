@@ -9,5 +9,5 @@ export default function ReportPage({
   params: Promise<{ sessionId: string }>;
 }) {
   const { sessionId } = use(params);
-  return <ReportDashboardView initialSessionId={sessionId} />;
+  return <ReportDashboardView sessionId={sessionId} />;
 }

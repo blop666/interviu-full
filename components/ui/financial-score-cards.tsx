@@ -34,7 +34,7 @@ export function FinancialScoreHalfCircle({
     >
       <defs>
         <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#c9dcf2" />
+          <stop offset="0%" stopColor="var(--color-tertiary)" />
           <stop offset="100%" stopColor="#ffffff" />
         </linearGradient>
       </defs>
@@ -70,8 +70,7 @@ export function FinancialScoreSummaryCard({
   className,
 }: FinancialScoreSummaryCardProps) {
   return (
-    <div className={cn("surface-shell p-2.5 sm:p-3", className)}>
-      <div className="rounded-[22px] bg-[var(--surface-tile-deep)] p-4 text-[#eef1f8] sm:p-4">
+    <div className={cn("card-indigo p-4 sm:p-5", className)}>
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-[13px] font-semibold text-white/75">{title}</h2>
           {badgeLabel && (
@@ -98,7 +97,6 @@ export function FinancialScoreSummaryCard({
             </span>
           </div>
         </div>
-      </div>
     </div>
   );
 }

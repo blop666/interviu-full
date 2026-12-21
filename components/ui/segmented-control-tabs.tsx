@@ -8,6 +8,8 @@ export interface SegmentedControlOption<T extends string = string> {
   label: string;
   sublabel?: string;
   icon?: React.ReactNode;
+  /** Class tambahan pada label (mis. `font-jp` untuk teks Jepang). */
+  labelClassName?: string;
 }
 
 export interface SegmentedControlTabsProps<T extends string = string> {
@@ -57,7 +59,7 @@ export function SegmentedControlTabs<T extends string = string>({
       aria-label={ariaLabel}
       onKeyDown={handleKeyDown}
       className={cn(
-        "inline-flex flex-wrap items-center gap-1 rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-mist)]/80 p-1",
+        "flex items-stretch gap-1 rounded-2xl bg-[var(--color-surface-mist)]/70 p-1",
         className,
       )}
     >
@@ -72,22 +74,26 @@ export function SegmentedControlTabs<T extends string = string>({
             tabIndex={selected ? 0 : -1}
             onClick={() => onValueChange(option.value)}
             className={cn(
-              "inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-left text-xs font-medium transition-all duration-150",
+              "flex min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 rounded-xl px-3 py-2 text-center text-xs font-medium transition-colors duration-150",
               "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]",
               selected
                 ? "bg-[var(--color-primary)] text-white shadow-xs"
-                : "text-[var(--color-secondary)] hover:bg-[var(--color-surface)]/80 hover:text-[var(--color-on-surface)]",
+                : "text-[var(--color-secondary)] hover:bg-[var(--color-surface)] hover:text-[var(--color-on-surface)]",
             )}
           >
             {option.icon && (
               <span className="flex shrink-0 items-center">{option.icon}</span>
             )}
-            <span className="leading-tight">
-              <span className="block font-semibold">{option.label}</span>
+            <span className="w-full min-w-0 leading-tight">
+              <span
+                className={cn("block truncate font-semibold", option.labelClassName)}
+              >
+                {option.label}
+              </span>
               {option.sublabel && (
                 <span
                   className={cn(
-                    "block text-[10.5px]",
+                    "block truncate text-[10.5px]",
                     selected ? "text-white/80" : "text-[var(--color-secondary)]",
                   )}
                 >

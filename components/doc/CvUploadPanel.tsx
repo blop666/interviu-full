@@ -80,7 +80,7 @@ export function CvUploadPanel({ userId, currentCv }: CvUploadPanelProps) {
   };
 
   return (
-    <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 sm:p-6">
+    <Card className="card-flat p-5 sm:p-6">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="font-serif-display text-xl text-[var(--color-on-surface)]">
@@ -223,7 +223,7 @@ export function CvUploadPanel({ userId, currentCv }: CvUploadPanelProps) {
       </Tabs>
 
       {currentCv && (
-        <div className="mt-4 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-mist)]/50 p-3.5">
+        <div className="mt-4 rounded-xl bg-[var(--color-surface-mist)]/50 p-3.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
               <Page className="h-4 w-4 shrink-0 text-[var(--color-primary)]" />

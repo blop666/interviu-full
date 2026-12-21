@@ -128,7 +128,7 @@ export default function RegisterPage() {
           </InputGroup>
         </TextField>
 
-        <div className="rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-mist)]/60 p-3">
+        <div className="rounded-xl bg-[var(--color-surface-mist)]/60 p-3">
           <Checkbox
             isSelected={consentAccepted}
             onChange={setConsentAccepted}

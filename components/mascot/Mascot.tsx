@@ -3,29 +3,21 @@
 import { useEffect, useState } from "react";
 import { RobotHead, type RobotHeadState } from "robot-heads";
 import type { MascotAppState } from "@/hooks/use-mascot-state";
+import { STATE_LABEL } from "@/components/mascot/labels";
 import { cn } from "@/lib/utils";
 
 export interface MascotProps {
   state: MascotAppState;
   size?: "sm" | "md" | "lg";
   className?: string;
+  /** Sembunyikan label status (dipakai saat maskot berdiri sendiri dalam tile). */
+  showLabel?: boolean;
 }
 
 const SIZE_PX: Record<NonNullable<MascotProps["size"]>, number> = {
   sm: 72,
   md: 96,
   lg: 128,
-};
-
-const STATE_LABEL: Record<MascotAppState, string> = {
-  idle: "Siap membantu",
-  listening: "Mendengarkan jawaban",
-  thinking: "Sedang memproses",
-  speaking: "Interviewer berbicara",
-  probing: "Menggali lebih dalam",
-  happy: "Siap / selesai",
-  error: "Gangguan koneksi atau suara",
-  offline: "Mode offline / contoh",
 };
 
 function mapToRobotState(state: MascotAppState): RobotHeadState {
@@ -38,7 +30,7 @@ function mapToRobotState(state: MascotAppState): RobotHeadState {
  * Isolated wrapper for robot-heads (MIT).
  * Do not import robot-heads anywhere else in the codebase.
  */
-export function Mascot({ state, size = "md", className }: MascotProps) {
+export function Mascot({ state, size = "md", className, showLabel = true }: MascotProps) {
   const [reducedMotion, setReducedMotion] = useState(false);
 
   useEffect(() => {
@@ -57,18 +49,20 @@ export function Mascot({ state, size = "md", className }: MascotProps) {
       <RobotHead
         state={mapToRobotState(state)}
         size={px}
-        color="#eef1f8"
-        trimColor="#2f29a6"
-        screenColor="#1d1b5e"
+        color="#f2f1fa"
+        trimColor="#3930b8"
+        screenColor="#26225e"
         paused={reducedMotion}
         aria-label={`Maskot InterviU: ${label}`}
       />
-      <span
-        aria-live="polite"
-        className="rounded-full bg-[var(--color-surface-mist)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--color-secondary)]"
-      >
-        {label}
-      </span>
+      {showLabel && (
+        <span
+          aria-live="polite"
+          className="rounded-full bg-[var(--color-surface-mist)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--color-secondary)]"
+        >
+          {label}
+        </span>
+      )}
     </div>
   );
 }

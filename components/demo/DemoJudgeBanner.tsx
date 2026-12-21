@@ -42,7 +42,7 @@ export function DemoJudgeBanner() {
       <AlertDialog isOpen={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialog.Backdrop>
           <AlertDialog.Container>
-            <AlertDialog.Dialog className="mx-4 max-w-sm rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
+            <AlertDialog.Dialog className="mx-4 max-w-sm card-flat p-6">
               <AlertDialog.Header>
                 <AlertDialog.Heading className="font-serif-display text-lg text-[var(--color-on-surface)]">
                   Reset sandbox demo?

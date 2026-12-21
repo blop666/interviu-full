@@ -64,7 +64,7 @@ export default function BriefingPage({
         </h1>
       </div>
 
-      <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 sm:p-6">
+    <Card className="card-tinted p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-serif-display text-lg text-[var(--color-on-surface)]">
             Etiket Budaya ({briefing.targetLang})
@@ -94,7 +94,7 @@ export default function BriefingPage({
         </div>
       </Card>
 
-      <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 sm:p-6">
+      <Card className="card-flat p-5 sm:p-6">
         <h2 className="font-serif-display text-lg text-[var(--color-on-surface)]">
           Pengecekan Mikrofon (Opsional)
         </h2>

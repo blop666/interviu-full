@@ -68,7 +68,7 @@ Rute dan prefix API bersifat `USULAN`; BE SRS menetapkan yang final. Kode layar 
 | 08 | Maskot | `SRS_MASC_FE.md` | `SRS_MASC_BE.md` | F-MASC-01—07 | tertanam | N/A (isyarat `delivery` didefinisikan di INT BE) | Pending — Stub BE | N/A |
 | 09 | Penilaian | `SRS_EVAL_FE.md` | `SRS_EVAL_BE.md` | F-EVAL-01—08 | tertanam | `/api/answers/[id]/evaluation` | Pending — Stub BE | Pending |
 | 10 | Laporan dan Review | `SRS_REP_FE.md` | `SRS_REP_BE.md` | F-REP-01—07 | `/report/[sessionId]` | `/api/sessions/[id]/report` | Pending — Stub BE | Pending |
-| 11 | Beranda dan Riwayat | `SRS_HOME_FE.md` | `SRS_HOME_BE.md` | F-HOME-01—05 | `/home`, `/history` | `/api/sessions`, `/api/language-notes` | Pending — Stub BE | Pending |
+| 11 | Beranda dan Riwayat | `SRS_HOME_FE.md` | `SRS_HOME_BE.md` | F-HOME-01—05 | `/home`, `/practice`, `/history` | `/api/sessions`, `/api/language-notes` | Pending — Stub BE | Pending |
 | 12 | Arah Karier | `SRS_CAR_FE.md` | `SRS_CAR_BE.md` | F-CAR-01—03 | `/career` | `/api/career` | Pending — Stub BE | Pending |
 | 13 | Pengaturan dan Privasi | `SRS_SET_FE.md` | `SRS_SET_BE.md` | F-SET-01—05 | `/privacy`, `/settings` | `/api/me/*` | Pending — Stub BE | Pending |
 | 14 | Sistem | `SRS_SYS_FE.md` | `SRS_SYS_BE.md` | F-SYS-01—04 | 404, error, modal | N/A (memakai kode galat bersama) | Pending — Stub BE | N/A |
@@ -88,7 +88,7 @@ Satu baris per API ID. Diisi oleh agent BE saat mendefinisikan endpoint dan dipe
 | API ID | Method dan Route | SRS BE (FR) | SRS FE (FR) | Hook FE | DTO (`types/`) | Wiring | Catatan |
 |---|---|---|---|---|---|---|---|
 | `API-OPS-001` | `GET /api/health` | `FR-OPS-BE-004` | — | — | `HealthDTO` | Not wired | Publik |
-| `API-OPS-002` | `GET /api/usage` | `FR-OPS-BE-003` | `FR-HOME-FE-001` | `use-home` | `UsageSummaryDTO` | Not wired | Kuota WIB |
+| `API-OPS-002` | `GET /api/usage` | `FR-OPS-BE-003` | `FR-HOME-FE-001` | `use-home` (via `home/summary`) | `UsageSummaryDTO` | Not wired | Kuota WIB (FE baca dari `HomeSummaryDTO.quota`) |
 | `API-AUTH-001` | `POST /api/auth/register` | `FR-AUTH-BE-001` | `FR-AUTH-FE-002` | `use-auth` | `RegisterRequest`, `AuthUserResponse` | Wired (stub) | + Consent |
 | `API-AUTH-002` | `POST /api/auth/login` | `FR-AUTH-BE-001` | `FR-AUTH-FE-001` | `use-auth` | `LoginRequest`, `AuthUserResponse` | Wired (stub) | — |
 | `API-AUTH-003` | `POST /api/auth/demo` | `FR-AUTH-BE-004` | `FR-AUTH-FE-001` | `use-auth` | `AuthUserResponse` | Wired (stub) | Sandbox `DEMO_JUDGE` |

@@ -1,5 +1,5 @@
 # SRS SPCH — Backend
-**Modul:** Suara (`SPCH`) · **Feature PRD:** F-SPCH-01—08 · **Versi:** 1.0
+**Modul:** Suara (`SPCH`) · **Feature PRD:** F-SPCH-01—08 · **Versi:** 1.1
 **Implementation Status:** Pending
 **SRS FE terkait:** `docs/srs/fe/SRS_SPCH_FE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.7, §4 & §9, `00_PROJECT_CONTEXT.md` §6, `00_CODEBASE.md` §10
@@ -13,6 +13,7 @@ Modul `SPCH` membungkus seluruh layanan suara di balik kontrak ternormalisasi (`
 - **Pronunciation Assessment (`PronunciationAssessmentProvider`):** Azure AI Speech sebagai pendamping; metrik tidak didukung (mis. `prosody` di `de-DE`/`ja-JP`) dikembalikan sebagai `"not_available"`.
 - **TTS (`TextToSpeechProvider`):** ElevenLabs untuk membacakan pertanyaan interviewer dan tombol `"Dengar contoh"` kata pengucapan.
 - **Prinsip privasi keras (`BR-SPCH-004`):** Audio hanya diproses di memori untuk STT/Pronunciation lalu dibuang; **tidak pernah disimpan** ke DB atau object storage.
+- **Catatan UI (v1.1 — VAD Live Call):** Di `/room/[sessionId]`, `useLiveCall` memicu `POST /api/speech/transcribe` secara otomatis setiap selesai segmen bicara (VAD), dan `useTtsSpeaker` memicu `POST /api/speech/tts` (`purpose: "question"`) secara otomatis untuk setiap pertanyaan baru (dengan fallback otomatis ke `SpeechSynthesis` browser bila BE mengembalikan `502 PROVIDER_UNAVAILABLE`). Klip hening yang menghasilkan `400 VALIDATION_ERROR` ditangani tanpa memutus panggilan.
 
 ```text
 Client (POST /api/speech/transcribe)

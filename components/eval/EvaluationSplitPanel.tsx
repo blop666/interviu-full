@@ -32,7 +32,7 @@ export function EvaluationSplitPanel({
 
   if (!preloaded && (query.isLoading || evaluation?.status === "pending" || evaluation?.status === "evaluating")) {
     return (
-      <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
+      <Card className="card-tinted p-5">
         <p className="mb-3 text-xs font-medium text-[var(--color-secondary)]" aria-live="polite">
           Sedang menilai jawaban Anda (biasanya ≤ 15 detik)...
         </p>
@@ -46,7 +46,7 @@ export function EvaluationSplitPanel({
 
   if (evaluation?.status === "failed") {
     return (
-      <Card className="rounded-2xl border border-red-200 bg-red-50/70 p-5">
+      <Card className="rounded-[28px] border border-red-200 bg-red-50/70 p-5">
         <div className="flex items-start gap-2 text-sm text-red-800">
           <WarningTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>Penilaian belum berhasil diproses.</span>
@@ -79,9 +79,9 @@ export function EvaluationSplitPanel({
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         {/* Jalur Isi */}
-        <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
+        <Card className="rounded-[16px] bg-[var(--color-surface)]/70 p-4">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-[var(--color-on-surface)]">
               Jalur Isi (Apa yang Dijawab)
@@ -109,7 +109,7 @@ export function EvaluationSplitPanel({
         </Card>
 
         {/* Jalur Bahasa */}
-        <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
+        <Card className="rounded-[16px] bg-[var(--color-surface)]/70 p-4">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-[var(--color-on-surface)]">
               Jalur Bahasa (Cara Penyampaian)
@@ -140,7 +140,7 @@ export function EvaluationSplitPanel({
               {evaluation.languageEval.corrections.map((corr) => (
                 <div
                   key={corr.id}
-                  className="rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-mist)]/45 p-3 text-xs"
+                  className="rounded-xl bg-[var(--color-surface-mist)]/45 p-3 text-xs"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1 font-medium text-emerald-800">
@@ -192,7 +192,7 @@ export function EvaluationSplitPanel({
       >
         <Modal.Backdrop>
           <Modal.Container>
-            <Modal.Dialog className="mx-4 max-w-md rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
+            <Modal.Dialog className="mx-4 max-w-md card-flat p-6">
               <Modal.CloseTrigger />
               <Modal.Header>
                 <Modal.Heading className="font-serif-display text-lg text-[var(--color-on-surface)]">

@@ -46,12 +46,12 @@ Setiap keputusan dicatat sebagai ADR dan dirujuk di EXECUTION_LOG.
 - Responsif mobile-first: 360–414 px dan 1280 px
 
 ### Maskot
-- `robot-heads` (MIT; peer dependency React ≥ 18; canvas 2D; tanpa dependensi runtime)
-- Dibungkus di `components/mascot/Mascot.tsx`; halaman tidak mengimpor `robot-heads` langsung
-- Props pustaka yang relevan: `state`, `color`, `trimColor`, `screenColor`, `size`, `speed`, `paused`, `interactive`
-- Status pustaka: idle, thinking, listening, speaking, happy, error, sleeping (dan beberapa lain)
-- Pemetaan internal: `probing → thinking`, `offline → sleeping` (verifikasi tampilan di playground)
-- Atribusi MIT wajib di README, halaman Privasi & Cara Kerja, dan proposal
+- Dua pustaka, satu kontrak state (`MascotAppState` di `hooks/use-mascot-state.ts`):
+  - `robot-heads` (MIT; peer dependency React ≥ 18; canvas 2D; tanpa dependensi runtime) — dipakai **seluruh halaman kecuali Ruang Wawancara**, dibungkus di `components/mascot/Mascot.tsx`. Props pustaka yang relevan: `state`, `color`, `trimColor`, `screenColor`, `size`, `speed`, `paused`, `interactive`. Status pustaka: idle, thinking, listening, speaking, happy, error, sleeping (dan beberapa lain).
+  - `visi-react` (MIT; peer dependency React 18/19; WebGL; tanpa dependensi runtime) — dipakai **hanya di Ruang Wawancara** (`/room/[sessionId]`), dibungkus di `components/mascot/VisiMascot.tsx`. API: `createVisi({ figure, restingMood, colours })`, method `idle/listen/think/speak/feel/voice`, komponen `<Visi>` (canvas, props `visi`, `framing`, `still`, `label`).
+- Pemetaan internal ke `visi-react` (activity + feeling): `idle → idle/calm`, `listening → listening/curious`, `thinking → thinking/calm`, `speaking → speaking/warm`, `probing → thinking/curious`, `happy → idle/delighted`, `error → idle/startled`, `offline → idle/calm`. Tidak ada feeling negatif (`angry`, `deflated`, `disdainful`).
+- Aturan isolasi: `robot-heads` hanya di-import di `components/mascot/Mascot.tsx`; `visi-react` hanya di-import di `components/mascot/VisiMascot.tsx`.
+- Atribusi MIT wajib di README, halaman Privasi & Cara Kerja, dan proposal (kedua pustaka).
 
 ### Backend
 - Route Handlers untuk modul AUTH, DOC, PROF, JOB, PLAN, INT, SPCH, EVAL, REP, HOME, CAR, SET, DEMO, OPS
@@ -102,6 +102,7 @@ Hanya package berikut yang boleh dipakai. Package di luar daftar harus dicatat d
 | `drizzle-orm`, `drizzle-kit`, `postgres` | Database | Diusulkan |
 | Library autentikasi | Auth | `[ISI]` TS-02 |
 | `robot-heads` | Maskot | Diputuskan |
+| `visi-react` | Maskot Ruang Wawancara (agent avatar WebGL) | Dipasang & dipakai sejak `EXEC-036` |
 | UI kit | Komponen | `[ISI]` TS-05 |
 | Library ikon (satu) | Ikon | `[ISI]` TS-06 |
 | `iconoir-react` | Library ikon (satu) | Dipasang & dipakai (kunci di `DESIGN.md` §5) |
@@ -293,7 +294,7 @@ Server Component untuk landing statis, metadata, dan halaman Sesi Contoh. TanSta
 - Daftar sesi konsisten setelah membuat, menyelesaikan, atau menghapus sesi.
 - Evaluasi berhenti polling saat terminal; status gagal tampil jujur dengan opsi coba lagi.
 - Cache tidak menyimpan token atau isi sensitif.
-- Tidak ada import `robot-heads` di luar `components/mascot/`.
+- Tidak ada import `robot-heads` di luar `components/mascot/Mascot.tsx` dan tidak ada import `visi-react` di luar `components/mascot/VisiMascot.tsx`.
 - Tidak ada nama vendor di komponen UI dan domain.
 - Kredensial tidak muncul di client bundle.
 - Audio tidak tersimpan di database maupun storage.

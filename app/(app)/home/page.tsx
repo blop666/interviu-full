@@ -68,7 +68,7 @@ export default function HomePage() {
           </Alert.Content>
         </Alert>
       ) : isNewUser ? (
-        <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-8 text-center">
+        <Card className="card-flat p-8 text-center">
           <h2 className="font-serif-display text-2xl text-[var(--color-on-surface)]">
             Sesi pertama Anda belum dimulai
           </h2>
@@ -95,8 +95,8 @@ export default function HomePage() {
         <div className="space-y-6">
           {summary.activeSession && <ActiveSessionBanner session={summary.activeSession} />}
 
-          {/* Primary 7 / 5 Workspace: fills first viewport cleanly; 2 bottom cards sit below fold */}
-          <div className="grid grid-cols-1 items-stretch gap-5 lg:min-h-[calc(100dvh-1.5rem)] lg:grid-cols-12">
+          {/* Primary 7 / 5 Workspace: kartu mengikuti tinggi konten (tanpa void putih) */}
+          <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
             <div className="lg:col-span-7">
               <StudyStreakCard
                 days={studyDays}
@@ -109,7 +109,7 @@ export default function HomePage() {
             <div className="flex flex-col gap-4 lg:col-span-5">
               <ScoreTrendPanel points={summary.scoreTrend} className="flex-1" />
 
-              <div className="rounded-[28px] border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-4 sm:p-5">
+              <div className="card-flat p-4 sm:p-5">
                 <div className="flex items-baseline justify-between gap-3">
                   <h2 className="card-title-sans">Catatan Bahasa</h2>
                   <Link
@@ -148,7 +148,7 @@ export default function HomePage() {
 
           {/* Bottom Row: Arah Karier + Quota Summary Card */}
           <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
-            <div className="flex flex-col justify-between gap-3 rounded-[28px] bg-[var(--color-cream)] p-5 sm:flex-row sm:items-center lg:col-span-4">
+            <div className="flex flex-col justify-between gap-3 card-cream p-5 sm:flex-row sm:items-center lg:col-span-4">
               <div className="flex items-start gap-3">
                 <Compass className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-primary)]" />
                 <div>

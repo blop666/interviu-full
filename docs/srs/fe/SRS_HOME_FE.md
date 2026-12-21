@@ -58,6 +58,7 @@ Setelah login → /home
 - **Feature:** F-HOME-02, F-HOME-03, F-HOME-05
 - **Memakai API:** `API-HOME-002` (`GET /api/sessions`), `API-HOME-003` (`DELETE /api/sessions/[sessionId]`)
 - **Komponen UI Library:** `Card`, `Tabs` / `Select` (filter bahasa & status), `Table`, `Badge`, `Button`, `AlertDialog`, `Skeleton`, plus `chart-area-interactive` / `cards/metric`.
+- **Implementasi saat ini:** `components/history/HistoryOverviewView.tsx` — KPI rata-rata (Isi & Bahasa, sparkline), grafik batang perbandingan skor antar sesi, filter status (`SegmentedControlTabs`), dan tabel sesi (`ProjectDataTable`) dengan aksi ke `/report/[sessionId]`. `/history` **tidak** menampilkan review per giliran (itu tugas `/report`).
 - **State UI:**
   - Bedakan 2 Empty State (`UNIVERSAL_DESIGN_PLAYBOOK.md` §7.8): *Empty Data* (belum pernah latihan + CTA `/setup`) vs *Empty Filter* (`"Tidak ada sesi yang cocok"` + tombol `"Reset Filter"`).
   - Tombol `"Muat Lebih Banyak"` saat `nextCursor !== null`.
@@ -73,6 +74,8 @@ Setelah login → /home
 app/(public)/page.tsx         # Landing (H1)
 app/(app)/home/page.tsx       # Beranda (H13)
 app/(app)/history/page.tsx    # Riwayat (H9)
+components/history/
+  HistoryOverviewView.tsx    # Indeks sesi: KPI + grafik perbandingan + filter + tabel sesi
 components/layout/
   AppShell.tsx                # Sidebar (adaptasi app-sidebar) + Mobile Drawer
 components/home/

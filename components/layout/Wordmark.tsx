@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 
 interface WordmarkProps {
@@ -16,20 +17,24 @@ export function Wordmark({
     <Link
       href={href}
       className={cn(
-        "inline-flex items-baseline gap-0.5 font-serif-display text-2xl font-semibold tracking-tight transition-opacity hover:opacity-85",
-        tone === "dark" ? "text-[var(--color-on-surface)]" : "text-white",
+        "inline-flex items-center gap-2 transition-opacity hover:opacity-85",
         className
       )}
     >
-      <span>Intervi</span>
+      <Image
+        src={tone === "dark" ? "/interviu-logo.png" : "/interviu-mark.png"}
+        alt="Logo InterviU"
+        width={40}
+        height={40}
+        className="size-10 shrink-0"
+      />
       <span
-        className={
-          tone === "dark"
-            ? "text-[var(--color-primary)]"
-            : "text-[var(--color-tertiary)]"
-        }
+        className={cn(
+          "font-serif-display text-2xl font-semibold tracking-tight",
+          tone === "dark" ? "text-[var(--color-on-surface)]" : "text-white",
+        )}
       >
-        U
+        Intervi<span className={tone === "dark" ? "text-[var(--color-primary)]" : "text-[var(--color-tertiary)]"}>U</span>
       </span>
     </Link>
   );

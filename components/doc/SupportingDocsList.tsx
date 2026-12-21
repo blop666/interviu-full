@@ -39,7 +39,7 @@ export function SupportingDocsList({ userId, items }: SupportingDocsListProps) {
   };
 
   return (
-    <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
+    <Card className="card-flat p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold text-[var(--color-on-surface)]">
@@ -82,7 +82,7 @@ export function SupportingDocsList({ userId, items }: SupportingDocsListProps) {
           {items.map((doc) => (
             <li
               key={doc.id}
-              className="flex items-center justify-between gap-2 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-mist)]/40 px-3 py-2"
+              className="flex items-center justify-between gap-2 rounded-xl bg-[var(--color-surface-mist)]/40 px-3 py-2"
             >
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 <Page className="h-4 w-4 shrink-0 text-[var(--color-secondary)]" />
@@ -109,7 +109,7 @@ export function SupportingDocsList({ userId, items }: SupportingDocsListProps) {
       >
         <AlertDialog.Backdrop>
           <AlertDialog.Container>
-            <AlertDialog.Dialog className="mx-4 max-w-sm rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
+            <AlertDialog.Dialog className="mx-4 max-w-sm card-flat p-6">
               <AlertDialog.Header>
                 <AlertDialog.Heading className="font-serif-display text-lg text-[var(--color-on-surface)]">
                   Hapus dokumen?

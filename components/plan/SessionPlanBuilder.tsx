@@ -85,7 +85,7 @@ export function SessionPlanBuilder({
 
   return (
     <div className="space-y-4">
-      <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 sm:p-6">
+      <Card className="card-tinted p-5 sm:p-6">
         <h2 className="font-serif-display text-xl text-[var(--color-on-surface)]">
           Konfigurasi &amp; Rencana Wawancara
         </h2>
@@ -162,7 +162,7 @@ export function SessionPlanBuilder({
             </Label>
             <Radio
               value="practice"
-              className="rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-mist)]/40 p-3"
+              className="rounded-xl bg-[var(--color-surface-mist)]/40 p-3"
             >
               <Radio.Control>
                 <Radio.Indicator />
@@ -178,7 +178,7 @@ export function SessionPlanBuilder({
             </Radio>
             <Radio
               value="simulation"
-              className="rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-mist)]/40 p-3"
+              className="rounded-xl bg-[var(--color-surface-mist)]/40 p-3"
             >
               <Radio.Control>
                 <Radio.Indicator />
@@ -212,7 +212,7 @@ export function SessionPlanBuilder({
       </Card>
 
       {plan && (
-        <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 sm:p-6">
+        <Card className="card-flat p-5 sm:p-6">
           <div className="mb-3">
             <span className="rounded-full bg-[var(--color-surface-tint)] px-3 py-1 text-xs font-medium text-[var(--color-primary)]">
               Kecocokan: {plan.matchSummary.level}

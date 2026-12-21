@@ -51,7 +51,7 @@ export function LanguageNotesManager({ userId }: { userId: string }) {
   };
 
   return (
-    <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 sm:p-6">
+    <Card className="card-flat p-5 sm:p-6">
       <div className="mb-4">
         <h2 className="font-serif-display text-xl text-[var(--color-on-surface)]">
           Catatan Bahasa Pribadi
@@ -91,7 +91,7 @@ export function LanguageNotesManager({ userId }: { userId: string }) {
           <Skeleton className="h-20 w-full rounded-xl" />
         </div>
       ) : notes.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface-mist)]/40 p-6 text-center">
+        <div className="card-outline p-6 text-center">
           <p className="text-sm font-medium text-[var(--color-on-surface)]">
             {selectedLang === "all"
               ? "Belum ada catatan bahasa pribadi."
@@ -115,7 +115,7 @@ export function LanguageNotesManager({ userId }: { userId: string }) {
           {notes.map((note) => (
             <li
               key={note.id}
-              className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-mist)]/35 p-4 sm:flex-row sm:items-center"
+              className="flex flex-col justify-between gap-3 rounded-xl bg-[var(--color-surface-mist)]/35 p-4 sm:flex-row sm:items-center"
             >
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -170,7 +170,7 @@ export function LanguageNotesManager({ userId }: { userId: string }) {
       >
         <AlertDialog.Backdrop>
           <AlertDialog.Container>
-            <AlertDialog.Dialog className="mx-4 max-w-sm rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
+            <AlertDialog.Dialog className="mx-4 max-w-sm card-flat p-6">
               <AlertDialog.Header>
                 <AlertDialog.Heading className="font-serif-display text-lg text-[var(--color-on-surface)]">
                   Hapus catatan bahasa?

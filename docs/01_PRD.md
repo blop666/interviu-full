@@ -149,7 +149,7 @@ Ingin melihat contoh keluaran. **Kebutuhan:** Sesi Contoh tanpa login.
 
 | ID | Fitur | Prioritas |
 |---|---|---|
-| F-MASC-01 | Komponen Maskot (pembungkus robot-heads) | Medium |
+| F-MASC-01 | Komponen Maskot (pembungkus `robot-heads`, dan `visi-react` khusus Ruang Wawancara) | Medium |
 | F-MASC-02 | State machine dari kejadian sistem | Medium |
 | F-MASC-03 | Sinkron bicara dengan audio TTS (level suara) | Medium |
 | F-MASC-04 | Aksesibilitas (teks status, reduced motion) | High |
@@ -285,7 +285,7 @@ Batasan:
 
 Aturan: ekspresi ditahan minimal sekitar 400 ms; status error menimpa isyarat agent; mode Simulasi netral untuk semua kualitas jawaban; tidak ada ekspresi negatif; informasi status juga tersedia sebagai teks. Maskot tidak pernah menjadi satu-satunya penyampai informasi.
 
-Keputusan: menggunakan `robot-heads` (MIT) dalam pembungkus sendiri. Konsekuensi: stack harus React ≥ 18; gaya kepala TV mengilap perlu diselaraskan dengan palet lewat props warna; atribusi lisensi wajib.
+Keputusan: memakai **dua** pustaka maskot MIT dalam pembungkus masing-masing. `robot-heads` (keputusan awal) tetap dipakai di seluruh halaman **kecuali** Ruang Wawancara; `visi-react` (WebGL agent avatar) dipakai **hanya** di Ruang Wawancara agar percakapan punya wajah yang ekspresif dan sesuai palet InterviU. Konsekuensi: stack harus React ≥ 18; `visi-react` butuh WebGL (fallback: canvas kosong, teks status tetap terbaca); palet Visi diselaraskan lewat opsi `colours` per feeling; atribusi lisensi wajib untuk keduanya.
 
 ---
 
@@ -388,6 +388,7 @@ Pencarian lowongan live; tes level resmi; fitur sosial; pembayaran; panel admin;
 | Library autentikasi | Auth.js atau Better Auth atau lainnya | `[ISI]` — ADR |
 | Hosting dan database | Vercel dan PostgreSQL | `[ISI]` |
 | `robot-heads` | Maskot | Diputuskan |
+| `visi-react` | Maskot Ruang Wawancara (avatar WebGL) | Diputuskan (`EXEC-036`) |
 | `DESIGNER_GUIDE.md` | Alur dan token visual | Sumber kebenaran visual |
 
 ### Constraints

@@ -12,7 +12,7 @@ Modul `CAR` menyediakan halaman **Arah Karier** (`/career`, kode layar `H8`) unt
 
 | Layar | Kode | Rute | Guard Akses | Layout Blueprint |
 |---|---|---|---|---|
-| Arah Karier | H8 | `/career` | Wajib login + consent | Header + Disclaimer + Grid 2–3 kartu saran (`max-w-5xl`) |
+| Arah Karier | H8 | `/career` | Wajib login + consent | Hero 2 kolom (kartu Profil Aktif + tile "Cara kerjanya" 3 langkah bermaskot) + Disclaimer + Grid 2–3 kartu saran (`max-w-5xl`) |
 
 ### Alur UX Utama
 ```text
@@ -43,6 +43,7 @@ Pengguna di /setup klik "Belum punya lowongan? Lihat Arah Karier" → /career
 - **Feature:** F-CAR-01, F-CAR-02
 - **Memakai API:** `API-CAR-001` (`POST /api/career/suggestions`), `API-PROF-002` (`GET /api/profile`)
 - **Komponen UI Library:** `Card`, `Badge`, `Chip`, `Alert`, `Button`, `Skeleton`, `Link`.
+- **Implementasi saat ini:** `app/(app)/career/page.tsx` — saran **dimuat otomatis** begitu profil tersedia (sesuai alur UX §1), tombol utama berubah jadi "Susun Ulang Saran"; kartu saran menampilkan badge bahasa (`English · en-US`), badge "Paling cocok" pada saran pertama, blok "Contoh lowongan" (`sampleJobSummary`), dan chip `matchedFacts`.
 - **State UI (5 State Wajib):**
   - *Empty (belum ada CV/profil):* Tampilkan pesan ramah `"Unggah CV Anda terlebih dahulu agar kami bisa memberi saran posisi yang relevan."` + CTA `"Unggah CV di Setup"` (`/setup`).
   - *Loading:* `Skeleton` 3 kartu saran peran + pesan jujur `"Menyusun saran arah karier dari CV Anda..."`.

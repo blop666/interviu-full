@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { Button } from "@heroui/react";
 import {
@@ -35,7 +36,7 @@ const WORKSPACE_ITEMS = [
   { href: "/home", label: "Beranda", icon: Home },
   { href: "/practice", label: "Mulai Latihan", icon: Microphone },
   { href: "/career", label: "Arah Karier", icon: Compass },
-  { href: "/history", label: "Riwayat & Laporan", icon: Reports },
+  { href: "/history", label: "Riwayat Sesi", icon: Reports },
 ];
 
 const SETTINGS_ITEMS = [
@@ -48,9 +49,13 @@ function InterviuMark() {
   const { collapsed } = useSidebar();
   return (
     <div className="flex min-w-0 items-center gap-2.5">
-      <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-white/15 font-serif-display text-sm font-semibold text-white">
-        iU
-      </div>
+      <Image
+        src="/interviu-mark.png"
+        alt="Logo InterviU"
+        width={36}
+        height={36}
+        className="size-9 shrink-0"
+      />
       {!collapsed && (
         <span className="truncate font-serif-display text-base font-normal tracking-tight text-white">
           InterviU
@@ -163,10 +168,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="flex min-h-screen bg-[var(--color-surface-mist)]/60">
+    <div className="flex min-h-screen bg-[var(--color-page)]">
       {/* Desktop Collapsible Indigo Sidebar */}
       <aside className="sticky top-0 hidden h-screen shrink-0 lg:block">
-        <Sidebar variant="collapsible" width={244} collapsedWidth={68} aria-label="Navigasi utama">
+        <Sidebar
+          variant="collapsible"
+          width={244}
+          collapsedWidth={68}
+          aria-label="Navigasi utama"
+          className="sidebar-glass"
+        >
           <SidebarHeader>
             <InterviuMark />
             <SidebarToggle className="ml-auto" />
@@ -226,7 +237,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             onClick={() => setMobileOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative z-50 flex w-64 max-w-[85vw] flex-col justify-between bg-[var(--color-on-surface)] p-4 text-white shadow-xl">
+          <aside className="sidebar-glass relative z-50 flex w-64 max-w-[85vw] flex-col justify-between p-4 text-white shadow-xl">
             <div>
               <div className="mb-6 flex items-center justify-between">
                 <Wordmark href="/home" tone="light" />

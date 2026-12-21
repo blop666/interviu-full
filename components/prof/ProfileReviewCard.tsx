@@ -66,7 +66,7 @@ export function ProfileReviewCard({
   };
 
   return (
-    <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 sm:p-6">
+    <Card className="card-flat p-5 sm:p-6">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="font-serif-display text-xl text-[var(--color-on-surface)]">
@@ -178,7 +178,7 @@ export function ProfileReviewCard({
         </div>
 
         {profile.experiences.length > 0 && (
-          <div className="space-y-2 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-mist)]/40 p-3.5">
+          <div className="space-y-2 rounded-xl bg-[var(--color-surface-mist)]/40 p-3.5">
             <p className="text-xs font-semibold text-[var(--color-on-surface)]">
               Pengalaman &amp; Proyek Terdeteksi
             </p>

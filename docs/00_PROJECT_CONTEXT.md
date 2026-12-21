@@ -42,7 +42,7 @@ Pelajar SMK dan lulusan baru di Indonesia yang menarget magang atau kerja di per
 
 ### Pre-existing, Pustaka Pihak Ketiga, dan Pemakaian AI
 - **Pre-existing code:** `[ISI — tidak ada / sebutkan]`.
-- **Pustaka pihak ketiga yang sudah diputuskan:** `robot-heads` (maskot, lisensi MIT). Atribusi wajib dicantumkan di README, halaman Privasi & Cara Kerja, dan proposal.
+- **Pustaka pihak ketiga yang sudah diputuskan:** `robot-heads` (maskot, lisensi MIT) dan `visi-react` (maskot Ruang Wawancara, lisensi MIT). Atribusi wajib dicantumkan di README, halaman Privasi & Cara Kerja, dan proposal.
 - **Referensi desain (bukan salinan):** template 8B.com **Pipit** (nuansa) dan **Saylo** (struktur panel bahasa), keduanya gratis berlisensi MIT. Hasil akhir harus orisinal; jangan menyalin markup, copy, atau aset.
 - **Pemakaian AI di produk:** LLM (penyedia `[ISI]`), Azure AI Speech, ElevenLabs.
 - **Pemakaian AI saat pengembangan:** agent FE dan BE bekerja dari SRS. Wajib disebut di proposal.
@@ -211,15 +211,15 @@ Fakta provider yang sudah diverifikasi dari dokumentasi resmi:
 - Kualitas penilaian bergantung pada akurasi STT; kata yang salah dikenali tidak boleh langsung dianggap salah ucap.
 - ElevenLabs menyediakan endpoint `with-timestamps` dan `stream-with-timestamps` dengan waktu mulai dan selesai **per karakter**. Tidak ada data viseme.
 
-### Maskot dan Sinkron TTS (keputusan: opsi C — robot-heads)
-- Pustaka: `robot-heads` (MIT, React ≥ 18, canvas, tanpa dependensi runtime).
-- Dibungkus dalam komponen sendiri `components/mascot/Mascot.tsx` sehingga bisa diganti tanpa menyentuh halaman. Pencatatan sebagai ADR.
+### Maskot dan Sinkron TTS (keputusan: opsi C — dua pembungkus, `robot-heads` + `visi-react`)
+- Pustaka: `robot-heads` (MIT, React ≥ 18, canvas, tanpa dependensi runtime) untuk **seluruh halaman kecuali Ruang Wawancara**, dan `visi-react` (MIT, React 18/19, WebGL, tanpa dependensi runtime) untuk **hanya Ruang Wawancara** — avatar agent yang ekspresif, dipetakan ke palet InterviU lewat opsi `colours` per feeling (`DESIGN.md` §4.2).
+- Dibungkus dalam komponen sendiri `components/mascot/Mascot.tsx` dan `components/mascot/VisiMascot.tsx` sehingga bisa diganti tanpa menyentuh halaman. Pencatatan sebagai ADR.
 - Kontrak internal: `state` dan `level` (0–1). Komponen tidak tahu soal ElevenLabs.
 - **Status teknis** ditentukan kejadian nyata aplikasi, bukan LLM: permintaan menunggu → `thinking`; event `play` audio → `speaking`; `ended` → `listening`; mic aktif atau input fokus → `listening`; kegagalan → `error`; offline → `offline`.
-- **Level bicara** dari `AnalyserNode` pada audio yang benar-benar diputar, sehingga sinkron secara alami dan bekerja untuk tiga bahasa tanpa data fonem.
+- **Level bicara** dari `AnalyserNode` pada audio yang benar-benar diputar, sehingga sinkron secara alami dan bekerja untuk tiga bahasa tanpa data fonem. `[ISI]` — belum diimplementasikan: BE TTS masih stub sehingga tidak ada elemen audio yang bisa dianalisis. `visi.voice(level)` tersedia untuk disambungkan nanti.
 - **Isyarat agent** terbatas: `delivery.tone ∈ {warm, neutral, probing, closing}`; nilai di luar daftar jatuh ke `neutral`.
-- Pemetaan ke status robot-heads (idle, thinking, listening, speaking, happy, error, sleeping): `probing → thinking`, `offline → sleeping`. `[ISI]` — verifikasi tampilan di playground sebelum finalisasi.
-- Aturan: Mode Simulasi tidak boleh bereaksi berbeda terhadap kualitas jawaban; tidak ada ekspresi sedih, kecewa, atau marah; informasi status juga tersedia sebagai teks (`aria-live`); gerak dikurangi saat `prefers-reduced-motion`.
+- Pemetaan ke status robot-heads (idle, thinking, listening, speaking, happy, error, sleeping): `probing → thinking`, `offline → sleeping`. Ke Visi (`activity` + `feeling`): `idle → idle/calm`, `listening → listening/curious`, `thinking → thinking/calm`, `speaking → speaking/warm`, `probing → thinking/curious`, `happy → idle/delighted`, `error → idle/startled`, `offline → idle/calm`.
+- Aturan: Mode Simulasi tidak boleh bereaksi berbeda terhadap kualitas jawaban; tidak ada ekspresi sedih, kecewa, atau marah (`error` memakai `startled`, bukan `angry`/`deflated`/`disdainful`); informasi status juga tersedia sebagai teks (`aria-live`); gerak dikurangi saat `prefers-reduced-motion` (Visi menanganinya sendiri lewat `still`).
 
 ### Kuota dan Kontrol Biaya (BR-15)
 - Per pengguna per hari (zona WIB): maksimal **3 sesi baru** dan **40 pemanggilan AI**; nilai dapat dikonfigurasi lewat environment.

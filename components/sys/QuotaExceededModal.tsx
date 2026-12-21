@@ -17,7 +17,7 @@ export function QuotaExceededModal() {
     <Modal isOpen={open} onOpenChange={setOpen}>
       <Modal.Backdrop>
         <Modal.Container>
-          <Modal.Dialog className="mx-4 max-w-md rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
+          <Modal.Dialog className="mx-4 max-w-md card-flat p-6">
             <Modal.CloseTrigger />
             <Modal.Header className="flex items-center gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-800">

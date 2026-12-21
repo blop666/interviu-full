@@ -1,5 +1,5 @@
 # SRS REP — Backend
-**Modul:** Laporan dan Review (`REP`) · **Feature PRD:** F-REP-01—07 · **Versi:** 1.0
+**Modul:** Laporan dan Review (`REP`) · **Feature PRD:** F-REP-01—07 · **Versi:** 1.1
 **Implementation Status:** Pending
 **SRS FE terkait:** `docs/srs/fe/SRS_REP_FE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.10 & §4, `00_PROJECT_CONTEXT.md` §5–6, `00_CODEBASE.md` §4
@@ -8,7 +8,9 @@
 
 ## 1. Ringkasan dan Alur (`WF-REP-001`)
 
-Modul `REP` menyusun dan menyajikan laporan akhir sesi (baik `completed` 6 giliran maupun `partial` ≥ 1 giliran), menggabungkan skor **Isi** dan **Bahasa** yang dihitung di kode (`lib/scoring/calculator.ts`), ringkasan prioritas dari `LLMProvider`, **Kartu Pengucapan** pendamping (3–5 kata prioritas), **Review per Jawaban**, **Jejak Keputusan** laporan, serta menyinkronkan pola berulang ke **Catatan Bahasa Pribadi** (`language_notes`).
+Modul `REP` menyusun dan menyajikan laporan akhir sesi di `/report/[sessionId]` (baik `completed` 6 giliran maupun `partial` ≥ 1 giliran), menggabungkan skor **Isi** dan **Bahasa** yang dihitung di kode (`lib/scoring/calculator.ts`), ringkasan prioritas dari `LLMProvider`, **Kartu Pengucapan** pendamping (3–5 kata prioritas), **Review per Jawaban** (termasuk `EvaluationSplitPanel` di Accordion per giliran, aksi lapor koreksi `API-EVAL-003`, dan retry evaluasi `API-EVAL-002`), **Jejak Keputusan** laporan, serta menyinkronkan pola berulang ke **Catatan Bahasa Pribadi** (`language_notes`).
+
+> **Catatan UI (v1.1):** `/room/[sessionId]` tidak lagi menampilkan panel penilaian/ringkasan per giliran secara inline, dan `/history` tidak lagi menampilkan preview laporan. Karena itu `ReportDTO.turnsReview[].evaluation` **wajib** memuat `EvaluationDTO` lengkap (`contentEval.aspects`, `contentEval.feedbackId`, `languageEval.aspects`, `languageEval.corrections`) agar `/report/[sessionId]` dapat langsung merender review per giliran tanpa request tambahan per giliran.
 
 ```text
 GET /api/sessions/[sessionId]/report

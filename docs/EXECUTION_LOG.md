@@ -1737,3 +1737,1160 @@ Tidak ada perubahan kontrak DTO, API, routing, atau business logic. Semua hooks 
 - Timer di floating nav masih hardcode `seconds={90}` — sama seperti sebelumnya; akan disambungkan ke session timer saat BE ready.
 - Fullscreen mode dihapus; jika diperlukan kembali dapat di-addback sebagai overlay terpisah.
 - Verifikasi visual di browser belum dijalankan pada sesi ini.
+
+## [EXEC-034] Baseline Recovery — Perbaikan JSX Rusak pada `QuotaSummaryCard` + Konfirmasi Audit
+**Tanggal:** 2026-12-20
+**Agen:** FE
+**SRS:** Tidak ada (pemulihan baseline, bukan unit kerja fitur)
+**Status:** Done (typecheck, lint, build lulus)
+**Module:** HOME (`/home`) — `QuotaSummaryCard`
+**Tipe:** Bugfix / Baseline Recovery
+
+### 1. Latar Belakang
+Sesi dimulai dengan klaim "working tree bersih" (HEAD `bf55b6c`), tetapi pemeriksaan faktual menunjukkan working tree **tidak bersih**: ada perubahan belum di-commit pada `app/globals.css`, `components/home/QuotaSummaryCard.tsx`, `components/ui/activity-1.tsx`, plus file untracked `contoh_glass.md`. Perubahan tersebut adalah migrasi ke sistem varian kartu baru (`card-flat`, `card-glass`, `card-gradient`, `card-tinted`, `card-indigo`, `card-cream`) yang sedang dikerjakan, bukan bagian dari EXEC-033.
+
+Audit baseline menemukan `components/home/QuotaSummaryCard.tsx` **tidak bisa dikompilasi**: pembungkus `surface-shell`/`surface-inner-card` diganti `card-glass` (satu wrapper), tetapi satu tag `</div>` penutup yang excess tidak ikut dihapus sehingga `tsc` gagal dengan `TS1005: ')' expected` pada baris 47.
+
+### 2. Keputusan dan Alasan
+| Keputusan | Alasan | Alternatif yang dipertimbangkan |
+|---|---|---|
+| Hapus satu `</div>` excess di `QuotaSummaryCard.tsx`, bukan mengembalikan wrapper lama | Memulihkan build tanpa membatalkan keputusan desain varian kartu yang sedang dikerjakan | `git checkout` file (menghapus pekerjaan WIP pengguna, dilarang) |
+| Tidak menyentuh `card-*` di `globals.css` maupun `activity-1.tsx` | Milik perubahan WIP pengguna; tidak ada instruksi untuk mengubahnya | Menormalkan semua pemakaian ke satu varian (berlawanan dengan WIP) |
+| Tidak memakai `contoh_glass.md` sebagai komponen | Isinya komponen WebGL `GlassIcons` pihak ketiga berbasis `@hugeicons/react`, melanggar Icon Family Lock (`iconoir-react` saja) dan aturan "dilarang membuat komponen dari nol" | Menyalin apa adanya ke `components/ui/` (melanggar dua aturan keras) |
+| Menandai `contoh_glass.md` sebagai Open Question, bukan menghapus | Berkas untracked milik pengguna; penghapusan tanpa izin berisiko menghilangkan referensi | Menghapus file (berbahaya) |
+
+### 3. Routing
+Tidak ada perubahan routing. Rute terdampak hanya `/home` (render `QuotaSummaryCard`).
+
+### 4. Files Changed
+- `components/home/QuotaSummaryCard.tsx` — hapus satu `</div>` excess (baris 47) penyebab `TS1005`/`TS1109`; struktur JSX kini seimbang.
+- `docs/EXECUTION_LOG.md` — entri ini (append).
+- `docs/HANDOVER_PROMPT.md` — koreksi status working tree (tidak bersih) plus pencatatan WIP varian kartu dan isu baru.
+
+Tidak diubah (WIP pengguna, dipertahankan): `app/globals.css`, `components/ui/activity-1.tsx`, `contoh_glass.md`.
+
+### 5. UI Library yang Dipakai
+Tidak ada komponen baru. Tetap `@heroui/react`, `iconoir-react`, `recharts`, dan `components/ui/*`. Audit import `lucide-react` = 0.
+
+### 6. Acceptance Evidence
+- `npm run typecheck` keluar dengan exit 0 (sebelumnya gagal `TS1005` pada `QuotaSummaryCard.tsx`).
+- `npm run lint` keluar dengan exit 0, 0 error dan 0 warning.
+- `npm run build` keluar dengan exit 0, 16 route (10 statis + 6 dinamis), 13/13 halaman statis ter-generate.
+- Audit sumber `app`, `components`, `hooks`, `lib`, `types`: `lucide-react` = 0; import `robot-heads` hanya di `components/mascot/Mascot.tsx` (sovran di `app/(public)/privacy/page.tsx` baris 95 adalah teks atribusi lisensi, bukan import).
+- `/home` merender `QuotaSummaryCard` dengan wrapper `card-glass` tanpa error kompilasi.
+
+### 7. Verification
+- `npm run typecheck` (`tsc --noEmit`) - passed (exit 0).
+- `npm run lint` (`eslint .`) - passed (exit 0).
+- `npm run build` (`next build` Turbopack) - passed (exit 0, 16 routes).
+- `npm run test` - tidak dijalankan pada entri ini (tidak ada logika domain yang berubah).
+
+### 8. Skills dan Docs yang Dibaca
+- Docs: `AI_RULES.md`, `UNIVERSAL_DESIGN_PLAYBOOK.md`, `docs/00_PROJECT_CONTEXT.md`, `docs/01_PRD.md`, `docs/00_TECH_STACK.md`, `docs/00_CODEBASE.md`, `docs/00_SRS_INDEX.md`, `DESIGN.md`, `docs/EXECUTION_LOG.md` (EXEC-033), `docs/HANDOVER_PROMPT.md`.
+- Audit repo: `git log` dan `git status`, `app/api/**` (masih kosong), `ui-libbrary/` (heroui, cult-ui, spectrum-ui, iconoir), `node_modules/next/dist/docs/` (indeks tersedia).
+
+### 9. Dampak ke Sisi Lain (kontrak/wiring)
+Tidak ada perubahan kontrak DTO, API, routing, query key, atau business logic. Sisi BE tetap `Pending`, `app/api/**` masih kosong, seluruh FE tetap `Pending — Stub BE`.
+
+### 10. Known Issues / Next Step
+- **Working tree tidak bersih** (menyimpangi HANDOVER lama): `app/globals.css` (+52 baris varian kartu), `components/ui/activity-1.tsx`, `components/home/QuotaSummaryCard.tsx` (setelah fix), dan `contoh_glass.md` untracked. Belum di-commit; perlu keputusan user: di-commit sebagai EXEC-035 atau dibatalkan.
+- `contoh_glass.md` adalah referensi `GlassIcons` (WebGL2, sekitar 2000 baris) dari `@hugeicons/react`. Tidak bisa dipakai apa adanya (Icon Family Lock + aturan no-new-component). Kalau gaya "glass" memang dikehendaki, opsi yang sesuai aturan adalah memakai variasikan `card-glass` yang sudah ada di `globals.css`, bukan menyalin komponen WebGL.
+- Varian kartu baru belum diterapkan ke semua halaman; baru `QuotaSummaryCard` dan `ActivityBlock`. `card-gradient` memakai hex literal `#2f29a6`, `#6b67d6`, `#c9d0ff`; `#6b67d6` dan `#c9d0ff` belum punya token di `DESIGN.md`, jadi perlu token baru atau penyesuaian ke token yang ada.
+- Verifikasi visual di browser (`npm run dev`) belum dijalankan pada entri ini.
+- Entri berikutnya: **EXEC-035**.
+
+---
+
+## [EXEC-035] Promosi Palet Ruang Wawancara ke Design System Global + Card System Satu Lapis
+**Tanggal:** 2026-12-20
+**Agen:** FE
+**SRS:** Tidak ada (design system migration, bukan unit fitur)
+**Status:** Done (typecheck, lint, build lulus)
+**Module:** GLOBAL (design tokens + seluruh halaman)
+**Tipe:** UI Improvement / Design System Migration
+
+### 1. Latar Belakang
+Permintaan user: gaya visual `/room` (kanvas lavender + tinta indigo, sidebar kaca, kartu Tips bergradien) dipromosikan menjadi **design system global**, kartu "Tips" diterapkan ke **semua** kartu dengan variasi (tidak seragam), dan **double outline** (pola `surface-shell` → `surface-inner-card`) dihilangkan.
+
+Baseline awal: palet global (`#2f29a6` deep indigo + sky `#e6f0fb`) berbeda jauh dari palet ruang wawancara (`#F4F1FF` kanvas, `#3930B8` primary, `#C9D0FF` periwinkle). Hampir semua kartu memakai dua lapis border, dan 60+ file masih memakai hex literal `#eef1f8`, `#2f29a6`, `#0ea5e9`, `#93c5fd` yang tidak punya token.
+
+`contoh_glass.md` (referensi WebGL `GlassIcons` dari `@hugeicons`) **hanya referensi** — tidak diimplementasikan karena melanggar Icon Family Lock dan aturan no-new-component.
+
+### 2. Keputusan dan Alasan
+| Keputusan | Alasan | Alternatif yang dipertimbangkan |
+|---|---|---|
+| Promosikan palet ruangPolarity sebagai global (canvas `#f4f1ff`, primary `#3930b8`, tint `#efedff`, mist `#f2f1fa`, cream `#f7f1ea`, on-surface `#26225e`) | Permintaan eksplisit: "jadi kan itu design.md global"; konsistensi visual antar halaman | Mempertahankan palet lama dan hanya menambal `/room` (menolak permintaan) |
+| Ganti `--color-secondary` lama `#47457c` → `#5b5f87` | Token lama terlalu gelap/tua untuk palet baru; `#5b5f87` lolos AA (5.31:1 di atas `#efedff`) | Memakai `#777B96` dari ruang (4.15:1 — gagal AA) |
+| Pisahkan peran border: `--color-border` (kontrol/field), baru `--color-border-card` (hairline kartu `#e5e5f0`), `--color-border-subtle` (divider `#efeff7`) | Satu token border lama tidak bisa melayani hairline kartu (halus) dan border input (non-text contrast 3:1) | Satu token untuk semua (menghasilkan outline kartu terlalu tebal = "double outline" yang dikeluhkan) |
+| Card system satu lapis di `@layer components`: `card-flat`, `card-glass`, `card-tinted`, `card-cream`, `card-gradient`, `card-indigo`, `card-outline` (+ modifier `card-glow`) | Satu kelas per kartu, bervariasi per halaman; utility Tailwind tetap menang untuk `focus-within`/ring/border-color | `@layer utilities` (kelas lose ke utility → efek hilang), unlayered (utility lose → ring tidak bisa override) |
+| Hapus `surface-shell`/`surface-inner-card` sepenuhnya | Pola dua lapis = "double outline" yang diminta dihapus; grep akhir = 0 | Menyisakan wrapper lama sebagai alias (bloat) |
+| Sidebar jadi kaca: token `--sidebar-bg` (gradien indigo) + `--sidebar-border`, kelas `.sidebar-glass` (blur 18px + saturate + glow) | "sidebar looks glassy with glow" | Menyalin `GlassIcons` WebGL dari `contoh_glass.md` (melanggar aturan) |
+| `card-glass` hanya di halaman dengan kanvas lavender | Glass di atas putih tidak terbaca (blur tanpa kontras) | Pakai glass di semua halaman (efek hilang) |
+| Semua hex liar di JSX diganti token (kecuali `#ffffff` pada teks di atas gelap, fallback `var(--x,#fff)`, dan props SVG `Mascot`) | Aturan "jangan hardcode nilai yang sudah punya token" | Biarkan hex (inkonsisten) |
+
+Kontras yang dihitung: `#26225e` di `#efedff` = 12.38:1 dan di `#f4f1ff` = 12.81:1; `#ffffff` di `#3930b8` = 9.17:1; `#5b5f87` di `#efedff` = 5.31:1; `#c9d0ff` di `#26225e` = 9.47:1.
+
+### 3. Routing
+Tidak ada perubahan routing. Seluruh 16 rute tetap sama; yang berubah adalah lapisan visualnya.
+
+### 4. Files Changed
+Total 43 file dimodifikasi, 1 untracked (`contoh_glass.md`, tidak dipakai).
+
+- `app/globals.css` — token global baru (`--color-page`, `--color-border-card`, `--color-chart-secondary`, `--color-chart-tertiary`, `--shadow-card`, `--shadow-card-tinted`, `--sidebar-bg`, `--sidebar-border`), `@layer components` berisi 8 kelas `card-*` + `.sidebar-glass`.
+- `DESIGN.md` — §1 tabel palet (token baru + catatan kontras), §3.1 radius, §3.3 elevasi, **§3.4 Card System (baru)**, §3.5 aturan repetisi layout (larangan kartu di dalam kartu), §4 token maskot.
+- `components/layout/AppShell.tsx` — canvas `bg-[var(--color-page)]`, `<Sidebar className="sidebar-glass">`, drawer mobile glass.
+- `app/(app)/room/[sessionId]/page.tsx` — 82 hex → token; question card `card-flat`, tips card `card-tinted`, tile aspek `card-flat`, answer input `card-flat` (focus-within ring dipertahankan), kanvas `var(--color-page)`.
+- `app/(app)/practice/page.tsx` — 4 nest `surface-shell`/`surface-inner-card` dilipat; launcher `card-glass`, tile persiapan `card-indigo`, kartu rekomendasi `card-cream`, tabel riwayat `card-flat`, banner `card-tinted`.
+- `components/report/ReportDashboardView.tsx` — 5 nest dilipat; chart `card-glass`, koreksi `card-flat`, sorotan umpan balik `card-tinted`, ring skor `card-cream`, langkah berikutnya `card-flat`.
+- `components/ui/kpi-card.tsx` — satu kartu (leader `card-flat`, ringkas `card-tinted`), warna default `var(--color-primary)`.
+- `components/ui/financial-score-cards.tsx` — satu kartu `card-indigo`, stop gradient `var(--color-tertiary)`.
+- `components/ui/usage-meter.tsx` — 4 warna segmen → token (`--color-primary`, `--color-chart-tertiary`, `--color-chart-secondary`, emerald).
+- `components/home/ScoreTrendPanel.tsx` — satu `card-glass`, warna seri → token.
+- `components/home/StudyStreakCard.tsx` — token internal `--as-*` diselaraskan (`--as-line` → `--color-border-card`, navy → `--color-on-surface`).
+- `components/home/ActiveSessionBanner.tsx` → `card-tinted`; `components/home/QuotaSummaryCard.tsx` → `card-glass`; `components/ui/activity-1.tsx`, `components/ui/feedback-rating-card.tsx` → `card-flat`.
+- `components/mascot/Mascot.tsx` — warna token (`#f2f1fa` / `#3930b8` / `#26225e`).
+- 21 halaman/komponen lain (`briefing`, `career`, `home`, `settings`, `setup`, `understand`, `contoh`, landing `app/(public)/page.tsx`, `privacy`, `register`, `error`, `not-found`, `AuthShell`, `ConsentModal`, `DemoJudgeBanner`, `CvUploadPanel`, `SupportingDocsList`, `EvaluationSplitPanel`, `JobInputPanel`, `SessionPlanBuilder`, `LanguageNotesManager`, `ProfileReviewCard`, `QuotaExceededModal`, `SessionExpiredModal`) — migrasi wrapper → kelas kartu tunggal + variasi.
+- `docs/EXECUTION_LOG.md` (entri ini) dan `docs/HANDOVER_PROMPT.md` (sinkron).
+
+### 5. UI Library yang Dipakai
+Tidak ada dependensi atau komponen baru. Tetap `@heroui/react` v3, `iconoir-react` (satu-satunya library ikon), `recharts`, dan `components/ui/*`. Audit `lucide-react` = 0.
+
+### 6. Acceptance Evidence
+- Semua kelas `surface-shell` / `surface-inner-card` hilang dari repo (grep `app` + `components` = 0).
+- Lapisan kedua outline juga dibersihkan: 18 well/panel di dalam kartu kehilangan `border`/`ring` (sparkline KPI, baris koreksi laporan, legenda grafik, well form, catatan disclaimer) — kini jadi blok `bg` tanpa garis. Sisa `border-subtle` hanya pada kontrol (chip, input pencarian, textarea, segmented control), bukan permukaan kartu.
+- Card system terpakai di 34 file: `card-flat` 43, `card-tinted` 16, `card-glass` 6, `card-cream` 5, `card-outline` 3, `card-indigo` 3.
+- Variasi antar kartu per halaman terbukti (contoh: `/practice` = glass + indigo + cream + flat + tinted; `/history`/`/report` = glass + flat + tinted + cream; `/career` = outline + flat + tinted).
+- Komposisi akhir per halaman (termasuk kartu dari komponen yang dipakai): `/practice` 5 jenis (glass, indigo, cream, flat, tinted) · `/history` & `/report` 4 jenis (glass, flat, tinted, cream) · `/home` 4 jenis (flat, cream, tinted, glass) · `/room` 4 jenis (glass, flat, tinted, outline) · `/settings` 4 jenis (tinted, cream, flat, outline) · `/career` 3 jenis (outline, flat, tinted) · `/briefing`, `/understand`, `/setup`, `/contoh`, `/privacy` 2 jenis · `/login` & `/register` 1 jenis (shell auth memang satu kartu saja).
+- Pass variasi rapi: `/setup` tidak lagi "kaca berisi kartu" (stepper kiri → `card-indigo`, panel kanan → `card-flat`); kartu brief/countdown `/room` → `card-glass`; kartu error `/understand` dan kartu privacy → `card-tinted`; kartu persetujuan `/settings` → `card-cream`; kartu alarm (danger zone, error) memakai radius kartu `28px`.
+- **Bug sidebar ditemukan & diperbaiki:** `--sidebar-bg` sebelumnya berisi `linear-gradient(...)`, padahal `components/ui/sidebar.tsx` memakainya sebagai `background-color` → gradient invalid di `background-color`, jadi sidebar **tidak punya warna dasar** (transparan, hanya blur) dan `ring-offset` ikut rusak. Dipecah: `--sidebar-bg` = solid `var(--color-on-surface)` (`#26225e`, ungu tua pekat), `--sidebar-gradient` = `#322d95 → #26225e` dipasang via `background-image` di `.sidebar-glass`. Item aktif jadi pill kaca putih 14% (sebelumnya indigo, menyatu dengan gradien).
+- **Kanvas jadi putih → gradien ungu muda:** `--color-page` turun dari `#f4f1ff` (lavender pekat) ke `#ffffff`, ditambah token `--page-gradient` (`linear-gradient(135deg, #ffffff → #faf9ff → #efebff)`) yang dipasang lewat kelas `.page-canvas` (kelas utility Tailwind `bg-*` hanya bisa `background-color`, jadi gradien harus lewat `background-image`). `AppShell` memakai `.page-canvas`; halaman `/room` memakai kanvas yang sama dari shell (tidak lagi gradient sendiri). Bayangan kartu dikuatkan sedikit (`--shadow-card` → `0 8px 24px -12px rgba(38,34,94,0.18)`) supaya kartu putih tetap terpisah dari kanvas putih. Dekorasi radial `/room` diredupkan (30%/20% → 20%/12%).
+- **Revisi (user): "full putih aja"** — token `--page-gradient` dan kelas `.page-canvas` **dihapus** lagi; kanvas aplikasi sekarang putih polos (`--color-page: #ffffff`, `AppShell` = `bg-[var(--color-page)]`). Yang tetap: sidebar ungu tua + gradien nada, kartu bergradasi (`card-tinted`, `card-indigo`, `card-gradient`), dan `--shadow-card` yang diperkuat supaya kartu putih terlihat di atas kanvas putih.
+- **Koreksi warna panel "Rincian Skor" (`/report`):** user menandai warnanya tidak pas — panelnya cream (beige) + bilah cyan neon `bg-sky-500` + label `text-sky-600` = 4 hue dalam satu panel (beige, indigo, cyan, hijau). Diperbaiki: panel `card-cream` → `card-flat` (putih), bilah Bahasa `bg-sky-500` → `bg-[var(--color-chart-secondary)]`, label level → warna token yang sama; token `--color-chart-secondary` diubah `#0ea5e9` → `#2563eb` (biru-600, kontras 5.17:1 di putih → aman untuk teks kecil, dan tetapSeries yang jelas berbeda dari indigo). Hijau kesiapan tetap (emerald-700 untuk teks = 5.48:1). Konsisten dengan grafik & KPI "Penilaian Bahasa" yang memakai token yang sama.
+- Sisa hex di JSX hanya: `#ffffff` (teks di atas permukaan gelap), fallback `var(--x,#ffffff)` di `sidebar.tsx`, dan props SVG `Mascot` yang nilainya identik dengan token.
+- CSS ter-build: kelas kartu berada di dalam `@layer components` (index 45129–480133), `@layer utilities` mulai setelahnya → utility Tailwind (ring/focus/border-color) tetap menang atas kelas kartu.
+- `/room` mempertahankan tampilan yang disukai user (kanvas lavender, tips card bergradien, sidebar kaca) — nilai hex diganti token dengan angka identik.
+- Gradien yang dipakai = definisi kartu milik user yang dipulihkan dari artefak build lama (`.card-tinted` = linear-gradient 160° dari `--color-surface-tint` → campur 55% `--color-tertiary`, plus fallback `color-mix`), bukan gradient baru.
+
+### 7. Verification
+- `npm run typecheck` (`tsc --noEmit`) - passed (exit 0).
+- `npm run lint` (`eslint .`) - passed (exit 0, 0 error, 0 warning).
+- `npm run build` (`next build` Turbopack) - passed (exit 0, 16 routes, 13/13 halaman statis).
+- `npm run test` - tidak dijalankan (tidak ada logika domain/utility yang berubah).
+- Audit wajib: `lucide-react` = 0; nested `<button>` = 0 (32 `<button>` mentah di 14 file, tidak ada yang bersarang); `robot-heads` di-import hanya di `components/mascot/Mascot.tsx`.
+- Audit hex liar di `app`/`components`/`lib`/`hooks` — 0 hex palette yang belum bertoken.
+- Verifikasi visual di browser (`npm run dev`) **belum** dijalankan pada entri ini.
+
+### 8. Skills dan Docs yang Dibaca
+- Docs: `AI_RULES.md`, `UNIVERSAL_DESIGN_PLAYBOOK.md`, `DESIGN.md`, `docs/00_PROJECT_CONTEXT.md`, `docs/01_PRD.md`, `docs/00_TECH_STACK.md`, `docs/00_CODEBASE.md`, `docs/00_SRS_INDEX.md`, `docs/EXECUTION_LOG.md` (EXEC-034), `docs/HANDOVER_PROMPT.md`.
+- Audit repo: `node_modules/next/dist/docs/` (indeks + `generate-agent-files.js`), `node_modules/@heroui/styles/dist/index.css` (HeroUI memakai `@layer theme, base, components, utilities`), `.next/static/chunks/*.css` (verifikasi layer + urutan sumber hasil build).
+
+### 9. Dampak ke Sisi Lain (kontrak/wiring)
+Tidak ada perubahan kontrak DTO, API, routing, query key, atau business logic. Sisi BE tetap `Pending`, `app/api/**` masih kosong, seluruh FE tetap `Pending — Stub BE`.
+
+### 10. Known Issues / Next Step
+- **Working tree tidak bersih** (42 file termodifikasi, belum di-commit). Perlu keputusan user: commit sebagai EXEC-035 atau lanjutkan iterasi.
+- Verifikasi visual di browser belum dijalankan — siliconya glass/blur dan gradasi `card-tinted` perlu cek mata pada `/room`, `/practice`, `/history`.
+- `--color-secondary` diubah total; teks sekunder lama `#47457c` tidak lagi ada — pastikan belum ada asumsi kontras di luar CSS.
+- `card-glass` hanya bermakna di atas kanvas `--color-page`; halaman auth/landing tetap kanvas putih (pakai `card-flat`).
+- Sisi BE belum ada sama sekali (`app/api/**` kosong); `TS-02`…`TS-10` masih `[ISI]` sehingga tidak bisa dibuka.
+
+---
+
+## [EXEC-036] Maskot Ruang Wawancara Ganti ke `visi-react` (WebGL Agent Avatar) dengan Palet InterviU
+**Tanggal:** 2026-12-20
+**Agen:** FE
+**SRS:** `docs/srs/fe/SRS_MASC_FE.md`
+**Status:** Done (typecheck, lint, build lulus)
+**Module:** MASC (maskot)
+**Tipe:** Implementation FE / UI Improvement
+
+### 1. Latar Belakang
+Permintaan user: "Kan kalo Visi kan ada banyak warna, aku ingin agar dia relevan dengan theme Interviu, oh ya hanya di Room saja ya yang di ganti mascot nya, jikalau diluar itu, seperti di practice tidak usah diganti". Maskot Room diganti dengan `visi-react` (agent avatar WebGL) yang warnanya diselaraskan ke palet InterviU; halaman lain (termasuk `/practice`) tetap `robot-heads`.
+
+Baseline: `components/mascot/Mascot.tsx` (robot-heads) dipakai di 2 tempat dalam Room (tile brief baris 238, lingkaran lavender baris 430) dan 1 tempat di `/practice` (baris 211). Kontrak state internal `MascotAppState` (8 state) + `hooks/use-mascot-state.ts` (hold 400 ms) dipakai bersama oleh semua halaman dan tidak diubah.
+
+### 2. Keputusan dan Alasan
+| Keputusan | Alasan | Alternatif yang dipertimbangkan |
+|---|---|---|
+| `visi-react` dipakai **hanya** di `/room/[sessionId]` | Permintaan eksplisit user; halaman lain tetap ringan dan konsisten | Mengganti maskot di semua halaman (menolak permintaan) |
+| Kontrak `MascotAppState` dipertahankan, dipetakan ke `activity` + `feeling` Visi | Halaman dan hook tidak berubah; `use-mascot-state` tetap satu-satunya sumber status | State baru khusus Visi (duplikasi + dua sumber kebenaran) |
+| `expressTool` (LLM memilih feeling) **tidak** dipakai | Aturan proyek: status & ekspresi dari kejadian nyata, bukan LLM (`00_PROJECT_CONTEXT.md` §6) | Memakai `expressTool` (bertentangan dengan aturan non-menilai) |
+| Warna lewat `colours.feelings` per feeling, bukan `turn`/`tint` | `turn`/`tint` menggeser semua warna pustaka; `colours.feelings` menulis warna persis dari token `DESIGN.md` §1 | `tint` saja (warna akhir bukan token) |
+| Ramp crown gelap → base terang | Siluet tetap terbaca di lingkaran lavender `--color-surface-tint`; mengikuti konvensi pustaka (kepala gelap, badan terang) | Crown terang `#f2f1fa` (hampir tak terlihat di `#efedff`) |
+| `figure: 'visitor'` (capsule + slight) | Figur netral & ramah, figur baku pustaka | `keeper`, `lantern`, `sentinel`, dll. (pilihan lain equally valid) |
+| `prefers-reduced-motion` diserahkan ke pustaka (`still` internal) | `<Visi>` sudah membaca `matchMedia` sendiri; lebih akurat dari `paused` manual | `paused` manual seperti robot-heads |
+| `visi.voice(level)` belum diumpankan | BE TTS masih stub → tidak ada elemen audio nyata yang bisa dianalisis; `createMediaElementSource` berisiko mematikan audio TTS | Menambah analyser di jalur TTS sekarang (risiko regresi audio inti) |
+| Label status diekstrak ke `components/mascot/labels.ts` | Dua render memakai teks status yang sama tanpa menyalin | Salin map label di kedua file (duplikasi) |
+
+### 3. Perubahan
+**Mapping state → Visi** (di `components/mascot/VisiMascot.tsx`):
+
+| State aplikasi | `activity` | `feeling` | Catatan |
+|---|---|---|---|
+| `idle` | `idle` | `calm` | |
+| `listening` | `listening` | `curious` | |
+| `thinking` | `thinking` | `calm` | |
+| `speaking` | `speaking` | `warm` | |
+| `probing` | `thinking` | `curious` | Meniru aturan lama `probing → thinking` |
+| `happy` | `idle` | `delighted` | |
+| `error` | `idle` | `startled` | Tidak pernah `angry`/`deflated`/`disdainful` (aturan non-menilai) |
+| `offline` | `idle` | `calm` | Meniru aturan lama `offline → sleeping` |
+
+**Palet** (`DESIGN.md` §4.2, urutan crown kepala → dasar badan, semua nilai token §1): `calm` `#26225e → #3930b8 → #4f46e5 → #c9d0ff`; `curious` `#26225e → #3930b8 → #4f46e5 → #efedff`; `warm` `#26225e → #3930b8 → #4f46e5 → #c9d0ff`; `delighted` `#26225e → #3930b8 → #2563eb → #c9d0ff`; `startled` `#26225e → #3930b8 → #5b5f87 → #c9d0ff`.
+
+**Ukuran & framing:** `sm` 72 px (`framing="face"`), `md` 96 px dan `lg` 128 px (`framing="bust"`) — paritas ukuran dengan maskot robot.
+
+**Room:** baris 238 (tile brief, `size="sm"`) dan baris 430 (lingkaran lavender, `size="lg"`) memakai `VisiMascot`. `/practice` baris 211 **tidak** disentuh — tetap `Mascot` (robot-heads).
+
+### 4. Files Changed
+Total file berubah untuk entri ini: 2 baru, 13 dimodifikasi (di luar 39 file perubahan lama dari EXEC-035 yang masih uncommitted).
+
+- `components/mascot/VisiMascot.tsx` (baru) — satu-satunya file yang mengimpor `visi-react`; store dibuat sekali via `useState(() => createVisi(...))`, effect memetakan state → `activity` + `feel`.
+- `components/mascot/labels.ts` (baru) — `STATE_LABEL` dipakai kedua render.
+- `components/mascot/Mascot.tsx` — `STATE_LABEL` sekarang diimpor dari `labels.ts` (isi tidak berubah).
+- `app/(app)/room/[sessionId]/page.tsx` — import `Mascot` → `VisiMascot`; 2 pemakaian diganti.
+- `app/(public)/privacy/page.tsx` — atribusi MIT `visi-react` ditambahkan di panel Atribusi.
+- `package.json` + `package-lock.json` — `visi-react@^0.2.0` ditambahkan.
+- `DESIGN.md` — §4 ditulis ulang: dua render, tabel token robot-heads (§4.1) dan palet Visi per feeling (§4.2).
+- `docs/srs/fe/SRS_MASC_FE.md` — ringkasan dua render, tabel referensi pustaka, aturan pemetaan Visi, struktur folder, fallback WebGL, kontrak props `VisiMascotProps`, tabel mapping, checklist. Hex palet lama (`#2f29a6`, `#eef1f8`, `#1d1b5e`) dikoreksi ke token saat ini (`#f2f1fa`, `#3930b8`, `#26225e`).
+- `docs/00_TECH_STACK.md` — blok Maskot §2, tabel allowlist §3 (baris `visi-react`), acceptance checklist §10.
+- `docs/01_PRD.md` — F-MASC-01, keputusan §5, tabel dependensi.
+- `docs/00_PROJECT_CONTEXT.md` — daftar pustaka pihak ketiga §1, blok "Maskot dan Sinkron TTS" §6.
+- `docs/00_CODEBASE.md` — aturan isolasi import di tree §2 dan aturan §2.
+- `docs/HANDOVER_PROMPT.md` — tree `components/`, daftar versi stack, audit wajib.
+- `docs/EXECUTION_LOG.md` (entri ini).
+
+### 5. UI Library yang Dipakai
+`visi-react@0.2.0` (MIT) — 0 dependensi runtime, peer `react ^18 || ^19` (proyek React 19.3.1), ~106 KB mentah / ~39 KB gzip (robot-heads ~47 KB). Dipakai sebagai pustaka maskot (canvas WebGL), bukan komponen UI library; tidak ada komponen UI library baru. `visi-react` v0.2.0 masih sangat awal (2 commit, 279 stars) → API bisa berubah; versi di-pin ke jalur `0.2.x`.
+
+### 6. Acceptance Evidence
+- Isolasi import: `robot-heads` hanya di `components/mascot/Mascot.tsx`; `visi-react` hanya di `components/mascot/VisiMascot.tsx`. Halaman tidak mengimpor salah satu pun.
+- `/practice` masih memakai `Mascot` (robot-heads) — baris 211 tidak berubah.
+- Output ramp dari `feelingsWith()` untuk palet baru: panjang ramp 6 stop & body 10 patch (sesuai shader), crown `#26225e` → chin `#443bcf` → base `#c9d0ff` (`calm`), `#efedff` (`curious`), `#c9d0ff` (`warm`/`startled`), `#2f4ad2` (`delighted`).
+- `createVisi({ figure: 'visitor', restingMood: 'calm', colours: THEME })` berhasil; `feels` `calm`/`curious`/`warm`/`delighted`/`startled` tidak melempar.
+- Tidak ada feeling negatif di peta state; `error` → `startled`.
+- `prefers-reduced-motion` ditangani `<Visi>` (`still` internal), tanpa `paused` manual.
+- WebGL gagal → `<Visi>` menangkap error (`console.error`), canvas tetap kosong, teks status `aria-live` tetap terbaca.
+
+### 7. Verification
+- `npx tsc --noEmit` - passed (exit 0).
+- `npm run lint` (`eslint .`) - passed (exit 0, 0 error, 0 warning).
+- `npm run build` (`next build` Turbopack) - passed (exit 0, 16 rute, 13/13 halaman statis).
+- `npm run test` - tidak dijalankan (tidak ada logika domain/utility yang berubah).
+- Verifikasi visual di browser (`npm run dev`) **belum** dijalankan pada entri ini.
+
+### 8. Skills dan Docs yang Dibaca
+- Docs: `AI_RULES.md` §5.1–5.2, `DESIGN.md` §1 & §4, `docs/00_PROJECT_CONTEXT.md` §1 & §6, `docs/01_PRD.md` §3.8 & §5, `docs/00_TECH_STACK.md` §2/§3/§10, `docs/00_CODEBASE.md` §2, `docs/srs/fe/SRS_MASC_FE.md`, `docs/EXECUTION_LOG.md` (EXEC-035).
+- Pustaka: README `visi-react` (feelings, activities, framing, colours, speech), `dist/core/state.d.ts`, `dist/core/colours.js`, `dist/core/render.js`, `dist/react/visi.js`; source upstream di salinan lokal `visi-src` (commit `a33c738`).
+
+### 9. Dampak ke Sisi Lain (kontrak/wiring)
+Tidak ada perubahan kontrak DTO, API, routing, query key, atau business logic. `hooks/use-mascot-state.ts` dan tipe `MascotAppState` tidak berubah. Sisi BE tetap `Pending`, `app/api/**` masih kosong, seluruh FE tetap `Pending — Stub BE`.
+
+### 10. Known Issues / Next Step
+- **Working tree tidak bersih** (52 file termodifikasi + 3 untracked: `components/mascot/VisiMascot.tsx`, `components/mascot/labels.ts`, `contoh_glass.md`). 39 file lama berasal dari EXEC-035 yang belum di-commit; perlu keputusan user: commit sebagai EXEC-035 + EXEC-036 atau lanjutkan iterasi.
+- `visi.voice(level)` **belum** diumpankan: saat maskot bicara, Visi bergerak mengikuti ritme sendiri, bukan level audio. Alasannya BE TTS masih stub (tidak ada elemen `<audio>` yang bisa dianalisis) dan `createMediaElementSource` berisiko membuat audio TTS diam. Sambungkan saat pipeline TTS nyata berjalan.
+- Tanpa WebGL, area maskot kosong (hanya teks status). Belum ada fallback avatar seperti di `Mascot.tsx`.
+- `visi-react` 0.2.0 masih awal (2 commit, 279 stars) → kemungkinan breaking change di versi berikutnya; rentang `^0.2.0` mengunci ke jalur `0.2.x`.
+- Verifikasi visual di browser belum dijalankan — perlu cek mata ukuran/bobot Visi di lingkaran lavender `/room` dan tile brief.
+- Entri berikutnya: **EXEC-037**.
+
+---
+
+## [EXEC-037] Room Wawancara Satu Layar Gaya Meeting + Maskot Visi Besar
+**Tanggal:** 2026-12-20
+**Agen:** FE
+**SRS:** `docs/srs/fe/SRS_MASC_FE.md`
+**Status:** Done (typecheck, lint, build lulus)
+**Module:** ROOM (ruang wawancara)
+**Tipe:** Implementation FE / UI Improvement
+
+### 1. Latar Belakang
+Permintaan user: "Tolong perbaiki UI dari ROOM nya ini saja dong, aku ingin dia satu screen dan lebih mirip kayak lagi meeting gitu, ini mascot nya kecil men". Cakupan hanya `/room/[sessionId]`; halaman lain (`/practice`, dsb.) tidak disentuh.
+
+Baseline fase aktif Room: satu kolom vertikal yang panjang (nav → panggung maskot → kartu pertanyaan → tips → form jawaban → control bar → jejak keputusan). Akibatnya halaman menggulir dan maskot Visi hanya `size="lg"` (kotak 128 px) di dalam lingkaran lavender kecil — tampilannya jauh dari nuansa "meeting".
+
+### 2. Keputusan dan Alasan
+| Keputusan | Alasan | Alternatif yang dipertimbangkan |
+|---|---|---|
+| Fase aktif jadi grid 2 kolom: panggung maskot (kiri) + kolom percakapan (kanan) | Membaca seperti video call: satu tile peserta (Visi) di samping bubble pertanyaan | tetap satu kolom (gagal "satu screen") |
+| Tinggi dikunci `lg:h-[calc(100dvh-1.5rem)]` + `overflow-hidden`; mobile tetap `min-h` dan boleh scroll | Desktop = satu layar tanpa scroll; mobile tidak punya tinggi cukup untuk meeting | scroll terus di semua ukuran (tidak memenuhi permintaan) |
+| Konten panjang (tips, aspek evaluasi, jejak keputusan, banner error) pindah ke area scroll tengah | Isi variabel tidak boleh memaksa halaman keluar dari satu layar | membuang isi (mengganti fungsi) |
+| Maskot `size="xl"` = `clamp(190px, min(34vh, 70vw), 340px)` | Visi tidak punya API zoom; ukuran digambar ditentukan kotak canvas, jadi kotak besar = maskot besar | `scale-*` CSS (memperburuk kualitas render WebGL) |
+| Control bar meeting-style (3 tombol bulat: mic, speaker, akhiri) + ikon status (`MicrophoneMute`, `SoundOff`, `Phone`) | Terasa seperti toolbar meeting; status mic/audio jadi terlihat, bukan disembunyikan | tombol berry label panjang (terlalu lebar untuk baris kontrol) |
+| Ikon tetap `iconoir-react` (`Phone` menggantikan `Pause`) | Aturan ikon proyek (`DESIGN.md` §5) | `lucide-react` (dilarang) |
+| Kontrol bar moved ke luar grid, di bawah | Baris kontrol meeting selalu terlihat di dasar layar | kontrol menyatu di kolom kanan (terlalu jauh dari "tombol akhiri") |
+
+### 3. Perubahan
+**Struktur baru fase aktif** (`app/(app)/room/[sessionId]/page.tsx`):
+1. **A. Top bar** — logo + link beranda + pill progres `Qx/N`, timer, tombol opsi. Tetap `shrink-0`.
+2. **B. Panggung + percakapan** — grid `lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]`:
+   - **B1 Panggung** (kiri): kartu `card-flat` bergaya tile kamera — name plate "Visi · Interviewer" + titik hijau, maskot Visi `size="xl"` (bukan lagi di lingkaran lavender kecil), caption status + `WaveformBars`.
+   - **B2 Kolom percakapan** (kanan): kartu pertanyaan (dengan `TtsPlayButton`; teks pertanyaan dibatasi `max-h-[9rem]` + scroll internal supaya composer tidak terdorong keluar layar), area scroll tengah (`custom-scrollbar`) berisi banner error, tips, tombol "Kerangka Jawaban" + bullet hint, grid aspek evaluasi, jejak keputusan; lalu composer jawaban (`textarea` rows 3 + VoiceRecorderBar + tombol kirim).
+3. **C. Control bar** — terpusat di bawah: mic (men merah = mati), speaker (men merah = mati), akhiri (merah solid, ikon `Phone`).
+
+**Maskot** (`components/mascot/VisiMascot.tsx`): `SIZE_PX` (piksel absolut) diganti `SIZE_BOX` (kelas Tailwind) karena skala gambar Visi mengikuti kotak canvas. Ukuran baru: `sm` `size-[72px]`, `md` `size-24`, `lg` `size-32`, `xl` `size-[150px] sm:size-[clamp(190px,min(34vh,70vw),340px)]`. `framing`: `sm` = `face`, sisanya = `bust`.
+
+**Tidak berubah:** seluruh state/wiring (`useMascotState`, `TtsPlayButton.onSpeakingChange`, `VoiceRecorderBar`, `handleSubmit`, `handleStop`, `getHint`, `practiceAspects`, `TimerRoot`), fase brief & countdown, `AlertDialog` akhiri sesi, hook & DTO.
+
+### 4. Files Changed
+- `app/(app)/room/[sessionId]/page.tsx` — fase aktif ditulis ulang (grid meeting, maskot besar, control bar, area scroll tengah); import ikon `MicrophoneMute`, `SoundOff`, `Phone` masuk, `Pause` keluar.
+- `components/mascot/VisiMascot.tsx` — `size` gained `xl`; `SIZE_PX` → `SIZE_BOX` (kelas Tailwind, `xl` berbasis viewport).
+- `docs/srs/fe/SRS_MASC_FE.md` — kontrak `VisiMascotProps.size` gained `xl`; tabel responsif (§9) added baris "Room aktif (`lg+`)".
+- `docs/EXECUTION_LOG.md` (entri ini).
+
+### 5. UI Library yang Dipakai
+Tidak ada pustaka UI baru. Tetap `iconoir-react` (ikon `Microphone`, `MicrophoneMute`, `SoundHigh`, `SoundOff`, `Phone`, `ChatLines`, `Home`, `MoreHoriz`, `ClockRotateRight`, `Refresh`, `LightBulb`, `WarningTriangle`, `Xmark`, `SendDiagonal`, `Timer`) dan `visi-react@0.2.0` untuk canvas maskot.
+
+### 6. Acceptance Evidence
+- `xl` benar-benar menghasilkan CSS: `.sm\:size-\[clamp\(190px\,min\(34vh\,70vw\)\,340px\)\]{width:clamp(190px,min(34vh,70vw),340px);height:…}` ada di `.next/static/chunks/*.css` hasil build.
+- Fase aktif tidak punya elemen dengan `min-h-[calc(100dvh-…)]` yang memaksa halaman memanjang: satu-satunya pengunci tinggi adalah `lg:h-[calc(100dvh-1.5rem)]` + `lg:overflow-hidden`.
+- Isi panjang (tips/aspek/jejak keputusan) berada di `overflow-y-auto` → tidak memaksa layout ke luar satu layar.
+- Semua wiring lama masih ada: `handleSubmit`, `handleStop`, `getHint`, `practiceAspects`, `TtsPlayButton`, `VoiceRecorderBar`, `TimerRoot`, `AlertDialog`.
+- Isolasi pustaka maskot tidak berubah: `robot-heads` hanya di `components/mascot/Mascot.tsx`, `visi-react` hanya di `components/mascot/VisiMascot.tsx`; `/practice` masih `Mascot`.
+
+### 7. Verification
+- `npx tsc --noEmit` - passed (exit 0).
+- `npm run lint` (`eslint .`) - passed (exit 0, 0 error, 0 warning).
+- `npm run build` (`next build` Turbopack) - passed (exit 0, 16 rute, 13/13 halaman statis).
+- `npm run test` - tidak dijalankan (tidak ada logika domain/utility yang berubah).
+- Verifikasi visual di browser (`npm run dev`) **belum** dijalankan pada entri ini.
+
+### 8. Skills dan Docs yang Dibaca
+- Docs: `AI_RULES.md`, `DESIGN.md` (§1 palet, §3 kartu, §4 maskot, §5 ikon), `docs/srs/fe/SRS_MASC_FE.md`, `docs/EXECUTION_LOG.md` (EXEC-036).
+- Audit repo: `components/layout/AppShell.tsx` (tinggi header mobile `h-14`, `main` `py-3` → tinggi tersedia desktop = `100dvh-1.5rem`), `app/globals.css` (kelas kartu + `custom-scrollbar`), `node_modules/visi-react/dist/core/render.js` (canvas mengisi kotak → ukuran maskot mengikuti kotak).
+
+### 9. Dampak ke Sisi Lain (kontrak/wiring)
+Tidak ada perubahan kontrak DTO, API, routing, query key, atau business logic. `hooks/use-mascot-state.ts` dan `MascotAppState` tidak berubah. Sisi BE tetap `Pending`, `app/api/**` masih kosong, seluruh FE tetap `Pending — Stub BE`.
+
+### 10. Known Issues / Next Step
+- **Working tree tidak bersih** (54 file termodifikasi + 3 untracked). 39 file lama berasal dari EXEC-035, sisanya EXEC-036/037; perlu keputusan user: commit EXEC-035 + EXEC-036 + EXEC-037 atau lanjutkan iterasi.
+- Verifikasi visual di browser belum dijalankan — cek mata proporsi maskot di panggung, tinggi baris kontrol, dan perilaku saat tips/aspek memanjang (area tengah harus bisa digulir, bukan seluruh halaman).
+- Mobile tetap menggulir (satu layar meeting tidak muat di 360px); layout mobile memakai susunan vertikal yang sama, bukan grid 2 kolom.
+- `visi.voice(level)` masih belum diumpankan (BE TTS stub) dan `visi-react` 0.2.0 masih awal — lihat EXEC-036.
+- Entri berikutnya: **EXEC-038**.
+
+---
+
+## [EXEC-038] Mata Visi Mengikuti Kursor Hanya di Atas Kartu Interviewer
+**Tanggal:** 2026-12-20
+**Agen:** FE
+**SRS:** `docs/srs/fe/SRS_MASC_FE.md`
+**Status:** Done (typecheck, lint, build lulus)
+**Module:** MASC / ROOM (ruang wawancara)
+**Tipe:** Implementation FE / UI Improvement
+
+### 1. Latar Belakang
+Permintaan user: "buat si mata interviewer nya ngikut kursor ketika si kursor nya berada di card interviewr saja". Efek yang diminta: mata Visi mengikuti kursor **hanya** saat kursor berada di atas kartu interviewer (panggung maskot), tidak di seluruh halaman.
+
+### 2. Keputusan dan Alasan
+| Keputusan | Alasan | Alternatif yang dipertimbangkan |
+|---|---|---|
+| `createVisi({ followPointer: false })` | Bawaan pustaka: kepala & mata mengikuti pointer **di seluruh halaman**; dimatikan supaya tidak mengejar kursor di kolom pertanyaan/composer | Biarkan bawaan aktif (maskot menoleh ke mana saja) |
+| `target` = **ref elemen**, bukan `Vec` | `Vec` diperlakukan sebagai "fixed turn": `render.js` men-set `mind.head` langsung dan **tidak** menggeser `mind.gaze` → pupil tidak bergerak. Ref elemen memakai jalur `elementTarget()` + `think()` → mata & kepala mengikuti dengan spring | `Vec` (kepala berputar, pupil diam) |
+| Penanda kursor = `<span>` 1×1 px absolut di dalam kartu panggung, digeser lewat `style.transform` | Pustaka menghitung arah ke **pusat** elemen (`elementTarget`); menaruh titik 1 px tepat di kursor membuat arah itu persis arah kursor. Posisi diubah langsung di DOM (tanpa `setState` per `pointermove`) | `setState` per gerakan (re-render tiap move), `requestAnimationFrame` bridge (over-engineering) |
+| Sisi server & state tetap: `followPointer: false` + `target` | Look digerakkan target, bukan state; tidak ada state baru di store Visi | Menambah state/konfigurasi baru di pustaka |
+| Penanda tetap "terlihat" bagi `checkVisibility` (tanpa `opacity: 0`) | `elementTarget` menolak elemen yang `checkVisibility` = false; `opacity: 0` akan mematikan target | `opacity: 0` (target mati) |
+
+### 3. Perubahan
+**`components/mascot/VisiMascot.tsx`**
+- Props baru: `target?: Vec | { readonly current: Element | null } | null` — diteruskan ke `<Visi target={…} />`.
+- `createVisi({ …, followPointer: false })` — Visi menghadap depan sampai ada target.
+
+**`app/(app)/room/[sessionId]/page.tsx`** (kartu panggung "Visi · Interviewer")
+- `stageRef` (kartu), `trackerRef` (penanda 1 px), `trackingRef` + state `tracking`.
+- `onPointerMove` pada kartu: geser penanda ke posisi kursor (relatif kartu) dan aktifkan target saat pertama masuk.
+- `onPointerLeave` pada kartu: `target` → `null`, Visi kembali menghadap depan.
+- `<VisiMascot … target={tracking ? trackerRef : null} />`.
+
+### 4. Files Changed
+- `components/mascot/VisiMascot.tsx` — props `target`, `followPointer: false`.
+- `app/(app)/room/[sessionId]/page.tsx` — penanda kursor + handler pointer pada kartu panggung.
+- `docs/srs/fe/SRS_MASC_FE.md` — kontrak props `VisiMascotProps` tambah `target`.
+- `docs/EXECUTION_LOG.md` (entri ini).
+
+### 5. UI Library yang Dipakai
+Tidak ada pustaka baru. API `visi-react` yang dipakai: `createVisi({ followPointer })`, `<Visi target>` (`MountOptions.target` — `Vec` atau ref elemen).
+
+### 6. Acceptance Evidence
+- `followPointer` dibaca pustaka dari `MADE` (`dist/core/state.js`) dan dipakai render loop (`dist/core/render.js`) → `false` mematikan chase pointer; mata hanya bergerak lewat `target`.
+- `target` ref ⇒ jalur `elementTarget()` + `think(…, target)` ⇒ `mind.gaze` (uGaze) ikut bergerak, bukan hanya kepala.
+- Penanda kursor memakai `position:absolute` di dalam kartu `relative` (bukan `fixed`) agar tidak dipengaruhi transform leluhur; koordinat kursor dihitung dari `stage.getBoundingClientRect()`.
+- `target` di-toggle lewat state `tracking` (masuk/keluar kartu saja); posisi penando diperbarui langsung di DOM, bukan lewat state.
+- Tidak ada state/wiring lain yang berubah: `useMascotState`, `TtsPlayButton`, `VoiceRecorderBar`, `handleSubmit`, `handleStop`, `getHint`, `practiceAspects` tetap.
+- `prefers-reduced-motion` tetap ditangani pustaka (`still`): kartu panggung tidak menDimatikan manual.
+
+### 7. Verification
+- `npx tsc --noEmit` - passed (exit 0).
+- `npm run lint` (`eslint .`) - passed (exit 0, 0 error, 0 warning).
+- `npm run build` (`next build` Turbopack) - passed (exit 0, 16 rute, 13/13 halaman statis); kelas `size-px` terkonfirmasi ada di CSS hasil build.
+- `npm run test` - tidak dijalankan (tidak ada logika domain/utility yang berubah).
+- Verifikasi visual di browser (`npm run dev`) **belum** dijalankan pada entri ini.
+
+### 8. Skills dan Docs yang Dibaca
+- Docs: `DESIGN.md` (§1 palet, §4 maskot, §5 ikon), `docs/srs/fe/SRS_MASC_FE.md`, `docs/EXECUTION_LOG.md` (EXEC-037).
+- Audit pustaka: `node_modules/visi-react/dist/core/state.d.ts` (`VisiOptions.followPointer`), `dist/core/render.d.ts` (`MountOptions.target`), `dist/core/render.js` (cabang `still || (look && !ref)`, `elementTarget`), `dist/core/attention.js` (`seenFrom`, `towards`, `think`).
+
+### 9. Dampak ke Sisi Lain (kontrak/wiring)
+Tidak ada perubahan kontrak DTO, API, routing, query key, atau business logic. `MascotAppState` dan `hooks/use-mascot-state.ts` tidak berubah. Sisi BE tetap `Pending`, `app/api/**` masih kosong, seluruh FE tetap `Pending — Stub BE`.
+
+### 10. Known Issues / Next Step
+- **Working tree tidak bersih** (55 file termodifikasi + 3 untracked). Perlu keputusan user: commit EXEC-035 + EXEC-036 + EXEC-037 + EXEC-038 atau lanjutkan iterasi.
+- Verifikasi visual belum dijalankan — cek mata benar-benar mengikuti kursor di dalam kartu dan kembali menghadap depan saat kursor keluar.
+- Posisi penanda kursor hanya diperbarui saat `pointermove`; kalau halaman di-scroll tanpa gerak mouse, arah pandang bisa basi sampai kursor bergerak lagi.
+- `prefers-reduced-motion` → `still` aktif, kepala ikut arah kursor tanpa animasi (spring dimatikan pustaka).
+- Entri berikutnya: **EXEC-039**.
+
+---
+
+## [EXEC-039] Thinking Orbs: Tanda Suara Agent di Panggung Room
+**Tanggal:** 2026-12-20
+**Agen:** FE
+**SRS:** `docs/srs/fe/SRS_INT_FE.md`, `docs/srs/fe/SRS_MASC_FE.md`
+**Status:** Done (typecheck, lint, build lulus)
+**Module:** INT (ruang wawancara) / UI (komponen visual)
+**Tipe:** Implementation FE / UI Improvement
+
+### 1. Latar Belakang
+Permintaan user: komponen `thinking-orbs` (MIT, `@yogesharc/thinking-orbs`) diintegrasikan, lalu dipakai **sebagai pengganti tanda suara (waveform)** di bawah caption "Jawab pertanyaan dengan jelas dan percaya diri." di panggung meeting Room.
+
+### 2. Keputusan dan Alasan
+| Keputusan | Alasan | Alternatif yang dipertimbangkan |
+|---|---|---|
+| Komponen disalin utuh ke `components/ui/thinking-orbs.tsx` | Path default komponen UI proyek; satu-satunya tempat yang mengimpor `thinking-orbs` | Taruh di `components/mascot/` (lampur dengan isolate robot/visi) |
+| `followPointer`/API library tidak dipakai | `@yogesharc/thinking-orbs/shapes` & `/renders` hanya opsional (tidak diimpor); tanpa dependensi baru | `npm i @yogesharc/thinking-orbs` (duplikasi kode yang sama persis) |
+| Orb menggantikan `WaveformBars` (bukan ditumpuk) | Waveform hanya menunjuk "ada suara"; orb menunjukkan **status agent** (menunggu / berpikir / bekerja / gagal) dan sudah aksesibel (`aria-label` dari `STATE_LABEL`) | Menambah orb di bawah waveform (dua visual tanda suara) |
+| Pemetaan status → look: `listening→waiting`, `thinking→reasoning`, `speaking→working`, `error→retrying`, `offline→background`, `probing→reasoning-twins`, `idle/happy→base` | Look paling dekat secara semantik; `error` memakai `retrying` (bukan look negatif) sesuai aturan non-menilai | `state` acak / semua `base` (informasi hilang) |
+| Warna lewat `text-[var(--color-primary)]` | Orb digambar dengan `fill="currentColor"` → token palet tanpa hex baru | Menambah warna kustom (melanggar aturan token) |
+| Galeri demo di `app/(public)/orbs/` (`noindex`) | Semua look perlu dicek mata cepat; halaman publik tanpa auth | Demo tak terpakai (kode mati) / demo di `/contoh` (halaman produk, bukan galeri) |
+| Demo memakai token proyek (`--color-on-surface`, `--color-secondary`), bukan `text-foreground` | Token `shadcn` default tidak ada di `app/globals.css` | Menambah token shadcn (duplikasi sistem warna) |
+
+### 3. Perubahan
+**`components/ui/thinking-orbs.tsx` (baru)** — salinan utuh komponen: `VARIANTS` (8 state × variant), `OrbState`/`OrbVariant`/`OrbLook`/`OrbShape`/`OrbRender`/`OrbOptions`, `nearest`, `mountOrb`, dan `Orb`. Nol dependensi baru (hanya React). Menggambar SVG (bukan canvas), `fill="currentColor"`, `IntersectionObserver` untuk berhenti saat di luar layar, `prefers-reduced-motion` → diam.
+
+**`app/(app)/room/[sessionId]/page.tsx`**
+- `WaveformBars` (fungsi lokal) **dihapus** beserta `isSpeaking`/`isListening` yang hanya memakainya.
+- `ORB_LOOK: Record<MascotAppState, OrbLook>` dipetakan dari state maskot.
+- `STATE_LABEL` (dari `components/mascot/labels.ts`) dipakai sebagai `aria-label` orb.
+- Tanda suara diganti: `<Orb {...ORB_LOOK[mascotState]} size={28} label={STATE_LABEL[mascotState]} className="text-[var(--color-primary)]" />`.
+
+**`components/demo/thinking-orbs-demo.tsx` (baru)** + **`app/(public)/orbs/page.tsx` (baru)** — galeri 15 look untuk cek visual (`robots: noindex`).
+
+### 4. Files Changed
+- `components/ui/thinking-orbs.tsx` (baru).
+- `components/demo/thinking-orbs-demo.tsx` (baru).
+- `app/(public)/orbs/page.tsx` (baru).
+- `app/(app)/room/[sessionId]/page.tsx` — waveform → orb, hapus `WaveformBars` + `isSpeaking`/`isListening`.
+- `app/(public)/privacy/page.tsx` — atribusi MIT `thinking-orbs`.
+- `DESIGN.md` — §4.3 token orb (warna, ukuran, look per state, reduced motion).
+- `docs/srs/fe/SRS_INT_FE.md` — §2 baris "Tanda Status Agent (Orb)", §5 struktur folder.
+- `docs/00_CODEBASE.md` — rute `/orbs` + aturan isolasi import `thinking-orbs`.
+- `docs/EXECUTION_LOG.md` (entri ini).
+
+### 5. UI Library yang Dipakai
+`thinking-orbs` (MIT, `@yogesharc/thinking-orbs` v0.1.2, github.com/yogesharc/thinking-orbs) — kode disalin ke repo (tanpa dependensi npm). Lisensi MIT → atribusi wajib di `/privacy` (done). Ikon tetap `iconoir-react`.
+
+### 6. Acceptance Evidence
+- Nol dependensi baru: `package.json` tidak berubah; `npm ls` tetap sama.
+- Isolasi import: `thinking-orbs` hanya di `components/ui/thinking-orbs.tsx` (demo & room mengimpor lewat path itu).
+- Orb memakai `fill="currentColor"` → `className="text-[var(--color-primary)]"` menentukan warna; tidak ada hex baru di repo.
+- `aria-label` orb = `STATE_LABEL[state]` (teks status yang sama dengan maskot) → bukan satu-satunya penyampai informasi.
+- `prefers-reduced-motion` ditangani pustaka (`still` internal) → orb diam, tidak perlu `paused` manual.
+- `WaveformBars` tidak lagi ada di repo (grep 0 di `app/` & `components/`), `isSpeaking`/`isListening` ikut dihapus (lint bersih).
+
+### 7. Verification
+- `npx tsc --noEmit` - passed (exit 0).
+- `npm run lint` (`eslint .`) - passed (exit 0, 0 error, 0 warning).
+- `npm run build` (`next build` Turbopack) - passed (exit 0, 17 rute termasuk `/orbs`, 13/13 halaman statis).
+- `npm run test` - tidak dijalankan (tidak ada logika domain/utility yang berubah).
+- Verifikasi visual di browser (`npm run dev`) **belum** dijalankan pada entri ini.
+
+### 8. Skills dan Docs yang Dibaca
+- Docs: `AI_RULES.md`, `DESIGN.md` (§1 palet, §4 maskot, §5 ikon), `docs/srs/fe/SRS_INT_FE.md`, `docs/srs/fe/SRS_MASC_FE.md`, `docs/00_CODEBASE.md`, `docs/EXECUTION_LOG.md` (EXEC-038).
+- Audit paket: `npm view @yogesharc/thinking-orbs` → versi 0.1.2, lisensi MIT, repo `github.com/yogesharc/thinking-orbs`.
+
+### 9. Dampak ke Sisi Lain (kontrak/wiring)
+Tidak ada perubahan kontrak DTO, API, routing aplikasi, query key, atau business logic. `MascotAppState` dan `hooks/use-mascot-state.ts` tidak berubah. Sisi BE tetap `Pending`, `app/api/**` masih kosong, seluruh FE tetap `Pending — Stub BE`.
+
+### 10. Known Issues / Next Step
+- **Working tree tidak bersih** (57 file termodifikasi + 5 untracked). Perlu keputusan user: commit EXEC-035…EXEC-039 atau lanjutkan iterasi.
+- Rute baru `/orbs` adalah halaman publik tanpa login (khusus cek visual) — sudah `robots: noindex`; hapus bila tidak diperlukan.
+- Verifikasi visual belum dijalankan — cek ukuran orb `28 px` terbaca di panggung dan warna `currentColor` mengikuti token primary.
+- `thinking-orbs` masih sangat awal (v0.1.2); kode disalin ke repo, jadi perubahan upstream tidak otomatis masuk (biaya pemeliharaan: salinan harus disinkronkan manual bila perlu).
+- Entri berikutnya: **EXEC-040**.
+
+---
+
+## [EXEC-040] Room Panggilan Layar Penuh: Visi Penuh Layar, Pop-Up, Mic Permanen
+**Tanggal:** 2026-12-20
+**Agen:** FE
+**SRS:** `docs/srs/fe/SRS_INT_FE.md`, `docs/srs/fe/SRS_SPCH_FE.md`, `docs/srs/fe/SRS_MASC_FE.md`
+**Status:** Done (typecheck, lint, test, build lulus)
+**Module:** INT (ruang wawancara) / SPCH (suara) / UI (komponen visual)
+**Tipe:** Implementation FE / UI Improvement / Redesign
+
+### 1. Latar Belakang
+Permintaan user: fase aktif `/room/[sessionId]` dibuat **full screen** seperti video call — interviewer (Visi) memenuhi layar, sisanya (pertanyaan, tips, evaluation, pronunciation, summary) jadi **pop-up**. Tidak ada lagi "Kirim Jawaban" / "Rekam suara": mikrofon menyala terus-menerus, mode idle nonstop seperti Gemini/ChatGPT voice call, dan AI mengecek pengucapan otomatis.
+
+### 2. Keputusan dan Alasan
+| Keputusan | Alasan | Alternatif yang dipertimbangkan |
+|---|---|---|
+| Visi `size="full"` (kotak `clamp(200px,min(56vh,84vw),560px)`) | Panggung interviewer harus memenuhi layar, bukan tile | Perkecil `xl` (masih ada ruang kosong) / gambar statis (hilang interaksi) |
+| Semua info non-video lewat `Modal` HeroUI (shell `RoomDialog.tsx`) | Satu pola untuk 6 permukaan; panggung tetap bersih seperti panggilan video | Sidebar (mengganggu full screen) / accordion inline (menyisa ruang panggung) |
+| Pop-up pertanyaan **auto open saat Visi bicara**, auto close saat giliran ke user | Meniru panggilan: pertanyaan muncul saat interviewer bicara, hilang saat giliran Anda | Pop-up manual saja (pengguna kehilangan konteks pertanyaan) |
+| Mikrofon permanen + VAD RMS, kirim otomatis saat diam 1.5 dtk | Persis "idle nonstop" seperti voice call; tanpa tombol kirim | Tahan tombol bicara (bukan mode panggilan) / kirim manual (membuang UX "teleponan") |
+| `VoiceRecorderBar` **dihapus** | Alur rekam→edit→kirim tidak ada lagi di Room; satu-satunya pemakai | Dipertahankan tapi disembunyikan (kode mati) |
+| Logika VAD dipisah ke `lib/live-audio.ts` (murni, tanpa DOM) | Aturan potong-segmen bisa diuji tanpa browser | Inline di hook (tidak bisa diuji) / tambah dependensi Web Audio VAD |
+| `useTtsSpeaker()` menyatukan blob BE + fallback `SpeechSynthesis`, resolve saat suara selesai | Giliran berikutnya harus mulai **setelah** interviewer selesai bicara | `usePlayTts` lama (tidak ada sinyal "selesai") |
+| Toggle **Speaker** mematikan TTS otomatis (bukan hanya tombol putar) | Volume interviewer harus bisa dimatikan seperti panggilan | Tidak ada toggle (mengganggu pengguna) |
+| Jalur cadangan "Balas lewat Teks" hanya saat mic gagal | Menutup trust boundary (izin ditolak) tanpa menambah tombol permanen | Selalu tampilkan composer (bertentangan dengan permintaan "gak ada kirim jawaban") |
+| `handleSegment` tanpa `useCallback` | `react-hooks/preserve-manual-memoization` menolak callback yang membaca state Berubah | `useCallback` (lint error) |
+| Set state saat render (`prevLivePhase`) untuk sinkronisasi pop-up | `react-hooks/set-state-in-effect` melarang setState sinkron di dalam effect | Effect + setState (lint error) |
+
+### 3. Perubahan
+**`hooks/use-live-call.ts` (baru)** — hook mode panggilan: `getUserMedia` → `MediaRecorder` kontinu + loop RMS (`AnalyserNode`) → potong segmen saat diam `1.5 s` / maks `45 s` → transcribe → `onSegment` (submit otomatis) → TTS pertanyaan berikutnya → lanjut rekam. `muted` membuang audio masuk (bukan menghentikan rekaman); `speakerEnabled` mematikan TTS otomatis. Kembalikan `{ phase, level, micError }`. Semua sumber daya dibersihkan saat unmount.
+
+**`lib/live-audio.ts` (baru)** + **`tests/live-audio.test.ts` (baru)** — `stepVad(state, rms, elapsedMs)` murni: ambang `SPEECH_RMS=0.05`, potong diam `SILENCE_MS=1500`, minimum segmen `MIN_SEGMENT_MS=900`, maksimum `MAX_SEGMENT_MS=45000`.
+
+**`components/interview/RoomDialog.tsx` (baru)** — shell pop-up generik: `Modal.Backdrop` (`variant="blur"`) → `Modal.Container` → `Modal.Dialog` (`card-flat`) → `Modal.CloseTrigger`, `Modal.Header/Body/Footer`.
+
+**`app/(app)/room/[sessionId]/page.tsx`** — fase aktif ditulis ulang:
+- Panggung layar penuh: `-mx-4 -my-3 sm:-mx-6`, `h-[calc(100dvh-3.5rem)] lg:h-[calc(100dvh-1.5rem)]`, `VisiMascot size="full"`, latar radial token.
+- Bar atas: tombol beranda, chip `Qx/N`, topik, timer jawaban, tombol opsi.
+- Bar bawah: kontrol panggilan (Mic, Speaker, Pertanyaan, Tips, Pengucapan, Ringkasan, Penilaian `hidden sm:inline-flex`, Akhiri) + `AlertDialog` konfirmasi stop.
+- Name plate "Visi · Interviewer" + orb status + meter level suara (`role="meter"`).
+- 6 pop-up: pertanyaan, tips & kerangka jawaban, penilaian jawaban, pengucapan, ringkasan sesi, balas-leks (fallback).
+- Composer & `VoiceRecorderBar` dihapus; tidak ada lagi "Kirim Jawaban" di jalur suara (hanya di fallback teks).
+- Pemetaan fase live → status maskot (`PHASE_TO_MASCOT`), caption panggung per fase.
+
+**`hooks/use-speech.ts`** — `useTtsSpeaker()` (baru): blob BE atau fallback `SpeechSynthesis`, resolve saat suara selesai, identitas fungsi stabil.
+
+**`components/speech/TtsPlayButton.tsx`** — pindah ke `useTtsSpeaker()`, tambah prop `isDisabled` (dihormati toggle Speaker).
+
+**`components/speech/VoiceRecorderBar.tsx`** — **dihapus** (satu-satunya pemakai: Room).
+
+**`components/mascot/VisiMascot.tsx`** — size baru `"full"`.
+
+### 4. Files Changed
+- `hooks/use-live-call.ts` (baru).
+- `lib/live-audio.ts` (baru).
+- `tests/live-audio.test.ts` (baru).
+- `components/interview/RoomDialog.tsx` (baru).
+- `app/(app)/room/[sessionId]/page.tsx` — fase aktif → mode panggilan layar penuh + pop-up.
+- `hooks/use-speech.ts` — `useTtsSpeaker()`.
+- `components/speech/TtsPlayButton.tsx` — pakai `useTtsSpeaker`, prop `isDisabled`.
+- `components/speech/VoiceRecorderBar.tsx` — dihapus.
+- `components/mascot/VisiMascot.tsx` — size `full`.
+- `docs/srs/fe/SRS_INT_FE.md` — FR-INT-FE-002 (mode panggilan), FR-INT-FE-005 (pop-up), §1 alur, §2 UI library, §5 struktur, §8 edge cases, §9 copy keys, §10 responsif.
+- `docs/srs/fe/SRS_SPCH_FE.md` — FR-SPCH-FE-002/003 (TTS otomatis, rekaman kontinu), penghapusan `VoiceRecorderBar`, §4 struktur, §8 copy keys, §9 responsif.
+- `docs/srs/fe/SRS_MASC_FE.md` — size `full` + aturan ukuran/status di Room.
+- `docs/00_CODEBASE.md` — `hooks/use-live-call.ts`, `hooks/use-speech.ts`, `lib/live-audio.ts`.
+- `docs/EXECUTION_LOG.md` (entri ini).
+
+### 5. UI Library yang Dipakai
+HeroUI v3 (`Modal`, `Button`, `AlertDialog`, `Skeleton`) dan `iconoir-react` (`Home`, `ChatLines`, `LightBulb`, `Notes`, `Activity`, `Dashboard`, `Microphone`, `MicrophoneMute`, `MicrophoneSpeaking`, `SoundHigh`, `SoundOff`, `Phone`, `MoreHoriz`, `WarningTriangle`, `Xmark`, `Refresh`, `ClockRotateRight`). **Nol dependensi baru** — `visi-react` & `thinking-orbs` sudah ada.
+
+### 6. Acceptance Evidence
+- Tidak ada lagi "Kirim Jawaban"/"Rekam Jawaban" di jalur suara (grep `VoiceRecorderBar` = 0 di repo).
+- Mikrofon menyala otomatis setelah fase countdown; `muted` membuang audio (rekaman tidak berhenti, tidak ada potongan palsu).
+- Satu segmen = satu request `POST /turns/[turnNo]/answer` dengan `inputMode: "voice"` + `idempotencyKey` baru.
+- Pop-up: `Modal` HeroUI terkontrol (`isOpen`/`onOpenChange`), `variant="blur"`, `Modal.CloseTrigger` tersedia.
+- Visi `full` memakai `clamp()` → tidak overflow di 360px maupun 1920px.
+- Semua warna lewat token `var(--color-*)`; nol hex literal baru di JSX.
+- `prefers-reduced-motion`: countdown langsung dilewati; `visi-react` merender `still` sendiri.
+
+### 7. Verification
+- `npx tsc --noEmit` - passed (exit 0).
+- `npm run lint` (`eslint .`) - passed (exit 0, 0 error, 0 warning).
+- `npm run test` (`vitest run`) - passed (2 file, 10 test; `tests/live-audio.test.ts` baru).
+- `npm run build` (`next build` Turbopack) - passed (exit 0, 17 rute, 13/14 statis).
+- Verifikasi visual di browser (`npm run dev`) **belum** dijalankan pada entri ini (auth BE memblokir opening `/room` lokal).
+
+### 8. Skills dan Docs yang Dibaca
+- Docs: `AI_RULES.md`, `DESIGN.md` (§1 palet, §4 maskot), `docs/srs/fe/SRS_INT_FE.md`, `docs/srs/fe/SRS_SPCH_FE.md`, `docs/srs/fe/SRS_MASC_FE.md`, `docs/00_CODEBASE.md`, `docs/EXECUTION_LOG.md` (EXEC-039).
+- Referensi API: `ui-libbrary/heroui/apps/docs/src/demos/en/modal/controlled.tsx` (controlled `Modal`), `components/quota/QuotaExceededModal.tsx` (pola `mx-4 max-w-md card-flat p-6`).
+
+### 9. Dampak ke Sisi Lain (kontrak/wiring)
+Tidak ada perubahan kontrak DTO, API, routing aplikasi, atau query key. `TranscribeResponseDTO.pronunciation` kini dipakai di pop-up pengucapan. `MascotAppState` tidak berubah (8 state); `visi-react` activity/feeling dipetakan dari fase live. Sisi BE tetap `Pending`, `app/api/**` masih kosong.
+
+### 10. Known Issues / Next Step
+- **Working tree tidak bersih** (56 file termodifikasi + 10 untracked). Perlu keputusan user: commit EXEC-035…EXEC-040 atau lanjutkan iterasi.
+- `useLiveCall` masih memakai stub transcribe (transkrip & pronunciation tetap dummy) sampai BE `POST /api/speech/transcribe` jadi.
+- Ambang VAD (`0.05` RMS, `1.5 s` diam) belum di-tuning dengan rekaman manusia sungguhan — setel ulang setelah BE hidup.
+- Pop-up penilaian hanya tampil di Mode Latihan; Mode Simulasi sengaja tidak membocorkan skor di tengah panggilan.
+- Entri berikutnya: **EXEC-041**.
+
+---
+
+## [EXEC-041] Ganti Meter Volume Mikrofon dengan Voice Orb (Orb yang Samping Interviewer)
+**Tanggal:** 2026-12-20
+**Agen:** FE
+**SRS:** `docs/srs/fe/SRS_SPCH_FE.md`, `docs/srs/fe/SRS_INT_FE.md`
+**Status:** Done (typecheck, lint, test, build lulus + verifikasi visual di browser headless)
+**Module:** SPCH (suara) / INT (ruang wawancara) / UI (komponen visual)
+**Tipe:** UI Improvement
+
+### 1. Latar Belakang
+Di panggung `/room` ada meter level suara berbentuk garis (`role="meter"`, lebar = `live.level * 400`) di kanan name plate "Visi · Interviewer". User meminta meter itu **diganti** dengan **Voice Orb** — komponen React `Orb` dari `components/ui/thinking-orbs.tsx` yang sama persis dengan orb di samping label "Visi · Interviewer".
+
+Dua temuan audit pada meter lama:
+1. **Skala linear ×400 memampatkan rentang dinamis** — di ruangan hening RMS ≈ 0,002–0,01 → bar cuma 0,8–4% (hampir tak terlihat); suara ngomong biasa (RMS 0,02–0,05) cuma jadi 8–20%; suara keras langsung 100%. Noise floor tidak pernah dipotong.
+2. **Caption kontradiktif** — saat izin mic ditolak (`live.phase === "error"`), name plate menulis "Mikrofon tidak aktif. Balas lewat teks." sementara bar tetap berlabel "Menunggu suara" karena `live.level` ≤ 0,05 selamanya.
+
+### 2. Keputusan dan Alasan
+| Keputusan | Alasan | Alternatif yang dipertimbangkan |
+|---|---|---|
+| Meter bar → `<Orb>` (komponen yang sama dengan orb interviewer) | Permintaan eksplisit user; satu bahasa visual di panggung (bukan dua widget beda gaya) | Meter equalizer 5–6 bar (tetap "standard meter", ditolak user) |
+| Bucket level → 3 tingkat (`silent`/`soft`/`loud`) + 2 status khusus (`off`/`error`) | Look orb hanya punya beberapa state; level kontinu tidak punya padanan | Map `live.level` kontinu ke opacity/scale orb saja (kurang terbaca) |
+| Look per bucket: `silent`→`waiting`, `soft`→`working`, `loud`→`working`+`gyro`, `off`→`base`, `error`→`retrying` | `waiting`=menunggu, `working`=aktif bergerak, `gyro`=energi lebih, `retrying`=gagal | Semua bucket → `working` (tidak ada gradasi) |
+| Histeresis di hook (`0.045` naik / `0.018` turun untuk `loud`; `0.015`/`0.008` untuk `soft`) | Look tidak berkedip tiap kali level menyeberang ambang | Ambang tunggal (flicker) / `useEffect` setState di halaman (ditolak lint `react-hooks/set-state-in-effect`) |
+| Amplop suara di hook (`naik cepat, turun 0,7/0,3`) | Level RMS kasar bergetar → orb berkedip; amplop melembutkan turunnya | RMS mentah (berkedip) |
+| Skala orb mengikuti level (`1` → `1,3`) | Umpan balik langsung bahwa suara tertangkap | Skala tetap (hanya look berubah) |
+| Skala dikunci `1` saat mic mati / error | Tidak ada suara → tidak boleh "berdenyut" | Skala mengikuti level (menyesatkan) |
+| Label teks tetap di bawah orb | State orb (`waiting`/`working`) abstrak; teks memberi makna konkret | Hapus teks (user kehilangan info) |
+| `voice` ditambahkan ke return `useLiveCall` (bukan dihitung di halaman) | Histeresis butuh state sebelumnya → harus hidup di hook yang sudah memegang loop RMS | Hitung ulang di halaman tiap render (histeresis hilang) |
+| `level` tetap dikembalikan hook | `voiceScale` membutuhkannya | Hapus `level` (hilang umpan balik amplitudo) |
+
+### 3. Routing
+Tidak ada perubahan routing. Kontrak API tidak berubah — `useLiveCall` menambah satu field pada return value (`voice`), itu saja.
+
+### 4. Files Changed
+Delta unit ini: **2 file kode**.
+
+- `hooks/use-live-call.ts` — tambah tipe `VoiceLevel = "silent" | "soft" | "loud"`; state `voice` + `voiceRef` + `envRef`; di loop RMS (tiap ~90 ms) hitung amplop suara (`env`) lalu bucket bertingkat dengan histeresis; `setLevel(env)` menggantikan RMS mentah; return `{ phase, level, voice, micError }`.
+- `app/(app)/room/[sessionId]/page.tsx` — hapus `levelPct` + blok meter `role="meter"`; tambah tipe `VoiceBucket` + tabel `VOICE_ORB` (look, speed, label per bucket); hitung `voiceKey` (`muted` → `off`, `live.phase === "error"` → `error`, else `live.voice`), `voiceOrb`, `voiceScale`; render `<Orb {...voiceOrb.look} size={20} speed={voiceOrb.speed} />` di dalam pill putih + teks label di bawahnya (menjadi sejajar dengan orb "Visi · Interviewer").
+
+### 5. UI Library yang Dipakai
+Tanpa dependensi baru. `Orb` dari komponen internal `components/ui/thinking-orbs.tsx` (sudah dipakai di `app/(app)/room/[sessionId]/page.tsx` untuk orb status interviewer). Nol perubahan di `iconoir-react` (ikon lama tidak dihapus dari impor karena masih dipakai kontrol bar).
+
+### 6. Acceptance Evidence
+- Grep `role="meter"` / `aria-valuenow` di `app/(app)/room/[sessionId]/page.tsx` = **0**; `levelPct` = 0.
+- `Orb` kini muncul **2×** di panggung: orb status interviewer (kiri, name plate) + voice orb (kanan, panggung bawah).
+- **Verifikasi visual browser headless (Chrome CDP, dev server `http://localhost:3000`, 1440×900)** — 4 skenario, screenshot di `%TEMP%\opencode\shots\`:
+  - Mic ditolak (izin tidak diberikan): orb look `retrying`, label "Mikrofon tidak aktif" → **caption kontradiksi hilang** (dulu "Menunggu suara").
+  - Mic mati (tombol Mic ditekan): look `base`, label "Mic mati", skala `scale(1)` (tidak berdenyut).
+  - Mikrofon hidup + audio senyap: label "Menunggu suara", look `waiting`.
+  - Mikrofon hidup + audio (Chrome `--use-fake-device-for-media-stream`): label "Anda berbicara", `scale` terukur berubah `1 → 1,012 → 1,3 → 1,24 → 1,17 → …` (konfirmasi level terbaca dan look `working` aktif).
+- `npm run test` — 2 file, 10 test lulus (tidak ada regresi `lib/live-audio`).
+
+### 7. Verification
+- `npm run typecheck` (`tsc --noEmit`) - passed (exit 0).
+- `npm run lint` (`eslint .`) - passed (exit 0, 0 error, 0 warning).
+- `npm run test` (`vitest run`) - passed (2 file, 10 test).
+- `npm run build` (`next build` Turbopack) - passed (exit 0, 17 rute).
+- Verifikasi visual di browser: **sudah dijalankan** (4 skenario state voice orb, headless Chrome via CDP).
+
+### 8. Skills dan Docs yang Dibaca
+- Docs: `docs/EXECUTION_LOG.md` (EXEC-040), `docs/HANDOVER_PROMPT.md`, `DESIGN.md`, `docs/srs/fe/SRS_SPCH_FE.md`, `docs/srs/fe/SRS_INT_FE.md`, `node_modules/next/dist/docs/` (indeks `app/`).
+- Kode: `components/ui/thinking-orbs.tsx` (tipe `OrbLook`/`OrbState`/`VARIANTS`: `base`, `working` (+`gyro`), `reasoning` (+`twins`), `searching`, `background`, `retrying`, `compacting`, `waiting`), `hooks/use-live-call.ts` (loop RMS + VAD).
+
+### 9. Dampak ke Sisi Lain (kontrak/wiring)
+Tidak ada perubahan kontrak DTO, API, routing, atau query key. `useLiveCall` menambah field `voice` pada return value (backward-compatible, satu-satunya pemakai adalah halaman Room). Sisi BE tetap `Pending` (`app/api/**` masih kosong), transkrip & pronunciation masih stub.
+
+### 10. Known Issues / Next Step
+- **Working tree tidak bersih**: 57 file termodifikasi + 10 untracked (EXEC-035…EXEC-041). Perlu keputusan user: commit atau lanjut iterasi.
+- Ambang histeresis (`0.045`/`0.018`/`0.015`/`0.008`) **belum di-tuning dengan rekaman manusia sungguhan** — angka diturunkan dari device fake (440 Hz) dan uji suara lisan. Setel ulang setelah mikrofon nyata / BE live.
+- Skala `1 → 1,3` memakai `live.level * 2,5`; kalau level ternyata kecil pada mikrofon nyata, efeknya nyaris tak terlihat.
+- Voice orb belum punya `label` untuk screen reader (label teks di bawahnya) — `Orb` tanpa `label` disembunyikan dari AT, jadi informasinya hanya lewat teks; itu disengaja agar tidak diumumkan dua kali.
+- Pop-up pertanyaan masih memblokir panggung saat Visi bicara (overlay `variant="blur"`) — screenshot perlu menutup dialog dulu.
+- Entri berikutnya: **EXEC-042**.
+
+---
+
+## [EXEC-042] Restrukturisasi Panggung Room: Voice Orb di Bawah Maskot + Panel Obrolan Kanan Bawah
+**Tanggal:** 2026-12-20
+**Agen:** FE
+**SRS:** `docs/srs/fe/SRS_INT_FE.md`
+**Status:** Done (typecheck, lint, test, build lulus + verifikasi visual di browser headless)
+**Module:** INT (ruang wawancara) / UI (panggung panggilan)
+**Tipe:** UI Improvement
+
+### 1. Latar Belakang
+Panggung `/room` masih membawa bentuk MVP lama: name plate "Visi · Interviewer" (green dot + orb status + caption) di kiri bawah, voice orb di pojok kanan bawah, enam `RoomDialog` HeroUI Modal yang memblokir tengah layar, dan bar kontrol delapan tombol (Mic, Speaker, Pertanyaan, Tips, Pengucapan, Ringkasan, Penilaian, Akhiri).
+
+Permintaan user enam poin:
+1. Hapus name plate "Visi · Interviewer" beserta captionnya.
+2. Pindahkan voice orb ke bawah maskot/interviewer (bukan pojok kanan bawah).
+3. Hapus tulisan status voice orb.
+4. Voice orb tanpa outline (buang pill putih `bg-white/80 rounded-full p-1 shadow-sm`).
+5. Ganti pop-up tengah menjadi dialog chat di kanan bawah; dibuka lewat klik.
+6. Isi dialog hanya **Pertanyaan**, **Jawaban kita**, **Pengucapan**; kontrol bar bawah hanya **Mic**, **Speaker**, **hang up**.
+
+### 2. Keputusan dan Alasan
+| Keputusan | Alasan | Alternatif yang dipertimbangkan |
+|---|---|---|
+| Pop-up tengah (HeroUI `Modal`) diganti panel non-modal di kanan bawah | Panggung panggilan harus tetap terlihat seperti panggilan video; overlay blur di tengah menutupi maskot | Menyamakan modal tapi reposisi ke kanan bawah (tetap memblokir + modal trap fokus) |
+| Shell baru `components/interview/RoomChatPanel.tsx` (bukan `RoomDialog.tsx`) | Shell lama khusus Modal; isi panel memakai struktur "kartu + baris" yang tidak cocok dengan `Modal.Dialog` | Mengganti isi `RoomDialog` agar non-modal (membiarkan nama "Dialog" untuk panel chat) |
+| Voice orb pindah ke dalam kolom yang sama dengan maskot, di bawahnya | Di pojok kanan bawah terasa lepas dari panggung; di bawah maskot jadi satu kesatuan interviewer | Overlay absolute di tengah bawah panggung |
+| Label status voice orb dihapus, `aria-label` orb dibuat netral | Teks "Menunggu suara" memakan ruang dan pernah kontradiktif dengan state error (EXEC-041); `aria-label` tetap memberi aksesibilitas tanpa teks visual | Membiarkan label tapi hanya `sr-only` (label `Orb` jadi `aria-hidden`, informasi hilang bagi AT) |
+| Bar kontrol jadi 3 tombol (Mic, Speaker, Hang up) | Permintaan eksplisit; info lain pindah ke panel obrolan | Menyisakan tombol Pertanyaan sebagai shortcut panel (duplikat fungsi) |
+| Tips, Penilaian, Ringkasan dihapus dari Room | Permintaan eksplisit ("isi dialog hanya 3 blok"); penilaian sudah ada di `/report` | Membiarkannya sebagai tab lain di panel (menambah scope, tidak diminta) |
+| Kolom "Balas lewat Teks" hanya muncul saat mikrofon gagal | Jalur cadangan tidak perlu menghalangi panggung; tetap tersedia saat dibutuhkan | Selalu tampil di panel (mengganggu dan seolah dua jalur aktif) |
+| Panel terbuka otomatis saat Visi mulai bicara atau saat error mikrofon | Pertanyaan harus terlihat saat dibacakan | Hanya manual (user bisa saja tidak tahu ada pertanyaan) |
+
+### 3. Routing
+Tidak ada perubahan routing. Tidak ada perubahan kontrak DTO/API. Yang dihapus: permukaan Tips, Penilaian, Ringkasan di Room (panel Penilaian tetap ada di `/report`).
+
+### 4. Files Changed
+Delta unit ini: **2 file kode (1 baru, 1 ubah) + 1 file dihapus + 3 file docs**.
+
+- `components/interview/RoomChatPanel.tsx` (baru) — panel chat non-modal di kanan bawah. Tiga blok: **Pertanyaan** (topik + teks `aria-live="polite"` + tombol dengarkan), **Jawaban kita** (jawaban terakhir yang terkirim), **Pengucapan** (akurasi per kata). Kolom textarea cadangan hanya saat `showTextFallback`.
+- `components/interview/RoomDialog.tsx` (dihapus) — shell Modal tidak lagi dipakai di mana pun.
+- `app/(app)/room/[sessionId]/page.tsx` — hapus name plate + caption (`getCaption`, `ORB_LOOK`, `STATE_LABEL`), hapus 6 `RoomDialog`, hapus tombol kontrol Pertanyaan/Tips/Pengucapan/Ringkasan/Penilaian, hapus `useAnswerHint`/`useAnswerEvaluation`/`hint`/`lastAnswerId`/`evalQuery`/`practiceAspects`/`corrections`/`answeredCount`; tambah `chatOpen` + `RoomChatPanel`; pindahkan voice orb ke bawah maskot tanpa pill dan tanpa teks.
+- `DESIGN.md` — §6.1/§6.2 ditulis ulang (bar bawah 3 tombol, tanpa name plate, panel obrolan).
+- `docs/srs/fe/SRS_INT_FE.md` — FR-INT-FE-003/005, §2 referensi UI library, §5 peta folder disinkronkan.
+- `docs/HANDOVER_PROMPT.md` — peta panggung Room + peta komponen `interview/`.
+
+### 5. UI Library yang Dipakai
+Tanpa dependensi baru. `Button` HeroUI (tombol "Dengarkan" lewat `TtsPlayButton` yang sudah ada) + `AlertDialog` (konfirmasi akhiri sesi). Ikon `iconoir-react` saja (`ChatLines`, `Xmark`). `Orb` dari `components/ui/thinking-orbs.tsx` untuk voice orb. Nol `lucide-react`.
+
+### 6. Acceptance Evidence
+- Grep `lucide-react` = **0** di repo.
+- Grep `RoomDialog` di `app/` + `components/` = **0** (file sudah dihapus, tidak ada import tersisa).
+- Grep `Visi · Interviewer` = **0**; `getCaption` = 0; `ORB_LOOK` = 0.
+- Bar kontrol Room: hanya 3 tombol (Mikrofon, Speaker, Akhiri).
+- **Verifikasi visual headless (Chrome CDP, 1440×900)**:
+  - Mikrofon ditolak: banner galat + panel obrolan terbuka otomatis dengan kolom "Balas lewat Teks"; voice orb look `retrying` di bawah maskot.
+  - Mikrofon hidup: panel berisi Pertanyaan + Jawaban kita (kosong) + Pengucapan (kosong); orb `waiting` di bawah maskot tanpa pill putih dan tanpa teks.
+  - Panel ditutup manual: panggung bersih, hanya tombol bulat `ChatLines` di kanan bawah.
+
+### 7. Verification
+- `npm run typecheck` (`tsc --noEmit`) - passed (exit 0).
+- `npm run lint` (`eslint .`) - passed (exit 0, 0 error, 0 warning).
+- `npm run test` (`vitest run`) - passed (2 file, 10 test).
+- `npm run build` (`next build` Turbopack) - passed (exit 0, 17 rute).
+- Verifikasi visual di browser: **sudah dijalankan** (Chrome headless via CDP, port 9222 tanpa izin mic + port 9223 fake device).
+
+### 8. Skills dan Docs yang Dibaca
+- Docs: `docs/EXECUTION_LOG.md` (EXEC-041), `docs/HANDOVER_PROMPT.md`, `DESIGN.md`, `docs/srs/fe/SRS_INT_FE.md`.
+- Kode: `components/ui/thinking-orbs.tsx` (`Orb`, `OrbLook`), `components/mascot/VisiMascot.tsx`, `components/speech/TtsPlayButton.tsx`, `hooks/use-live-call.ts`, `types/interview.ts`.
+
+### 9. Dampak ke Sisi Lain (kontrak/wiring)
+Tidak ada perubahan kontrak DTO, API, routing, atau query key. `useLiveCall` tidak disentuh. Hook `useAnswerHint` dan `useAnswerEvaluation` kini tidak terpakai di Room (masih diekspor untuk dipakai ulang nanti). Sisi BE tetap `Pending` (`app/api/**` masih kosong), transkrip & pronunciation masih stub.
+
+### 10. Known Issues / Next Step
+- **Working tree tidak bersih**: 58 file termodifikasi + 10 untracked (EXEC-035…EXEC-042). Perlu keputusan user: commit atau lanjut iterasi.
+- Panel obrolan menutupi sebagian kanan panggung saat terbuka; belum ada mode "peek" (kecil) untuk layar sempit.
+- Voice orb memakai `aria-label` per bucket, belum punya `aria-live` — diumumkan hanya saat AT memindai.
+- Tips/Kerangka Jawaban dan Penilaian tidak lagi terjangkau dari Room; keduanya tersedia di `/report`.
+- Entri berikutnya: **EXEC-043**.
+
+---
+
+## [EXEC-043] Pemisahan `/history` (indeks sesi) vs `/report/[sessionId]` (hasil satu wawancara)
+**Tanggal:** 2026-12-20
+**Agen:** FE
+**SRS:** `docs/srs/fe/SRS_HOME_FE.md` (H9), `docs/srs/fe/SRS_REP_FE.md` (H6/H7)
+**Status:** Done (typecheck, lint, test, build lulus + verifikasi visual headless)
+**Module:** HOME (riwayat) / REP (laporan hasil wawancara)
+**Tipe:** UI Improvement
+
+### 1. Latar Belakang
+`/history` dan `/report/[sessionId]` sama-sama me-render **komponen yang sama persis**: `components/report/ReportDashboardView.tsx` (618 baris). `/history` tanpa prop, `/report/[sessionId]` dengan `initialSessionId` — hasilnya identik: blok "Sesi" (ActivityBlock), kurva per pertanyaan, progres keterampilan, sorotan umpan balik, ringkasan, langkah berikutnya.
+
+Permintaan user: "Tolong kamu buat perbedaan antara /history dan /stub-session atau hasil dari wawancara, karena hampir sama, bukan hampir lagi memang udah sama". Dua halaman punya peran berbeda dalam PRD: `/history` = **Riwayat Sesi** (F-HOME-02/03, daftar + perkembangan antar sesi), `/report/[sessionId]` = **Laporan & Review** (F-REP-01/02, hasil satu wawancara + review per jawaban).
+
+### 2. Keputusan dan Alasan
+| Keputusan | Alasan | Alternatif yang dipertimbangkan |
+|---|---|---|
+| `/history` jadi **indeks sesi**: KPI rata-rata + grafik batang perbandingan antar sesi + tabel sesi + filter status | H9 = daftar/perkembangan antar sesi; data yang tersedia (`SessionListItemDTO`) memang per sesi | keeping `ReportDashboardView` dan hanya mengganti judul (tetap identik secara isi) |
+| `/report/[sessionId]` jadi **hasil satu wawancara**: identitas sesi + rincian skor + kurva per giliran + review per giliran | H6/H7 = review per jawaban; giliran hanya ada di `ReportDTO.turnsReview` | memindah review per giliran ke `/history` (data per giliran tidak ada di daftar sesi) |
+| Blok "Sesi" (ActivityBlock) **dihapus** dari halaman laporan | Itu daftar sesi — tugasnya pindah ke `/history` | menyisakan ActivityBlock di laporan (menggandakan daftar sesi di dua halaman) |
+| `EvaluationSplitPanel` (sebelumnya **tidak terpakai di mana pun**) dipakai ulang untuk review per giliran | Sudah berisi Jalur Isi vs Bahasa + koreksi + modal "Koreksi ini kurang tepat?" (F-EVAL-07) — persis yang dibutuhkan F-REP-02 | menulis panel evaluasi baru (duplikasi) |
+| Data stub laporan dibuat **per sesi** (`lib/demo/stub-report.ts`) | Sebelumnya semua sesi melaporkan data yang sama (report stub selalu `SAMPLE_SESSIONS["en-US"]`), jadi `/report/a` dan `/report/b` identik | membiarkan stub lama (pengguna tetap melihat laporan yang sama) |
+| `useSessionReport` stub membaca skor sesi dari daftar sesi yang sama | Skor sesi jadi patokan; tiap giliran punya variasi sehingga rata-rata giliran kembali ke skor sesi | membuat report DTO baru (BE belum ada) |
+| `lib/session-format.ts` (label status, nama bahasa, jumlah giliran, format tanggal) | `/practice` dan `/history` butuh data yang sama; sebelumnya duplikat lokal di `practice/page.tsx` | menyalin konstanta ke `history` (duplikasi lagi) |
+| Filter status di `/history` memakai `SegmentedControlTabs` | Sudah ada di `ui-libbrary`, sesuai SRS "filter bar" | filter dropdown baru (komponen tambahan) |
+| Review per giliran memakai `Accordion` (HeroUI v3) | 6 giliran terlalu panjang untuk ditampilkan langsung; pola yang sama sudah dipakai di `/privacy` | menampilkan 6 panel sekaligus (halaman sangat panjang) |
+
+### 3. Routing
+Tidak ada rute baru. `app/(app)/history/page.tsx` → `<HistoryOverviewView />` (bukan lagi `<ReportDashboardView />`). `app/(app)/report/[sessionId]/page.tsx` → `<ReportDashboardView sessionId={sessionId} />` (prop `initialSessionId` dihapus, `sessionId` jadi wajib). Link lama `/history?session=<id>` (dari ActivityBlock) ikut hilang; link baru "Lihat Hasil" → `/report/<id>`.
+
+### 4. Files Changed
+Delta unit ini: **4 file baru, 8 file ubah, 1 file revert**.
+
+- `components/history/HistoryOverviewView.tsx` (baru) — indeks sesi: header + CTA "Sesi Baru", KPI strip (rata-rata Isi dengan sparkline, rata-rata Bahasa, jumlah sesi), grafik batang "Perbandingan Skor Antar Sesi" (recharts `BarChart`, 2 seri), filter status (`SegmentedControlTabs`), tabel sesi (`ProjectDataTable`).
+- `components/report/ReportDashboardView.tsx` (tulis ulang) — sekarang per sesi: header identitas sesi (bahasa, mode, tanggal, status Selesai/Parsial, badge "Estimasi latihan"), rincian skor (ring + bar), banner ringkasan, kurva per giliran, progres keterampilan, sorotan umpan balik + pengucapan, langkah berikutnya, dan **"Review per Giliran"** (Accordion: pertanyaan, jawaban Anda, `EvaluationSplitPanel`, chip pengucapan per giliran).
+- `lib/demo/stub-report.ts` (baru) — `buildStubReport(session)`: seed giliran en-US (6) dan de-DE (3) berisi pertanyaan, jawaban, koreksi, dan kata pengucapan; skor tiap giliran berada di sekitar skor sesi.
+- `lib/demo/stub-sessions.ts` (baru) — sumber tunggal daftar sesi stub (dipindah dari `hooks/use-home.ts`), plus `findStubSession` / `removeStubSession`.
+- `lib/session-format.ts` (baru) — `STATUS_LABELS`, `LANG_NAME`, `TOTAL_TURNS`, `formatShortDate` dipakai `/practice` + `/history` + `/report`.
+- `hooks/use-report.ts` — stub sekarang membangun laporan **per sesi** dari `lib/demo/stub-report.ts`.
+- `hooks/use-home.ts` — data sesi stub pindah ke `lib/demo/stub-sessions.ts`; hapus sesi mutate daftar itu.
+- `app/(app)/history/page.tsx` — render `HistoryOverviewView`.
+- `app/(app)/report/[sessionId]/page.tsx` — kirim `sessionId`.
+- `app/(app)/practice/page.tsx` — konstanta lokal dihapus, pakai `lib/session-format.ts`.
+- `components/eval/EvaluationSplitPanel.tsx` - dua kartu dalam diubah jadi `rounded-[16px] bg-[var(--color-surface)]/70` (tanpa `card-flat`) supaya tidak jadi outline kedua di dalam kartu Accordion.
+- `components/layout/AppShell.tsx` — label sidebar "Riwayat & Laporan" → "Riwayat Sesi".
+- `lib/demo/sample-sessions.ts` — **revert** (helper `makeTurn` yang sempat ditambahkan tidak dipakai; fixture `/contoh` tetap apa adanya).
+
+### 5. UI Library yang Dipakai
+Tanpa dependensi baru. `Accordion`, `Card`, `Skeleton` dari `@heroui/react`; `KpiCard`, `ProjectDataTable`, `SegmentedControlTabs`, `ChartContainer`/`ChartTooltip` (recharts wrapper), `Progress`/`ProgressCircle`, `FinancialScoreSummaryCard`, `CopyButton`, `TtsPlayButton` dari `ui-libbrary`; `EvaluationSplitPanel` (komponen sendiri, sekarang terpakai). Ikon tetap `iconoir-react` saja (`ArrowLeft`, `GraphUp`, `ClockRotateRight`, `Play`, `Microphone`, `ShieldCheck`, `Sparks`, `Check`, `CheckCircle`, `WarningTriangle`, `BookmarkBook`, `Language`). Nol `lucide-react`.
+
+### 6. Acceptance Evidence
+- Grep `lucide-react` di repo = **0**.
+- `ReportDashboardView` dipakai **1 tempat** (`app/(app)/report/[sessionId]/page.tsx`); `app/(app)/history/page.tsx` tidak lagi mengimpornya.
+- `ActivityBlock` (`components/ui/activity-1.tsx`) kini tidak terpakai di halaman mana pun — sisa file library, tidak dihapus (dipakai sebagai aset `ui-libbrary`).
+- `EvaluationSplitPanel` kini terpakai di `components/report/ReportDashboardView.tsx` (sebelumnya 0 pemakai).
+- **Verifikasi visual headless (Chrome CDP, 1440x900, dev server `http://localhost:3000`)**:
+  - `/history`: judul "Riwayat Sesi", KPI 74/100 Isi, 70/100 Bahasa, 3 sesi tercatat; grafik batang 3 sesi (9/10/11 Des); tabel 3 sesi dengan aksi "Lihat Hasil" → `/report/<id>`.
+  - `/report/stub-session-001`: header "Hasil Wawancara · Wawancara en-US · Mode Latihan · 11 Des 2026" + badge "Selesai"; skor Isi 81, Bahasa 76; kurva 6 pertanyaan; Accordion "Review per Giliran" (6 giliran dinilai).
+  - Accordion Giliran 1 dibuka: pertanyaan + "Jawaban Anda" + Jalur Isi 85/100 (4 aspek) + Jalur Bahasa 79/100 (4 aspek + koreksi "Kutipan Terverifikasi"); tombol "Koreksi ini kurang tepat?" → modal "Laporkan Koreksi Kurang Tepat" terbuka (Kirim Laporan).
+  - `/report/stub-session-002`: data berbeda (de-DE, "Laporan Parsial", Isi 74, Bahasa 70, 3 giliran) → halaman tidak lagi seragam.
+
+### 7. Verification
+- `npm run typecheck` (`tsc --noEmit`) - passed (exit 0).
+- `npm run lint` (`eslint .`) - passed (exit 0, 0 error, 0 warning).
+- `npm run test` (`vitest run`) - passed (2 file, 10 test).
+- `npm run build` (`next build` Turbopack) - passed (exit 0, 17 rute).
+- Verifikasi visual di browser: **sudah dijalankan** (Chrome headless via CDP port 9223, 4 skenario).
+
+### 8. Skills dan Docs yang Dibaca
+- Docs: `docs/EXECUTION_LOG.md` (EXEC-042), `docs/HANDOVER_PROMPT.md`, `DESIGN.md`, `docs/srs/fe/SRS_HOME_FE.md`, `docs/srs/fe/SRS_REP_FE.md`, `docs/01_PRD.md` (F-REP-01/02, F-HOME-02/03), `node_modules/next/dist/docs/` (indeks `app/`).
+- Kode: `components/report/ReportDashboardView.tsx`, `components/ui/project-data-table.tsx`, `components/ui/kpi-card.tsx`, `components/ui/activity-1.tsx`, `components/ui/segmented-control-tabs.tsx`, `components/ui/line-charts-4.tsx`, `components/eval/EvaluationSplitPanel.tsx`, `components/home/ScoreTrendPanel.tsx`, `hooks/use-home.ts`, `hooks/use-report.ts`, `types/report.ts`, `types/home.ts`.
+
+### 9. Dampak ke Sisi Lain (kontrak/wiring)
+Tidak ada perubahan kontrak DTO/API. `useSessionReport(sessionId)` tetap sama bentuk return; hanya isi stub yang kini per sesi. `useSessionsHistory` tidak berubah (filter status di `/history` difilter di sisi klien). `useDeleteSession` kini mengubah daftar stub di `lib/demo/stub-sessions.ts` (fungsi `removeStubSession`). `SAMPLE_SESSIONS` tetap dipakai halaman publik `/contoh`. Sisi BE tetap `Pending` (`app/api/**` masih kosong).
+
+### 10. Known Issues / Next Step
+- **Working tree tidak bersih**: 64 file termodifikasi + 14 untracked (EXEC-035…EXEC-043). Perlu keputusan user: commit atau lanjut iterasi.
+- Laporan stub hanya en-US (6 giliran) dan de-DE (3 giliran); sesi ja-JP akan jatuh ke seed en-US (belum ada sesi ja-JP di daftar stub).
+- Filter status `/history` berjalan di sisi klien; begitu BE paging masuk, filter harus pindah ke query param (`useSessionsHistory` sudah menerima `filters`).
+- `useSessionsHistory` belum `placeholderData: keepPreviousData` → berkedip saat ganti filter.
+- `/report` belum punya empty state kalau sesi tidak ditemukan (stub Falls back ke sesi pertama dengan status parsial).
+- Entri berikutnya: **EXEC-044**.
+
+---
+
+## [EXEC-044] Redesign UI Halaman `/career` (Arah Karier)
+**Tanggal:** 2026-12-21
+**Agen:** FE
+**SRS:** `docs/srs/fe/SRS_CAR_FE.md` (H8)
+**Status:** Done (typecheck, lint, test, build lulus + verifikasi visual headless)
+**Module:** CAR (arah karier)
+**Tipe:** UI Improvement
+
+### 1. Latar Belakang
+Feedback user: "Kamu bisa improve UI arah karier gak. Aku kurang suka" (screenshot halaman `/career`).
+
+Masalah nyata di kode: halaman hanya berisi judul + 1 kartu `card-flat` berisi profil dan tombol "Lihat Saran Arah Karier". Saran baru muncul **setelah klik**, jadi sebagian besar viewport kosong kosong. Kartu saran sendiri tipis: badge bahasa mentah (`en-US`), alasan singkat, dan tombol tanpa konteks lowongan.
+
+### 2. Keputusan dan Alasan
+| Keputusan | Alasan | Alternatif yang dipertimbangkan |
+|---|---|---|
+| Hero 2 kolom: kartu profil (flat) + tile "Cara kerjanya" (cream) dengan maskot | Halaman kosong bawah hilang; erzählstruktur jadi jelas sebelum data saran | Judul polos + satu kartu (keadaan lama) |
+| Maskot `Mascot` (robot-heads) ikut pada tile langkah, state `idle` → `thinking` saat memuat → `happy` saat saran siap | Maskot adalah kontrak global di luar Room (`DESIGN.md` §4.1); memberi umpan balik proses tanpa teks tambahan | Memakai spinner saja (tanpa maskot) |
+| Saran **dimuat otomatis** saat profil tersedia (bukan menunggu klik) | Alur UX di `SRS_CAR_FE.md` §1: "Ada → panggil `POST /api/career/suggestions` → tampilkan kartu"; implementasi lama menyimpang dari SRS | Tetap manual (halaman kosong lagi) |
+| Tombol utama berubah label: "Lihat Saran Arah Karier" → "Susun Ulang Saran" setelah saran tampil | Tombol jadi aksi regenerasi, bukan pemicu satu-satunya | Dua tombol (lihat + regenerate) |
+| Kartu saran: idx 0 = `card-indigo` + badge "Paling cocok" + blok "Contoh lowongan"; sisanya `card-tinted` | Variasikan antar kartu (`DESIGN.md` §3.4); muestrakan prioritas + isi lowongan supaya alasan choix terasa nyata | Semua kartu `card-tinted` seragam (state lama) |
+| Badge bahasa memakai label manusia (`English`, `Deutsch`, `日本語`) + kode locale | `en-US` mentah kurang ramah; label sudah punya token di `lib/session-format.ts` | Badge `en-US` saja (state lama) |
+| Blok "Contoh lowongan" (`sampleJobSummary`) ditambahkan di **semua** kartu | Field itu sudah ada di DTO tapi belum pernah ditampilkan; memberi konteks posisi | Hanya di kartu pertama (konsistensi chip hilang) |
+| Bahasa targetditulis sebagai `LANG_LABEL` baru di `lib/session-format.ts` | Dipakai bersama `/practice`, `/history`, `/report` | Label inline di halaman career |
+| Text CTA "Punya lowongan tertentu? Tempel di Setup..." menggantikan disclaimer yang duplikat | Disclaimer sudah tampil di baris "2 Posisi yang Cocok"; ini variasi kelas kartu | Biarkan disclaimer dua kali |
+| Ikon `ArrowRight` pada tombol dibuang | `DESIGN.md` §3.5: panah dekoratif dilarang pada tombol; link aksi berpola panah maksimal satu per halaman | Panah di tombol tiap kartu |
+
+### 3. Routing
+Tidak ada perubahan rute atau kontrak DTO. `useCareerSuggestions`, `useAnalyzeJob`, `useCreateSession` tetap sama; urutan `Latih Posisi Ini` (analisis lowongan → buat sesi → `/understand/[sessionId]?jobId=`) tidak berubah.
+
+### 4. Files Changed
+Delta unit ini: **2 file ubah**.
+
+- `app/(app)/career/page.tsx` — tulis ulang: hero 2 kolom (kartu profil + tile langkah bermaskot), muat saran otomatis, state loading (`Skeleton` 3 kartu), error + "Coba Lagi", empty state (belum ada CV) tetap, kartu saran diperkaya (badge bahasa, badge "Paling cocok", blok "Contoh lowongan", chip fakta), tombol "Latih Posisi Ini".
+- `lib/session-format.ts` — tambah `LANG_LABEL` (`en-US` → `English`, `de-DE` → `Deutsch`, `ja-JP` → `日本語`).
+
+### 5. UI Library yang Dipakai
+Tanpa dependensi baru. `Card`, `Button`, `Skeleton` dari `@heroui/react`; `Mascot` dari `components/mascot/Mascot.tsx` (robot-heads hanya di file itu). Kartu: `card-flat`, `card-cream`, `card-indigo`, `card-tinted`, `card-outline`. Ikon `iconoir-react` saja (`Compass`, `LightBulb`, `Suitcase`, `Translate`, `Check`, `Refresh`, `WarningTriangle`). Nol `lucide-react`.
+
+### 6. Acceptance Evidence
+- Grep `lucide-react` di `app/` + `components/` = **0**.
+- `robot-heads` tetap hanya di `components/mascot/Mascot.tsx`; `visi-react` tetap hanya di `components/mascot/VisiMascot.tsx`.
+- **Verifikasi visual headless (Chrome CDP, 1440x900 + 390x844)**:
+  - `/career` desktop: hero 2 kolom (profil aktif dengan chip skill + tile "Cara kerjanya" 3 langkah + maskot), baris "2 Posisi yang Cocok" dengan disclaimer, 2 kartu saran (kartu pertama indigo "Paling cocok" + "Contoh lowongan", kartu kedua tinted dengan blok lowongan juga).
+  - Mobile 390px: 1 kolom, tanpa scroll horizontal (`document.body.scrollWidth` 375 ≤ 390).
+  - Klik "Latih Posisi Ini" → navigasi ke `/understand/stub-session-001` (alur buat lowongan sintetis + sesi) sesuai `SRS_CAR_FE.md` §1.
+
+### 7. Verification
+- `npm run typecheck` (`tsc --noEmit`) - passed (exit 0).
+- `npm run lint` (`eslint .`) - passed (exit 0, 0 error, 0 warning).
+- `npm run test` (`vitest run`) - passed (2 file, 10 test).
+- `npm run build` (`next build` Turbopack) - passed (exit 0, 17 rute).
+- Verifikasi visual di browser: **sudah dijalankan** (Chrome headless via CDP port 9223).
+
+### 8. Skills dan Docs yang Dibaca
+- Docs: `docs/EXECUTION_LOG.md` (EXEC-043), `docs/HANDOVER_PROMPT.md`, `DESIGN.md` (§3.4, §3.5, §4.1), `docs/srs/fe/SRS_CAR_FE.md`, `docs/01_PRD.md` §3.12, `node_modules/next/dist/docs/` (indeks `app/`).
+- Kode: `app/(app)/career/page.tsx`, `hooks/use-career.ts`, `hooks/use-profile.ts`, `components/mascot/Mascot.tsx`, `components/mascot/labels.ts`, `app/(app)/practice/page.tsx` (pola hero + tile indigo), `lib/session-format.ts`.
+
+### 9. Dampak ke Sisi Lain (kontrak/wiring)
+Tidak ada perubahan kontrak DTO/API/query key. `useCareerSuggestions` tetap `useMutation` (bukan query) sehingga pemuatan otomatis memakai mutasi yang sama — tidak ada caching lintas-kunci. Sisi BE tetap `Pending` (`app/api/**` masih kosong); saran masih fixture 2 item.
+
+### 10. Known Issues / Next Step
+- **Working tree tidak bersih**: 63 file termodifikasi + 14 untracked (EXEC-035…EXEC-044). Perlu keputusan user: commit atau lanjut iterasi.
+- Fixture career hanya 2 saran; layout kartu ke-3 (untuk 3 saran) belum pernah terlihat di browser.
+- `Mascot` di tile langkah memakai state idle/thinking/happy; belum ada animasi transisi saat mutasi selesai (label disembunyikan).
+- Pemuatan otomatis memakai `useEffect` + ref guard; bila profil berubah (mis. setelah ekstraksi CV baru) saran **tidak** disusun ulang otomatis — pengguna harus menekan "Susun Ulang Saran".
+- Entri berikutnya: **EXEC-045**.
+
+---
+
+## [EXEC-045] Sinkronisasi `DESIGN.md` v1.1 + Dokumentasi Pola Penggunaan Warna
+**Tanggal:** 2026-12-21
+**Agen:** FE
+**SRS:** — (dokumen design system, lintas modul)
+**Status:** Done
+**Module:** DOC (design system)
+**Tipe:** Documentation
+
+### 1. Latar Belakang
+Permintaan user: "jelaskan ulang design.md nya atau update yg sekarang ada, dan jelaskan penggunaan color pattern nya".
+
+`DESIGN.md` masih versi 1.0 (2026-12-12) — masa lalu palet global, card system, pemisahan `/history` vs `/report`, dan redesign `/career`. Isinya juga baru berupa **daftar token**: belum ada penjelasan *pola pakai* warna (kapan indigo vs cream vs tint, kenapa grafik 2 seri harus indigo + biru, kapan glass bermakna).
+
+### 2. Keputusan dan Alasan
+| Keputusan | Alasan | Alternatif yang dipertimbangkan |
+|---|---|---|
+| `DESIGN.md` dinaikkan ke v1.1, bukan ditulis ulang | Dokumen sudah jadi rujukan; yang usang adalah token/ukuran/komposisi, bukan kerangkanya | Tulis ulang v2.0 (membuang riwayat keputusan yang sudah tertulis di `EXECUTION_LOG.md`) |
+| Tambah §1 "pola intinya satu warna dominan per peran" + tabel kontras terverifikasi | Warna tanpa aturan pemakaian menghasilkan halaman yang terasa acak; rasio kontras dihitung ulang dari token nyata | Tinggal menulis "warna indigo = primary" tanpa angka (terlalu longgar) |
+| Tambah §3.4.1 **Komposisi Warna per Halaman** | Composisi ini sebelumnya hanya hidup di `docs/HANDOVER_PROMPT.md` — hilang saat tangan pindah orang | Biarkan di HANDOVER saja (tidak terbaca saat bikin UI) |
+| Tambah §3.6 **Pola Warna: Aturan Pemakaian** | Permintaan eksplisit user: "jelaskan penggunaan color pattern nya" | Menjawab di chat saja (tidak terdokumentasi) |
+| Tambah §7 **Peran Halaman & Peta Informasi** | Aturan "dua rute tidak boleh isi sama" (hasil EXEC-043) belum ada di design doc | Tulis aturan ini di `docs/00_CODEBASE.md` saja (terlalu jauh dari warna/layout) |
+| Koreksi `--color-chart-secondary` di `docs/HANDOVER_PROMPT.md` (`#0ea5e9` → `#2563eb`) | HANDOVER menyimpang dari `app/globals.css` dan `DESIGN.md` | — |
+| `card-glass` didokumentasikan sebagai "panel besar, boleh di kanvas putih" | Aturan lama ("hanya di kanvas lavender") sudah tidak sesuai: kanvas aplikasi sudah putih polos sejak EXEC-035, sementara `card-glass` dipakai di 4 halaman | Hapus `card-glass` (menolak pola frosted yang sudah dipakai) |
+| `card-gradient` dicatat "0 pemakaian, disisakan" | Class ada di `globals.css` tapi tidak dipakai — jujur soal statusnya, jangan implisitkan bisa dipakai bebas | Hapus class (langsung mengoreksi sistem, di luar scope) |
+| Ukuran voice orb di §4.3 & §6.1 dikoreksi ke `56 px` | Nilai lama (28 px / 20 px) sudah usang sejak EXEC-042 | — |
+| Blues/indigo chart dipisah tegas (seri #1 indigo, seri #2 biru) | Dua seri ungu akan tertukar; ini alasan functional `--color-chart-secondary` ada | — |
+
+### 3. Routing
+Tidak ada perubahan kode aplikasi, routing, atau kontrak DTO. Hanya dokumen.
+
+### 4. Files Changed
+Delta unit ini: **2 file ubah (dokumen)**.
+
+- `DESIGN.md` — versi 1.1 (2026-12-21). Perubahan: §1 pola dominansi warna + rasio kontras terverifikasi + aturan warna status; §3.3 dua token bayangan yang belum tercatat (`--shadow-card`, `--shadow-card-tinted`); §3.4 konsekuensi `card-glass` + modifier `card-glow` + status `card-gradient`; §3.4.1 tabel komposisi warna per halaman; §3.5 aturan "inner well tanpa garis"; §3.6 (baru) tabeltoken-vs-kebutuhan + 3 aturan praktis; §4.3 voice orb `56 px` + posisi + label aria; §6.1 ukuran voice orb; §7 (baru) peran halaman.
+- `docs/HANDOVER_PROMPT.md` — `--color-chart-secondary` dikoreksi ke `#2563eb` (menyelaraskan dengan `globals.css`).
+
+### 5. UI Library yang Dipakai
+Tidak ada (dokumen saja).
+
+### 6. Acceptance Evidence
+- Token di `DESIGN.md` §1 = token di `app/globals.css` `:root` (dicek per nama).
+- Rasio kontras dihitung ulang dari hex token: `on-surface`/putih **14.3:1**, `primary` + teks putih **9.2:1**, `secondary`/putih **6.1:1** (tint **5.3:1**), `chart-secondary`/putih **5.2:1**, `tertiary`/putih **1.5:1** (dilarang untuk teks).
+- Komposisi per halaman di §3.4.1 = komposisi nyata di kode (`card-flat` 42, `card-tinted` 15, `card-glass` 5, `card-cream` 5, `card-indigo` 4, `card-outline` 2, `card-gradient` 0).
+- `lucide-react` = 0, `robot-heads` hanya di `components/mascot/Mascot.tsx` (tidak berubah).
+
+### 7. Verification
+- `npm run typecheck` - passed (exit 0).
+- `npm run lint` - passed (exit 0, 0 error, 0 warning).
+- `npm run build` - passed (exit 0, 17 rute).
+- Pemeriksaan karakter non-Latin pada dokumen hasil tulis: 0 (kecuali `日本語` yang memang label bahasa).
+
+### 8. Skills dan Docs yang Dibaca
+- Docs: `DESIGN.md` (v1.0), `docs/EXECUTION_LOG.md` (EXEC-044), `docs/HANDOVER_PROMPT.md`, `app/globals.css` (`:root` + `@layer components`), `docs/00_PROJECT_CONTEXT.md` §14.
+- Kode: `app/(app)/room/[sessionId]/page.tsx` (voice orb), `components/ui/financial-score-cards.tsx`, `components/ui/kpi-card.tsx`, `components/home/StudyStreakCard.tsx` (token `--as-*`), `components/home/QuotaSummaryCard.tsx`, `components/home/ScoreTrendPanel.tsx`.
+
+### 9. Dampak ke Sisi Lain (kontrak/wiring)
+Tidak ada perubahan kode. `DESIGN.md` menjadi rujukan eksplisit untuk agent berikutnya lewat `docs/HANDOVER_PROMPT.md` ("Sumber kebenaran implementasi: `app/globals.css`").
+
+### 10. Known Issues / Next Step
+- `DESIGN.md` §3.4.1 masih menyebut komposisi `/career` dan `/history` hasil EXEC-043/044; kalau ada redesign lagi, tabel itu harus ikut diperbarui.
+- `card-gradient` masih ada di `globals.css` tanpa pemakaian — kandidat penghapusan (tidak dikerjakan, di luar scope).
+- Aturan "warna status hanya di badge/alert" belum diaudit otomatis; masih konvensi yang dijaga manual.
+- Working tree: 64 file termodifikasi + 14 untracked (EXEC-035…EXEC-045); belum di-commit.
+- Entri berikutnya: **EXEC-046**.
+
+---
+
+## [EXEC-046] Panduan Warna Logo (`docs/LOGO_SPEC.md`) + Ringkasan §8 di `DESIGN.md`
+**Tanggal:** 2026-12-21
+**Agen:** FE
+**SRS:** — (design system / brand)
+**Status:** Done
+**Module:** DOC (brand)
+**Tipe:** Documentation
+
+### 1. Latar Belakang
+Permintaan user: "ak ingin buat logo, tolong berikan jangkauan dan batasan warna agar sesuai dgn web".
+
+Palet ada (`DESIGN.md` §1) tapi belum pernah diterjemahkan jadi **aturan untuk logo**: warna mana yang boleh, mana yang tidak, dan kontras seperti apa di tiap latar yang benar-benar dipakai produk (navbar putih, sidebar gelap, hero gradient, tile indigo, panggung radial).
+
+### 2. Keputusan dan Alasan
+| Keputusan | Alasan | Alternatif yang dipertimbangkan |
+|---|---|---|
+| Dokumen terpisah `docs/LOGO_SPEC.md` + ringkasan §8 di `DESIGN.md` | Desainer butuh satu dokumen sendiri; `DESIGN.md` terlalu panjang untuk dirujuk cepat | Menumpuk semua di `DESIGN.md` (bikin §1 makin gemuk) |
+| Maksimal 2 warna + 1 aksen opsional | Maksimum ini menjaga "satu aksen per layar" tetap berlaku walau logo dipakai besar | Bebas warna (logo jadi kaleidoskop, kehilangan identitas) |
+| Hitung kontras per pasangan warna × 6 latar nyata | Desainer biasanya hanya lihat di kanvas putih; sidebar `#26225e` justru Micu kontras | Kasar "pakai indigo saja" (telemetry Revealed: primary di sidebar cuma 1.6:1) |
+| `--color-tertiary` resmi **dilarang** di terang, **wajib** di gelap | 1.5:1 di putih vs 9.5:1 di tile indigo — aturan yang hanya berlaku di satu konteks | Larang total (hilang opsi aksen di sidebar) |
+| Kunci lockup wordmark (huruf "U" = accent) | `Wordmark.tsx` sudah jadi standar; logo baru harus cocok dengannya | Bebas (huruf "U" bisa jadi warna lain → merek berubah) |
+| Larang warna status & bentuk maskot | Hijau/amber/merah milik badge; `robot-heads`/`visi-react` adalah elemen produk, bukan brand | — |
+| Minta deliverable **SVG** | Warna logo harus bisa memakai `var(--color-*)` dan ikut mode terang/gelap | PNG (hex mati, 2× aset) |
+
+### 3. Routing
+Tidak ada perubahan kode aplikasi, routing, atau kontrak DTO. Hanya dokumen.
+
+### 4. Files Changed
+Delta unit ini: **2 file (1 baru, 1 ubah) — dokumen saja**.
+
+- `docs/LOGO_SPEC.md` (baru) — 8 bagian: palet logo (token/hex/RGB), 8 batasan keras, tabel kontras per latar terang & gelap + peta 6 latar produk, lockup yang harus dipertahankan, ukuran minimum & area aman, deliverable, checklist, referensi cepat CSS.
+- `DESIGN.md` — §8 (baru) "Logo & Brand Mark": ringkasan 4 warna + aturan maks 2 warna, kontras per latar, lockup, geometri mark 28px, deliverable SVG.
+
+### 5. UI Library yang Dipakai
+Tidak ada (dokumen saja).
+
+### 6. Acceptance Evidence
+- Semua hex di `LOGO_SPEC.md` berasal dari `app/globals.css` `:root` (dicek per nama).
+- Rasio kontras dihitung dari hex token (bukan estimasi): di putih `primary` 9.17, `on-surface` 14.26, `chart-secondary` 5.17, `tertiary` 1.51; di `#26225e` putih 14.26, `tertiary` 9.47, `primary` 1.55.
+- Latar yang didokumentasikan = latar nyata di kode: navbar `bg-[var(--color-surface)]`, sidebar `bg-[var(--sidebar-gradient)]` (`#322d95`→`#26225e`), hero `from-[var(--color-surface-tint)]/70 to-[var(--color-surface-mist)]/50`, `card-indigo` = `--surface-tile-deep`, panggung radial `--color-surface-tint`→`--color-surface`.
+- Lockup di `components/layout/Wordmark.tsx` (Platypi 600, `Intervi` on-surface + `U` primary) dan mark sidebar di `components/layout/AppShell.tsx` (`size-7`, `rounded-lg`, `bg-white/15`, inisial `iU`) dicocokkan ke spesifikasi.
+
+### 7. Verification
+- `npm run typecheck` - passed (exit 0).
+- `npm run lint` - passed (exit 0, 0 error, 0 warning).
+- `npm run build` - passed (exit 0, 17 rute).
+- Pemeriksaan karakter non-Latin pada dokumen hasil tulis: 0.
+
+### 8. Skills dan Docs yang Dibaca
+- Docs: `DESIGN.md` (v1.1), `docs/EXECUTION_LOG.md` (EXEC-045), `docs/HANDOVER_PROMPT.md`, `app/globals.css`.
+- Kode: `components/layout/Wordmark.tsx`, `components/layout/AppShell.tsx` (mark sidebar + panel motivasi), `components/mascot/Mascot.tsx`, `components/mascot/VisiMascot.tsx` (palet maskot), `app/(public)/page.tsx` (latar hero), `app/globals.css` (`@layer components`).
+
+### 9. Dampak ke Sisi Lain (kontrak/wiring)
+Tidak ada perubahan kode. Jika nanti logo SVG masuk, tempatkannya di `public/` dan pakai `currentColor` / `var(--color-*)` supaya ikut token — `components/layout/Wordmark.tsx` adalah titik integrasi yang perlu diganti.
+
+### 10. Known Issues / Next Step
+- Belum ada file logo sama sekali (`public/` tidak punya SVG logo) — dokumen ini adalah spesifikasi, belum implementasi.
+- Pantone/CMYK belum dihitung (dokumen menyebut RGB saja; Turunkan kalau diminta).
+- Favicon belum ada (`app/layout.tsx` belum punya `icons`).
+- Working tree: 64 file termodifikasi + 15 untracked (EXEC-035…EXEC-046); belum di-commit.
+- Entri berikutnya: **EXEC-047**.
+
+---
+
+## [EXEC-047] Logo Resmi: Pengganti Tulisan "iU" + Favicon Web
+**Tanggal:** 2026-12-21
+**Agen:** FE
+**SRS:** — (brand / layout global)
+**Status:** Done (typecheck, lint, test, build lulus + verifikasi visual headless)
+**Module:** GLOBAL (shell, navbar, favicon)
+**Tipe:** UI Improvement
+
+### 1. Latar Belakang
+Permintaan user: "`O (810 x 1032 px) (9).svg` gunakan ini sebagai logo websitem ganti tulisan iU dan icon Web".
+
+Sebelum ini, brand mark di sidebar berupa **teks "iU"** dalam kotak `bg-white/15` (komponen `InterviuMark` di `components/layout/AppShell.tsx`), dan favicon web **belum ada** sama sekali (`app/` tidak punya `icon.*`).
+
+File sumber yang diberikan: SVG 7,5 MB yang isinya **dua raster PNG tertanam** (5016x5016 masing-masing) plus 12 `<path>` vektor. Bukan SVG vektor asli.
+
+### 2. Keputusan dan Alasan
+| Keputusan | Alasan | Alternatif yang dipertimbangkan |
+|---|---|---|
+| Render SVG ke PNG (bukan pakai SVG langsung) | SVG sumber 7,5 MB (raster 5016px) akan memberatkan setiap request; PNG hasil render 22-25 KB | Menyalin SVG ke `public/` (7,5 MB per request) |
+| Turunkan resolusi ke 1200px lalu trim margin | 5016px sangat berlebihan untuk mark 40px; trim menghapus ruang transparan | Pakai 5016px langsung (buang) |
+| **Dua varian** dirender: tile indigo (latar terang) + mark transparan (latar gelap) | Wajah maskot gelap `#29265b` butuh latar terang (13,8:1); tubuh periwinkle `#c8cefe` butuh latar gelap (9,3:1). Satu file tidak bisa menang di dua latar | Satu file untuk semua (wajah atau tubuh hilang) |
+| Tile **indigo** `#3930b8` + radius 8px (rasio `rounded-lg` mark 28px) | Warna tile = `--color-primary`; mengikuti geometri mark lama (28px, radius 8px) | Tile periwinkle (kontras tubuh hilang di navbar putih) |
+| Varian favicon = **crop area wajah** (plakat `#29265b` + mata + senyum) di atas putih | Di 16px wajah penuh jadi noise; crop wajah tetap terbaca sebagai wajah | Mark penuh di favicon (16px kabur) |
+| `interviu-mark.png` (transparan) di sidebar + footer gelap, `interviu-logo.png` (tile indigo) di navbar terang | Kontras per latar (LOGO_SPEC §3) | Pakai tile putih di sidebar (tubuh periwinkle nyaris hilang — sudah dicoba, ditolak) |
+| `next/image` (bukan `<img>` mentah) | `next/image` optimize + lazy load, sudah jadi bawaan Next | `<img>` biasa (tanpa optimasi) |
+| Sumber SVG dipindah ke `docs/brand/interviu-logo-source.svg` | Hanya artefak referensi, bukan aset yang disajikan; tidak perlu ada di `public/` | Simpan di root repo (mengganggu) |
+| Wordmark teks **InterviU tetap dipertahankan** di samping logo | Permintaan = ganti "tulisan iU" (mark kotak), bukan menghapus wordmark; brand name masih perlu terbaca | Ganti seluruh wordmark jadi logo saja |
+
+### 3. Routing
+Tidak ada perubahan rute aplikasi. `app/icon.png` + `app/apple-icon.png` memakai file convention Next.js 16 (`node_modules/next/dist/docs/app/api-reference/file-conventions/metadata/app-icons.md`) -> otomatis jadi `<link rel="icon">` + `<link rel="apple-touch-icon">` di `<head>`, tanpa menulis `metadata.icons` manual. Rute hasil build naik dari 17 ke 19 (`/icon.png`, `/apple-icon.png`).
+
+### 4. Files Changed
+Delta unit ini: **4 file aset baru + 2 file ubah + 1 file docs**.
+
+- `public/interviu-logo.png` (baru) — tile indigo `#3930b8` radius 8/28, artwork maskot di dalamnya, 256px, 22,1 KB. Dipakai navbar terang (Landing, Privacy, Contoh, Login/Register, mobile header).
+- `public/interviu-mark.png` (baru) — artwork maskot transparan (periwinkle `#c8cefe` + wajah `#29265b` + antena/senyum oranye `#ffab52`), 256px, 24,9 KB. Dipakai sidebar gelap, mobile drawer, footer Landing.
+- `app/icon.png` (baru) — favicon 512px: crop wajah di atas putih, 72,6 KB.
+- `app/apple-icon.png` (baru) — apple touch icon 180px, 9,6 KB.
+- `docs/brand/interviu-logo-source.svg` (baru) — file sumber asli 7,5 MB, dipindah dari root repo.
+- `components/layout/Wordmark.tsx` — tambah `<Image>` logo sebelum teks; `tone="dark"` -> tile indigo, `tone="light"` -> mark transparan; teks `Intervi` + `U` dengan aksen tetap; `items-baseline gap-0.5` -> `items-center gap-2`; ukuran logo 40px.
+- `components/layout/AppShell.tsx` — `InterviuMark` ganti kotak teks "iU" dengan `<Image src="/interviu-mark.png">` 36px.
+
+### 5. UI Library yang Dipakai
+Tanpa dependensi baru. `next/image` (bawaan Next). Ikon tidak disentuh (`iconoir-react` tetap satu-satunya). Nol `lucide-react`.
+
+### 6. Acceptance Evidence
+- Grep `lucide-react` di `app/` + `components/` = **0**.
+- Grep `>iU<` / teks "iU" di `components/layout/` = **0** (kotak teks dihapus).
+- `<head>` hasil render: `<link rel="icon" href="/icon.png?..." type="image/png">` + `<link rel="apple-touch-icon" href="/apple-icon.png?...">` (dicek via `document.querySelectorAll('link[rel*=icon]')`).
+- **Verifikasi visual headless (Chrome CDP, 1440x900 + 390x844)**:
+  - `/` navbar: logo tile indigo + "Intervi**U**" (U tetap accent `--color-primary`).
+  - `/` footer (latar `--color-on-surface`): mark transparan, tubuh periwinkle terbaca jelas (9,3:1).
+  - `/home` sidebar: mark transparan 36px, navigasi sidebar tak berubah.
+  - `/login`, `/contoh`, `/privacy`: logo tile indigo + wordmark, layout tak bergeser.
+  - Mobile 390px: logo 40px + wordmark tanpa overflow.
+  - Favicon di 16/32/48px: crop wajah terbaca sebagai wajah (bukan blur total).
+- `npm run build` -> 19 rute (naik 2 karena `icon.png` + `apple-icon.png`).
+
+### 7. Verification
+- `npm run typecheck` (`tsc --noEmit`) - passed (exit 0).
+- `npm run lint` (`eslint .`) - passed (exit 0, 0 error, 0 warning).
+- `npm run test` (`vitest run`) - passed (2 file, 10 test).
+- `npm run build` (`next build` Turbopack) - passed (exit 0, 19 rute).
+- Verifikasi visual di browser: **sudah dijalankan** (Chrome headless via CDP port 9223, 7 skenario).
+
+### 8. Skills dan Docs yang Dibaca
+- Docs: `docs/EXECUTION_LOG.md` (EXEC-046), `docs/HANDOVER_PROMPT.md`, `docs/LOGO_SPEC.md`, `DESIGN.md` §1 & §8, `node_modules/next/dist/docs/app/api-reference/file-conventions/metadata/app-icons.md`.
+- Kode: `components/layout/Wordmark.tsx`, `components/layout/AppShell.tsx`, `app/layout.tsx` (metadata), `app/globals.css` (token), `components/mascot/VisiMascot.tsx` (palet maskot).
+
+### 9. Dampak ke Sisi Lain (kontrak/wiring)
+Tidak ada perubahan kontrak DTO/API/query key. Side effect Next.js: `app/icon.png` + `app/apple-icon.png` menambah 2 rute statis otomatis. `Wordmark` dipakai 6 halaman (Landing, Privacy, Contoh, AuthShell, AppShell mobile header + drawer) — semua ikut berubah visual. Maskot `robot-heads`/`visi-react` tidak disentuh; logo ini aset statis terpisah.
+
+### 10. Known Issues / Next Step
+- **Working tree tidak bersih**: 65 file termodifikasi + 19 untracked (EXEC-035…EXEC-047). Belum di-commit.
+- Logo di dalam UI memakai **PNG**, bukan SVG (file sumber memang raster-di-dalam-SVG). Mode terang/gelap otomatis butuh file vektor asli dari desainer.
+- Warna logo (`#c8cefe`, `#29265b`, `#ffab52`) **tidak sama persis** dengan token palet (`--color-tertiary` `#c9d0ff`, `--color-on-surface` `#26225e`); oranye `#ffab52` di luar palet. Ini warna asli dari file desain — tidak diubah karena permintaan "gunakan ini".
+- `docs/brand/interviu-logo-source.svg` 7,5 MB — kandidat dihapus setelah aset PNG suffice, atau diganti file vektor asli.
+- `app/icon.png` 72,6 KB (raster 512px berpalette) — bisa turun sekitar 40% dengan optimizer sharper.
+- Entri berikutnya: **EXEC-048**.
+
+---
+
+## [EXEC-048] Sinkronisasi SRS BE v1.1 terhadap UI Terbaru + Panduan Wiring BE
+**Tanggal:** 2026-12-21
+**Agen:** FE / Specification
+**SRS:** `SRS_HOME_BE.md`, `SRS_REP_BE.md`, `SRS_CAR_BE.md`, `SRS_INT_BE.md`, `SRS_SPCH_BE.md`, `docs/00_SRS_INDEX.md`
+**Status:** Done (spesifikasi & panduan wiring selesai; implementasi BE tetap `Pending` menunggu `[ISI]` tech stack)
+**Module:** Cross-module BE Specification & Wiring
+**Tipe:** SRS Sync & Documentation
+
+### 1. Latar Belakang
+Setelah perapian UI besar (`EXEC-035`…`EXEC-047`) — termasuk hadirnya `/practice`, pemisahan `/history` vs `/report/[sessionId]`, auto-load di `/career`, dan mode panggilan penuh (`useLiveCall`) di `/room/[sessionId]` — beberapa dokumen `docs/srs/be/` masih mencerminkan asumsi UI v1.0 dan belum ada panduan wiring satu-pintu untuk agent BE.
+
+### 2. Keputusan dan Alasan
+| Keputusan | Alasan | Alternatif yang dipertimbangkan |
+|---|---|---|
+| Naikkan `SRS_HOME_BE`, `SRS_REP_BE`, `SRS_CAR_BE`, `SRS_INT_BE`, `SRS_SPCH_BE` ke v1.1 | Menyelaraskan perilaku UI terbaru (auto-load `/career`, VAD live call `/room`, `/history` indeks vs `/report` detail, `/practice`) tanpa mengubah DTO `types/*.ts` | Menulis ulang seluruh 14 SRS BE (tidak perlu untuk modul yang kontraknya tetap identik) |
+| Buat `docs/BE_WIRING_GUIDE.md` | Agent BE butuh peta 1:1 `API-ID` → `app/api/**/route.ts` → hook FE → exact response shape (termasuk inline return type di `hooks/*.ts`) | Membiarkan agent BE membaca 14 hook secara manual (rawan mismatch envelope/inline type) |
+
+### 3. Routing
+Tidak ada perubahan kode aplikasi. Pembaruan dokumentasi rute di `docs/00_SRS_INDEX.md` (§4 modul `HOME` menambah `/practice`; §5 `API-OPS-002` mencatat kuota FE dibaca dari `HomeSummaryDTO.quota`).
+
+### 4. Files Changed
+- `docs/srs/be/SRS_HOME_BE.md` (v1.1) — tambah `/practice`, peran `/history` sebagai indeks sesi, catatan `QuotaSummaryCard` & `StudyStreakCard`.
+- `docs/srs/be/SRS_REP_BE.md` (v1.1) — tegaskan `ReportDTO.turnsReview[].evaluation` wajib lengkap karena `/room` & `/history` tidak lagi merender evaluasi inline.
+- `docs/srs/be/SRS_CAR_BE.md` (v1.1) — catat auto-load `/career` saat mount + saran cache server per `(profileId, updatedAt, preferredLang)`.
+- `docs/srs/be/SRS_INT_BE.md` (v1.1) — selaraskan alur dengan mode panggilan layar penuh (`useLiveCall` + 3 tombol kontrol + `VisiMascot`), evaluasi tetap async untuk `/report`.
+- `docs/srs/be/SRS_SPCH_BE.md` (v1.1) — catat pemicu otomatis VAD (`transcribe`) & `useTtsSpeaker` (`tts`) serta fallback `SpeechSynthesis`.
+- `docs/00_SRS_INDEX.md` — tambah `/practice` di modul `HOME` & catatan `API-OPS-002`.
+- `docs/BE_WIRING_GUIDE.md` (baru) — panduan switch `NEXT_PUBLIC_USE_STUB_BE=false`, kontrak envelope `ApiSuccess`/`ApiErrorResponse`, event bus kode error, peta 43 API ID per Batch 1–4 lengkap dengan exact inline response shape dari `hooks/*.ts`, dan checklist verifikasi.
+
+### 5. UI Library yang Dipakai
+Tidak ada perubahan kode UI (`N/A`).
+
+### 6. Acceptance Evidence
+- Seluruh 43 API ID di `docs/00_SRS_INDEX.md` §5 terpetakan ke hook FE dan exact response shape di `docs/BE_WIRING_GUIDE.md`.
+- Tidak ada perubahan breaking pada `types/*.ts` atau `hooks/*.ts`.
+
+### 7. Verification
+- Dokumen dicek silang terhadap `lib/api-client.ts`, `types/*.ts`, dan `hooks/*.ts`.
+- Tidak ada perubahan kode TS/TSX sehingga `typecheck`/`lint`/`test`/`build` dari `EXEC-047` tetap berlaku.
+
+### 8. Skills dan Docs yang Dibaca
+- `docs/00_SRS_INDEX.md`, `docs/00_TECH_STACK.md`, `docs/HANDOVER_PROMPT.md`, `docs/EXECUTION_LOG.md`.
+- `docs/srs/be/SRS_{HOME,REP,CAR,INT,SPCH,OPS,PLAN}_BE.md`.
+- `lib/api-client.ts`, `lib/query-keys.ts`, `types/*.ts`, `hooks/*.ts`.
+
+### 9. Dampak ke Sisi Lain (kontrak/wiring)
+Tidak mengubah kontrak DTO yang ada; justru mendokumentasikan exact inline return type yang diharapkan `hooks/*.ts` agar BE tidak salah mengembalikan shape `data`.
+
+### 10. Known Issues / Next Step
+- Keputusan `[ISI]` `TS-02`, `TS-03`, `TS-04`, `TS-08`, `TS-09`, `TS-10` masih terbuka sebelum memulai implementasi BE Batch 1.
+- Entri berikutnya: **EXEC-049**.

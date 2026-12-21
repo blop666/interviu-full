@@ -89,7 +89,7 @@ export default function LandingPage() {
             {LANGUAGE_CARDS.map((lang) => (
               <Card
                 key={lang.code}
-                className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5"
+                className="card-tinted p-5"
               >
                 <div className="flex items-center justify-between">
                   <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-primary)]">
@@ -117,7 +117,7 @@ export default function LandingPage() {
       {/* Value Pillars (Asymmetric Narrative) */}
       <section className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="rounded-2xl bg-[var(--color-cream)] p-6 lg:col-span-5 lg:p-8">
+          <div className="card-cream p-6 lg:col-span-5 lg:p-8">
             <QuoteMessage className="h-6 w-6 text-[var(--color-primary)]" aria-hidden="true" />
             <h2 className="mt-4 font-serif-display text-2xl text-[var(--color-on-surface)]">
               Umpan balik yang jujur dan bisa diverifikasi.
@@ -130,7 +130,7 @@ export default function LandingPage() {
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-7">
-            <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
+            <Card className="card-flat p-5">
               <Microphone className="h-5 w-5 text-[var(--color-primary)]" aria-hidden="true" />
               <h3 className="mt-3 text-base font-semibold text-[var(--color-on-surface)]">
                 Mode Simulasi &amp; Latihan
@@ -141,7 +141,7 @@ export default function LandingPage() {
               </p>
             </Card>
 
-            <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
+            <Card className="card-flat p-5">
               <Lock className="h-5 w-5 text-[var(--color-primary)]" aria-hidden="true" />
               <h3 className="mt-3 text-base font-semibold text-[var(--color-on-surface)]">
                 Privasi Terkendali

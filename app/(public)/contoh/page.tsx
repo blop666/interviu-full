@@ -38,7 +38,7 @@ export default function SampleSessionPage() {
       </header>
 
       <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
-        <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-tint)]/60 p-4 sm:p-5">
+        <div className="card-tinted p-4 sm:p-5">
           <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[var(--color-primary)]">
             <Eye className="h-4 w-4" aria-hidden="true" />
             <span>Sesi Contoh Statis (Tanpa Login &amp; Tanpa Panggilan AI)</span>
@@ -68,7 +68,7 @@ export default function SampleSessionPage() {
         {sample && (
           <div className="space-y-6">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
+    <Card className="card-tinted p-5">
                 <h2 className="font-serif-display text-lg text-[var(--color-on-surface)]">
                   Profil &amp; Target Lowongan
                 </h2>
@@ -82,7 +82,7 @@ export default function SampleSessionPage() {
                 </div>
               </Card>
 
-              <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
+    <Card className="card-tinted p-5">
                 <div className="flex items-center gap-2 text-[var(--color-primary)]">
                   <Notes className="h-4 w-4" aria-hidden="true" />
                   <h2 className="font-serif-display text-lg text-[var(--color-on-surface)]">
@@ -100,7 +100,7 @@ export default function SampleSessionPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
+              <Card className="card-flat p-5">
                 <p className="text-xs font-medium text-[var(--color-secondary)]">
                   Skor Jalur Isi (Estimasi)
                 </p>
@@ -108,7 +108,7 @@ export default function SampleSessionPage() {
                   {sample.report.contentScore} / 100
                 </p>
               </Card>
-              <Card className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
+              <Card className="card-flat p-5">
                 <p className="text-xs font-medium text-[var(--color-secondary)]">
                   Skor Jalur Bahasa (Estimasi)
                 </p>
@@ -121,7 +121,7 @@ export default function SampleSessionPage() {
             {sample.report.turnsReview.map((turn) => (
               <Card
                 key={turn.turnNumber}
-                className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 sm:p-6"
+                className="card-flat p-5 sm:p-6"
               >
                 <p className="text-xs font-medium text-[var(--color-primary)]">
                   Giliran {turn.turnNumber} · {turn.topicTitle}
@@ -158,7 +158,7 @@ export default function SampleSessionPage() {
               </Card>
             ))}
 
-            <div className="flex items-center gap-2 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-mist)]/50 p-3.5 text-xs text-[var(--color-secondary)]">
+            <div className="flex items-center gap-2 rounded-xl bg-[var(--color-surface-mist)]/50 p-3.5 text-xs text-[var(--color-secondary)]">
                     <Lock className="h-4 w-4 shrink-0 text-[var(--color-primary)]" aria-hidden="true" />
               <span>{sample.report.pronunciationCard.noteId}</span>
             </div>

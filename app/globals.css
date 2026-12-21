@@ -1,34 +1,66 @@
 @import "tailwindcss";
 @import "@heroui/styles";
 
+/* ═══════════════════════════════════════════════════════════════
+   TOKENS — sumber kebenaran: DESIGN.md §1
+   Canvas lavender, tinta indigo, panel lavender.
+   ═══════════════════════════════════════════════════════════════ */
 :root {
+  /* Canvas + surface */
+  --color-page: #ffffff; /* canvas dasar aplikasi (AppShell, /room) */
   --color-background: #ffffff;
   --color-surface: #ffffff;
-  --color-surface-tint: #e6f0fb;
-  --color-surface-mist: #eef1f8;
-  --color-cream: #f2e8e0;
-  --color-primary: #2f29a6;
-  --color-primary-hover: #25208a;
-  --color-tertiary: #c9dcf2;
-  --color-on-surface: #1d1b5e;
-  --color-secondary: #47457c;
-  --color-border: #cbd5e1;
-  --color-border-subtle: #e2e8f0;
+  --color-surface-tint: #efedff; /* panel lavender */
+  --color-surface-mist: #f2f1fa; /* panel sekunder */
+  --color-cream: #f7f1ea; /* nada hangat */
+
+  /* Brand + teks */
+  --color-primary: #3930b8;
+  --color-primary-hover: #26225e;
+  --color-tertiary: #c9d0ff;
+  --color-on-surface: #26225e;
+  --color-secondary: #5b5f87; /* muted, AA >= 4.5:1 di semua surface */
+
+  /* Seri grafik (Isi = primary, Bahasa = biru) */
+  --color-chart-secondary: #2563eb; /* biru-600: 5.2:1 di putih, aman untuk teks kecil */
+  --color-chart-tertiary: #4f46e5;
+
+  /* Garis */
+  --color-border: #cbd5e1; /* kontrol/field (non-text contrast) */
+  --color-border-card: #e5e5f0; /* hairline kartu */
+  --color-border-subtle: #efeff7; /* divider */
+
   --container-app: 1180px;
-  /* Radius scale (lihat DESIGN.md §3) */
-  --radius-shell: 1.75rem; /* 28px — panel luar */
-  --radius-inner: 1.375rem; /* 22px — panel dalam */
-  --radius-field: 0.75rem; /* 12px — input / field */
-  --radius-modal: 1.25rem; /* 20px — modal / popover */
-  /* Spacing rhythm (lihat DESIGN.md §3) */
-  --space-section: 1.5rem; /* 24px — jarak antar seksi */
-  --space-panel: 1.25rem; /* 20px — gap antar panel dalam grid */
-  --space-inset: 1rem; /* 16px — padding isi panel */
-  --shadow-soft: 0 14px 34px -18px rgba(29, 27, 94, 0.35);
-  --surface-panel: color-mix(in oklab, var(--color-surface) 88%, var(--color-surface-tint));
-  --surface-tile-primary: color-mix(in oklab, var(--color-primary) 82%, #000);
+
+  /* Radius scale (DESIGN.md §3) */
+  --radius-shell: 1.75rem; /* 28px - permukaan kartu (card-*) */
+  --radius-inner: 1.375rem; /* 22px - well di dalam kartu */
+  --radius-field: 0.75rem; /* 12px - input / field */
+  --radius-modal: 1.25rem; /* 20px - modal / popover */
+
+  /* Spacing rhythm (DESIGN.md §3) */
+  --space-section: 1.5rem; /* 24px */
+  --space-panel: 1.25rem; /* 20px */
+  --space-inset: 1rem; /* 16px */
+
+  /* Elevasi */
+  --shadow-soft: 0 14px 34px -18px rgba(38, 34, 94, 0.35);
+  --shadow-glow: 0 18px 42px -22px rgba(57, 48, 184, 0.5);
+  --shadow-card: 0 8px 24px -12px rgba(38, 34, 94, 0.18);
+  --shadow-card-tinted: 0 4px 18px -12px rgba(57, 48, 184, 0.22);
   --surface-tile-deep: var(--color-on-surface);
-  --inset-hairline: inset 0 0 0 1px var(--color-border);
+
+  /* Sidebar (dikonsumsi dari components/ui/sidebar.tsx) */
+  /* Warna utama tetap ungu tua pekat; gradien hanya variasi nada. */
+  --sidebar-bg: var(--color-on-surface);
+  --sidebar-gradient: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--color-primary) 62%, var(--color-on-surface)) 0%,
+    var(--color-on-surface) 100%
+  );
+  --sidebar-border: rgba(255, 255, 255, 0.14);
+  --sidebar-hover-bg: rgba(255, 255, 255, 0.08);
+  --sidebar-active-bg: rgba(255, 255, 255, 0.14);
 }
 
 @theme inline {
@@ -44,6 +76,7 @@ body {
   font-family: var(--font-sans), system-ui, sans-serif;
 }
 
+/* ─── Tipografi utilitas ──────────────────────────────────────── */
 .font-serif-display {
   font-family: var(--font-serif), Georgia, serif;
   font-weight: 400;
@@ -68,20 +101,107 @@ body {
   color: var(--color-on-surface);
 }
 
-.surface-shell {
-  background: var(--surface-panel);
-  box-shadow: var(--inset-hairline), var(--shadow-soft);
-  border-radius: var(--radius-shell);
-}
-
-.surface-inner-card {
-  background: var(--color-surface);
-  box-shadow: var(--inset-hairline);
-  border-radius: var(--radius-inner);
-}
-
 .font-jp {
   font-family: var(--font-jp), var(--font-sans), sans-serif;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   CARD SYSTEM - satu lapisan, tanpa double outline.
+   Satu kelas per kartu; variasikan antarkartu (DESIGN.md §3.4).
+
+   card-flat      : putih bersih, hairline, bayangan halus
+   card-glass     : kaca buram di atas kanvas lavender
+   card-tinted    : gradien lavender lembut, teks gelap
+   card-cream     : isian hangat
+   card-gradient  : gradien indigo (teks putih)
+   card-indigo    : tile indigo tua (teks putih)
+   card-outline   : garis putus-putus, untuk empty state
+   ═══════════════════════════════════════════════════════════════ */
+@layer components {
+  .card-flat {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-card);
+    border-radius: var(--radius-shell);
+    box-shadow: var(--shadow-card);
+    --tw-shadow: var(--shadow-card);
+  }
+
+  .card-glass {
+    background: rgba(255, 255, 255, 0.62);
+    backdrop-filter: blur(14px) saturate(1.4);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+    border: 1px solid rgba(201, 208, 255, 0.55);
+    border-radius: var(--radius-shell);
+    box-shadow:
+      0 10px 30px -14px rgba(57, 48, 184, 0.28),
+      inset 0 1px 0 rgba(255, 255, 255, 0.7);
+    --tw-shadow:
+      0 10px 30px -14px rgba(57, 48, 184, 0.28),
+      inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  }
+
+  .card-tinted {
+    background: linear-gradient(
+      160deg,
+      var(--color-surface-tint) 0%,
+      color-mix(in oklab, var(--color-surface-tint) 55%, var(--color-tertiary)) 100%
+    );
+    border: 1px solid color-mix(in oklab, var(--color-tertiary) 55%, transparent);
+    border-radius: var(--radius-shell);
+    box-shadow: var(--shadow-card-tinted);
+    --tw-shadow: var(--shadow-card-tinted);
+  }
+
+  .card-cream {
+    background: var(--color-cream);
+    border: 1px solid color-mix(in oklab, var(--color-cream) 60%, var(--color-border));
+    border-radius: var(--radius-shell);
+  }
+
+  .card-gradient {
+    background: linear-gradient(
+      135deg,
+      var(--color-primary) 0%,
+      color-mix(in oklab, var(--color-primary) 72%, var(--color-tertiary)) 100%
+    );
+    border-radius: var(--radius-shell);
+    box-shadow: var(--shadow-glow);
+    --tw-shadow: var(--shadow-glow);
+    color: #ffffff;
+  }
+
+  .card-indigo {
+    background: var(--surface-tile-deep);
+    border-radius: var(--radius-shell);
+    box-shadow: var(--shadow-glow);
+    --tw-shadow: var(--shadow-glow);
+    color: #ffffff;
+  }
+
+  .card-outline {
+    background: transparent;
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius-shell);
+  }
+
+  /* Modifier: glow lembut untuk kartu unggulan */
+  .card-glow {
+    box-shadow: var(--shadow-glow);
+    --tw-shadow: var(--shadow-glow);
+  }
+
+  /* ─── Sidebar kaca + glow ────────────────────────────────────── */
+  .sidebar-glass {
+    background-image: var(--sidebar-gradient);
+    backdrop-filter: blur(18px) saturate(1.2);
+    -webkit-backdrop-filter: blur(18px) saturate(1.2);
+    box-shadow:
+      0 0 48px -12px rgba(57, 48, 184, 0.55),
+      inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    --tw-shadow:
+      0 0 48px -12px rgba(57, 48, 184, 0.55),
+      inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  }
 }
 
 /* Remove default browser outline inside custom focus-within wrappers */
@@ -101,12 +221,12 @@ input:focus {
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background-color: rgba(71, 69, 124, 0.25);
+  background-color: rgba(91, 95, 135, 0.25);
   border-radius: 9999px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(71, 69, 124, 0.45);
+  background-color: rgba(91, 95, 135, 0.45);
 }
 
 .tabular-nums {

@@ -50,11 +50,11 @@ export function ActivityBlock({
   return (
     <div
       className={cn(
-        "surface-shell flex flex-col p-2.5 sm:p-3",
+        "card-flat flex flex-col p-4 sm:p-5",
         className,
       )}
     >
-      <div className="surface-inner-card flex flex-1 flex-col p-3.5 sm:p-4">
+      <div className="flex flex-1 flex-col">
         {/* Header */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">

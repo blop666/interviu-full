@@ -75,11 +75,14 @@ Masuk /report/[sessionId] (setelah giliran 6 selesai atau stop parsial)
 ```text
 app/(app)/report/[sessionId]/page.tsx
 components/report/
-  ReportSummaryHeader.tsx   # Skor Isi, Skor Bahasa, badge Parsial, disclaimer
-  PronunciationCard.tsx     # 3-5 kata prioritas + tombol Dengar contoh
-  DecisionTraceSummary.tsx  # Jejak Keputusan laporan
-  TurnsReviewAccordion.tsx  # Review per giliran + detail kata pengucapan
+  ReportDashboardView.tsx   # Satu-satunya isi /report (identitas sesi + skor + ringkasan
+                            # + kurva per giliran + skill + umpan balik + langkah berikutnya
+                            # + Accordion "Review per Giliran")
+components/eval/
+  EvaluationSplitPanel.tsx  # Jalur Isi vs Bahasa + koreksi + modal "Koreksi ini kurang tepat?"
 hooks/use-report.ts         # useSessionReport
+lib/demo/stub-report.ts     # buildStubReport(session) — fixture laporan PER SESI
+lib/demo/stub-sessions.ts   # Daftar sesi stub (sumber tunggal)
 ```
 
 ---
@@ -95,7 +98,7 @@ hooks/use-report.ts         # useSessionReport
 ---
 
 ## 6. Fixture Stub (bila BE belum `Done`)
-`hooks/use-report.ts` menyediakan fixture `ReportDTO` lengkap (6 giliran + `pronunciationCard` + `decisionTrace`) sesuai `types/report.ts`.
+`lib/demo/stub-report.ts` menyediakan fixture `ReportDTO` **per sesi** (`buildStubReport(session)`): skor sesi jadi patokan, tiap giliran punya variasi sendiri sehingga rata-rata giliran kembali ke skor sesi, dilengkapi `pronunciationCard` + `decisionTrace` sesuai `types/report.ts`. Daftar sesi stub tempat sumbernya ada di `lib/demo/stub-sessions.ts`.
 
 ---
 

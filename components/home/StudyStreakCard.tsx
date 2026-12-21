@@ -73,11 +73,11 @@ const CSS = `
   --as-on-coral:#ffffff;
   --as-coral-ink:color-mix(in oklab,var(--as-on-coral) 86%,var(--as-coral-tile));
   --as-deep:var(--as-navy);
-  --as-on-deep:#eef1f8;
-  --as-on-deep-muted:color-mix(in oklab,#eef1f8 72%,var(--as-navy));
+  --as-on-deep:var(--color-surface-mist);
+  --as-on-deep-muted:color-mix(in oklab,var(--color-surface-mist) 72%,var(--as-navy));
   --as-panel:color-mix(in oklab,var(--color-surface) 88%,var(--color-surface-tint));
   --as-cell:color-mix(in oklab,var(--color-on-surface) 8%,transparent);
-  --as-line:var(--color-border);
+  --as-line:var(--color-border-card);
   --as-shadow:var(--shadow-soft);
   font-variant-numeric:tabular-nums;
   -webkit-font-smoothing:antialiased;
@@ -168,8 +168,8 @@ export function StudyStreakCard({
   weeklyGoal = 4,
   lessonMinutes = 15,
   weeks = 26,
-  coral = "#2f29a6",
-  navy = "#1d1b5e",
+  coral = "var(--color-primary)",
+  navy = "var(--color-on-surface)",
   greetingTitle,
   greetingSubtitle,
   onLog,
