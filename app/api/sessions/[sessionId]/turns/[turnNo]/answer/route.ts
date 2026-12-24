@@ -14,6 +14,7 @@ import {
   insertAnswerAndTouchSession,
   loadExistingAnswers,
   loadOwnedSessionWithTurn,
+  isValidSessionId,
 } from "@/lib/sessions/service";
 import type { SubmitAnswerResponse } from "@/types/interview";
 
@@ -38,6 +39,10 @@ export async function POST(
     const { sessionId, turnNo: rawTurnNo } = await context.params;
     const turnNo = turnNumberSchema.parse(rawTurnNo);
     const body = await parseJsonBody(request, submitAnswerSchema);
+
+    if (!isValidSessionId(sessionId)) {
+      return fail("NOT_FOUND", "Sesi tidak ditemukan.", { requestId });
+    }
 
     // Dua query SEJAJAR (satu round-trip): sesi + giliran, dan jawaban lama.
     const [owned, existing] = await Promise.all([

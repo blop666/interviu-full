@@ -4,6 +4,7 @@ import { z } from "zod";
 const state = vi.hoisted(() => ({
   aiRunRows: [] as Array<{ status: string; errorCode: string | null }>,
   providerCalls: [] as string[],
+  providerTimeouts: [] as number[],
   responses: new Map<string, string>(),
   queuedResponses: [] as string[],
   systemPrompts: [] as string[],
@@ -38,10 +39,14 @@ vi.mock("@/lib/quota/usage", () => ({
 vi.mock("@/lib/providers/llm/openai-compatible", () => ({
   callOpenAICompatible: async (
     model: string,
-    options: { messages: Array<{ role: string; content: string }> },
+    options: {
+      messages: Array<{ role: string; content: string }>;
+      timeoutMs?: number;
+    },
   ) => {
     state.providerCalls.push(model);
     state.systemPrompts.push(options.messages[0]?.content ?? "");
+    state.providerTimeouts.push(options.timeoutMs ?? 0);
     const queued = state.queuedResponses.shift();
     return {
       provider: "test",
@@ -71,6 +76,7 @@ describe("gateway LLM", () => {
   beforeEach(() => {
     state.aiRunRows.length = 0;
     state.providerCalls.length = 0;
+    state.providerTimeouts.length = 0;
     state.systemPrompts.length = 0;
     state.queuedResponses.length = 0;
     state.responses.clear();
@@ -140,11 +146,7 @@ describe("gateway LLM", () => {
         isMeaningful: (data) => data.skills.length > 0,
       }),
     ).rejects.toMatchObject({ code: "EVALUATION_INVALID_OUTPUT" });
-    expect(state.providerCalls).toEqual([
-      "model-primary",
-      "model-fallback",
-      "model-fallback",
-    ]);
+    expect(state.providerCalls).toEqual(["model-primary", "model-fallback"]);
   });
 
   it("menambahkan instruksi perbaikan pada percobaan kedua", async () => {
@@ -162,7 +164,7 @@ describe("gateway LLM", () => {
     expect(state.systemPrompts[1]).toContain("JSON");
   });
 
-  it("mencoba percobaan ketiga tanpa instruksi perbaikan bila percobaan kedua gagal skema", async () => {
+  it("berhenti setelah dua percobaan - tidak ada percobaan ketiga", async () => {
     state.queuedResponses.push(
       "bukan json", // call 1: primary, no repair -> fails
       JSON.stringify({ headline: "Developer", skills: "bukan array" }), // call 2: fallback, repair -> fails schema
@@ -170,21 +172,40 @@ describe("gateway LLM", () => {
     );
 
     const runStructuredJson = await loadGateway();
-    const result = await runStructuredJson({
+    await expect(
+      runStructuredJson({
+        component: "extract-profile",
+        system: "SYSTEM-ORIGINAL",
+        user: "pengguna",
+        schema,
+      }),
+    ).rejects.toMatchObject({ code: "EVALUATION_INVALID_OUTPUT" });
+
+    // Percobaan ketiga dihapus (EXEC-018): hanya dua panggilan LLM per
+    // permintaan, jadi penantian pengguna tidak berlipat.
+    expect(state.providerCalls).toEqual(["model-primary", "model-fallback"]);
+    expect(state.systemPrompts[0]).toBe("SYSTEM-ORIGINAL");
+    expect(state.systemPrompts[1]).toContain("JSON");
+  });
+
+  it("menyisakan budget waktu untuk percobaan kedua (tidak kelaparan)", async () => {
+    state.responses.set("model-primary", "bukan json sama sekali");
+    state.responses.set("model-fallback", filledPayload);
+
+    const runStructuredJson = await loadGateway();
+    await runStructuredJson({
       component: "extract-profile",
-      system: "SYSTEM-ORIGINAL",
+      system: "sistem",
       user: "pengguna",
       schema,
     });
 
-    expect(result).toEqual({ headline: "Developer", skills: ["HTML"] });
-    expect(state.providerCalls).toEqual([
-      "model-primary",
-      "model-fallback",
-      "model-fallback",
-    ]);
-    expect(state.systemPrompts[0]).toBe("SYSTEM-ORIGINAL");
-    expect(state.systemPrompts[1]).toContain("JSON");
-    expect(state.systemPrompts[2]).toBe("SYSTEM-ORIGINAL"); // attempt 3: repair is false!
+    // Percobaan pertama TIDAK boleh memakai seluruh 50.000 ms: minimal
+    // 20.000 ms wajib disimpan untuk percobaan fallback (EXEC-018).
+    const first = state.providerTimeouts[0];
+    const second = state.providerTimeouts[1];
+
+    expect(first).toBeLessThanOrEqual(30_000);
+    expect(second).toBeGreaterThanOrEqual(20_000);
   });
 });

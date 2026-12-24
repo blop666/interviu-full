@@ -7,6 +7,7 @@ import { fail, handleError, newRequestId, ok } from "@/lib/http";
 import {
   findAnswersBySession,
   getOwnedSession,
+  isValidSessionId,
 } from "@/lib/sessions/service";
 import type { StopSessionResponse } from "@/types/interview";
 
@@ -22,6 +23,10 @@ export async function POST(
   try {
     const user = await requireAuth();
     const { sessionId } = await context.params;
+
+    if (!isValidSessionId(sessionId)) {
+      return fail("NOT_FOUND", "Sesi tidak ditemukan.", { requestId });
+    }
 
     const session = await getOwnedSession(sessionId, user.id);
     if (!session) {

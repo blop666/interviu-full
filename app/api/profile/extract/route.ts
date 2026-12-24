@@ -18,6 +18,14 @@ import type { ProfileDTO } from "@/types/profile";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+/**
+ * 120 detik (batas Hobby Vercel = 300 detik).
+ *
+ * Ekstraksi profil memanggil LLM. Jalur terukur 5-33 detik di produksi;
+ * dengan budget dua percobaan, kasus terburuk memerlukan waktu hampir
+ * penuh `LLM_TOTAL_TIMEOUT_MS`.
+ */
+export const maxDuration = 120;
 
 export async function POST(request: Request) {
   const requestId = newRequestId();

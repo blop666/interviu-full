@@ -198,6 +198,7 @@ Semua ini sudah ditemukan dan diperbaiki — **jangan ulangi**.
 | Parameter numerik *untyped* (OID 0) | Setiap perbandingan numerik antar-parameter wajib cast `$1::int <= $2::int`. Tanpa cast, `"11" > "10000000"` secara leksikografis |
 | `drizzle-kit` rename kolom butuh TTY | Prompt konfirmasi tidak jalan di environment non-interaktif. **Gunakan pendekatan 2 migrasi**: migrasi `ADD COLUMN` dulu, migrasi `DROP COLUMN` belakangan |
 | `lib/env.ts` fail-fast saat module load | `AUTH_SECRET` < 32 karakter atau `DATABASE_URL` kosong membuat **seluruh build/dev mati**, bukan cuma satu route. Pesan error menyebut nama variabel, nilainya tidak pernah dicetak |
+| Pooler sesekali memutus koneksi (`write CONNECTION_CLOSED`) | Gejalanya HTTP 500 padahal data tidak bermasalah, dan **`pg_stat_activity` tetap normal** (reset bersifat sporadis, bukan idle timeout). `lib/db/index.ts` sekarang mencoba ulang query yang gagal karena koneksi terputus **satu kali** di koneksi baru. Galat data (`23505` dll) **tidak** diulang, dan query di dalam transaksi juga tidak diulang |
 
 Detail jebakan SQL: `docs/00_CODEBASE.md` §11. Regresinya dijaga
 `tests/quota-sql.test.ts`.
@@ -363,12 +364,13 @@ AUTH_SESSION_TTL_DAYS=30
 
 LLM_BASE_URL=https://cgapi.aerolink.lat/v1
 LLM_API_KEY
-LLM_MODEL_PRIMARY=gpt-6-luna
-LLM_MODEL_FALLBACK=gpt-6.1-terra
+LLM_MODEL_PRIMARY=gpt-6.1-terra
+LLM_MODEL_FALLBACK=gpt-6-luna
 LLM_PROVIDER_MODE=live
 LLM_TIMEOUT_MS=45000
 LLM_TOTAL_TIMEOUT_MS=50000
 LLM_REASONING_EFFORT=low
+LLM_MAX_OUTPUT_TOKENS=        # WAJIB KOSONG - lihat catatan di bawah
 
 GROQ_API_KEY
 AZURE_SPEECH_KEY
@@ -407,6 +409,23 @@ NEXT_PUBLIC_USE_STUB_BE=false   # WAJIB false di produksi
 > **`QUOTA_USER_SPEECH_SECONDS_PER_DAY`** (default kode 900) sengaja ditulis
 > eksplisit di sini. Nilai default kodenya sama persis, tapi env var eksplisit
 > lebih mudah diverifikasi di dashboard Vercel.
+
+> **PENTING - urutan model (EXEC-018, 25 Des 2026).** `LLM_MODEL_PRIMARY`
+> sekarang `gpt-6.1-terra` dan `LLM_MODEL_FALLBACK` `gpt-6-luna` (sebelumnya
+> dibalik). Alasannya terukur dari tabel `ai_runs` 14 hari: `gpt-6.1-terra`
+> **~2x lebih cepat** untuk beban yang sama - menyusun rencana 13,4 s vs
+> 30,5 s rata-rata, ekstraksi profil 3,5 s vs 6,6 s, evaluasi bahasa 7,6 s
+> vs 15,2 s. Env var di dashboard Vercel **wajib** disamakan, kalau tidak
+> produksi tetap memakai model lama yang lambat.
+>
+> **`LLM_MAX_OUTPUT_TOKENS` WAJIB DIKOSONGKAN.** Diuji langsung ke penyedia:
+> `max_completion_tokens = 2000` -> JSON terpotong (`Unterminated string`),
+> `1200` -> JSON habis di dalam blok ``. Token penalaran ikut dihitung dalam
+> batas tersebut, jadi batas yang "cukup" tetap memotong keluaran.
+>
+> `LLM_REASONING_EFFORT=low` tetap dipakai. Diuji `minimal` (24,4 s), `none`
+> (22,5 s), `low` (17,3 s) - token penalaran tetap 900-1.900, jadi latensi
+> memang sebagian besar berasal dari model, bukan dari parameter ini.
 
 ### 9.3 Migrasi database (SEBELUM deploy pertama)
 
@@ -448,7 +467,7 @@ Setelah itu cek manual di browser: daftar -> upload CV -> isi profil -> buat ses
 
 | Batas | Nilai | Sumber |
 |---|---|---|
-| Durasi fungsi | 120 detik | `maxDuration` route BE (LLM: plan/report/start/answer) |
+| Durasi fungsi | 120 detik | `maxDuration` route BE (LLM: plan/report/start/answer/profile-extract) |
 | Durasi polling state | 30 detik | `GET /api/sessions/[id]/state` |
 | Durasi transkripsi | 40 detik | `POST /api/speech/transcribe` |
 | Ukuran body request | 4,5 MB | batas Vercel -> audio <= 4 MB |

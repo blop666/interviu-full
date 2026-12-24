@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { sanitizeIndonesianText } from "@/lib/llm/sanitize";
+import { llmText, llmTextList } from "@/lib/domain/llm-output";
 import type {
   DecisionTraceDTO,
   InterviewLevel,
@@ -32,36 +33,28 @@ export const SESSION_MODES = ["practice", "simulation"] as const;
 export const TOPIC_TITLE_MAX = 120;
 export const TOPIC_FOCUS_MAX = 240;
 
-export const topicTitleSchema = z
-  .string()
-  .trim()
-  .min(1, "Judul topik wajib diisi.")
-  .max(TOPIC_TITLE_MAX);
+export const topicTitleSchema = llmText(TOPIC_TITLE_MAX, {
+  min: 1,
+  message: "Judul topik wajib diisi.",
+});
 
-export const topicFocusSchema = z
-  .string()
-  .trim()
-  .min(1, "Fokus topik wajib diisi.")
-  .max(TOPIC_FOCUS_MAX);
+export const topicFocusSchema = llmText(TOPIC_FOCUS_MAX, {
+  min: 1,
+  message: "Fokus topik wajib diisi.",
+});
 
 export const matchSummarySchema = z.object({
-  level: z.string().trim().max(80).default("umum"),
-  matchedSkills: z.array(z.string().trim().min(1).max(80)).max(20).default([]),
-  gaps: z.array(z.string().trim().min(1).max(160)).max(20).default([]),
-  note: z.string().trim().max(600).default(""),
+  level: llmText(80).default("umum"),
+  matchedSkills: llmTextList(20, 80).default([]),
+  gaps: llmTextList(20, 160).default([]),
+  note: llmText(600).default(""),
 });
 
 export const decisionTraceSchema = z.object({
-  cvFactsUsed: z.array(z.string().trim().min(1).max(200)).max(20).default([]),
-  jobRequirementsUsed: z
-    .array(z.string().trim().min(1).max(200))
-    .max(20)
-    .default([]),
-  languageNotesApplied: z
-    .array(z.string().trim().min(1).max(200))
-    .max(10)
-    .default([]),
-  rationaleId: z.string().trim().max(800).default(""),
+  cvFactsUsed: llmTextList(20, 200).default([]),
+  jobRequirementsUsed: llmTextList(20, 200).default([]),
+  languageNotesApplied: llmTextList(10, 200).default([]),
+  rationaleId: llmText(800).default(""),
 });
 
 /**
@@ -79,11 +72,12 @@ export const planGenerationSchema = z.object({
     .array(
       z.object({
         title: topicTitleSchema,
-        focus: z.string().trim().max(TOPIC_FOCUS_MAX).default(""),
+        focus: llmText(TOPIC_FOCUS_MAX).default(""),
       }),
     )
     .min(1, "Rencana harus berisi minimal 1 topik.")
-    .max(TOPIC_COUNT * 2, "Rencana terlalu banyak topik."),
+    // Kelebihan jumlah topik dipotong, bukan ditolak (EXEC-018).
+    .transform((topics) => topics.slice(0, TOPIC_COUNT * 2)),
   matchSummary: matchSummarySchema.default({
     level: "umum",
     matchedSkills: [],

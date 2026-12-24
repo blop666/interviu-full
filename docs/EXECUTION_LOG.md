@@ -1807,3 +1807,105 @@ Detail kontrak:
 4. **`API-AUTH-007` (Google OAuth)** tetap terblokir kredensial.
 5. Entri berikutnya: **EXEC-018**.
 
+
+---
+
+## EXEC-018 (25 Des 2026) - Perbaikan HTTP 500 Id Sesi Non-UUID, Pemotongan Retry LLM, dan Skema Keluaran Toleran
+
+### Status / Kondisi
+- **Pekerjaan:**
+  1. **Akar masalah HTTP 500 "Mulai Wawancara"** (dibuktikan langsung ke DB produksi, bukan dari dugaan): kolom `sessions.id` bertipe `uuid`. Id sesi berbentuk bebas - `stub-session-001` - yang dipakai FE sebagai fallback saat tidak ada sesi aktif, diteruskan apa adanya ke PostgreSQL. Query melempar `22P02 invalid input syntax for type uuid`, dan `handleError` menerjemahkannya jadi **HTTP 500**, bukan 404. Diuji langsung ke DB (dengan dan tanpa cast `::uuid`) - keduanya ditolak dengan error yang sama.
+     - **Perbaikan (2 lapis):**
+       - `lib/sessions/service.ts` (BARU) - `isValidSessionId(sessionId)` memakai `UUID_PATTERN` yang sudah ada di `lib/domain/document.ts`. Dijalankan **sebelum** query apa pun di `getOwnedSession`, `loadOwnedSessionWithTurn`, dan `maintainOwnedSession`. Id non-UUID -> `null` (artinya "tidak ditemukan"), tanpa menyentuh database.
+       - 9 route `app/api/sessions/[sessionId]/**` (BARU) - `route.ts` (DELETE), `briefing`, `plan`, `report`, `start`, `state`, `stop`, `turns/[turnNo]/answer`, `turns/[turnNo]/hint` - kini menjawab `fail("NOT_FOUND", "Sesi tidak ditemukan.")` untuk id non-UUID. Ini sesuai aturan proyek: sumber daya yang tidak ada (atau milik orang lain) = **404**, bukan 500.
+     - Skor, DTO, bentuk respons, dan kode status untuk kasus valid **tidak berubah** sama sekali.
+  2. **Akar masalah latensi "rancang profil" + "susun rencana"** - `lib/providers/llm/gateway.ts` `runStructuredJson` melakukan **3 percobaan**, tetapi budget waktunya tidak dibagi:
+     - `LLM_TOTAL_TIMEOUT_MS` = 50.000 ms, `LLM_TIMEOUT_MS` = 45.000 ms.
+     - Percobaan 1 (model primary) boleh memakai hampir seluruh budget -> percobaan 2 dan 3 hanya mendapat sisa **5 detik**. Bukti di produksi: pasangan baris `ai_runs` berstatus `PROVIDER_ERROR` selalu berjarak **tepat 5 detik** (12:50:52 -> 12:50:57, 12:52:06 -> 12:52:11, 16:12:50 -> 16:12:55). Artinya fallback **tidak pernah sempat berhasil**; retry hanya memperpanjang penantian pengguna.
+     - Percobaan 3 juga **tidak pernah berguna**: ia memakai model fallback **tanpa** instruksi perbaikan, padahal percobaan 2 sudah memakai model fallback **dengan** instruksi perbaikan.
+     - **Perbaikan:** 3 percobaan -> **2 percobaan** (primary tanpa perbaikan -> fallback dengan instruksi perbaikan), dan budget **dibagi rata**: percobaan pertama menyisakan `RESERVED_FINAL_ATTEMPT_MS` (20.000 ms) untuk percobaan kedua, dengan batas bawah `MIN_ATTEMPT_BUDGET_MS` (3.000 ms). Efeknya: rencana turun dari ~30 s (rata-rata model lama) + retry jadi **~13 s**, dan rencana LLM yang sebelumnya sering jatuh ke rencana cadangan kini berhasil dipakai.
+  3. **Akar masalah "SCHEMA_MISMATCH" yang memicu retry** - skema keluaran LLM memakai `.max()` keras. Satu kalimat yang sedikit terlalu panjang membuat **seluruh** keluaran ditolak, lalu gateway mencoba model lagi (latensi ~2x). Terukur di produksi: `decisionTrace.rationaleId` ( batas 800), `topics`, `suggestions`, `aspects`/`feedback`, `corrections[].suggestedFix`, `topPriorities[]`.
+     - **Perbaikan:** `lib/domain/llm-output.ts` (BARU) - `llmText(max)` dan `llmTextList(maxItems, maxLength)` memotong kelebihan **panjang** dan **jumlah**, bukan menolaknya. Digunakan di `lib/domain/plan.ts`, `lib/domain/evaluation.ts`, `lib/domain/interview.ts`, `lib/domain/career.ts`, dan `lib/report/builder.ts`.
+     - Skor aspek juga dinormalisasi di kode (`clampRawScore`): angka di luar 1..5 dijepit ke batas terdekat, string angka diubah jadi angka. **SKOR AKHIR tetap dihitung di kode** (`lib/scoring/`) - tidak ada skor yang berasal dari LLM. Nilai yang bukan angka sama sekali tetap ditolak (lebih baik satu percobaan ulang daripada menyimpan angka karangan).
+     - Koreksi tetap wajib **verifikasi kutipan** terhadap teks jawaban asli (`lib/verification/quote.ts`) - batas kutipan dilonggarkan ke 1.000 karakter (kolom DB bertipe `text`), bukan dihapus.
+  4. **Pilihan model utama** - agregat `ai_runs` 14 hari (terukur, bukan asumsi):
+
+     | Komponen | `gpt-6-luna` (rata-rata) | `gpt-6.1-terra` (rata-rata) |
+     |---|---|---|
+     | `generate-plan` | 30.486 ms (n=10 sukses) | **13.406 ms** (n=14 sukses) |
+     | `eval-language` | 15.235 ms (n=94) | **7.556 ms** (n=16) |
+     | `eval-content` | 6.663 ms (n=100) | **4.104 ms** (n=14) |
+     | `extract-profile` | 6.599 ms (n=29) | **3.542 ms** (n=4) |
+     | `generate-report` | 9.871 ms (n=6) | **6.220 ms** (n=2) |
+
+     `LLM_MODEL_PRIMARY` sekarang `gpt-6.1-terra`, `LLM_MODEL_FALLBACK` `gpt-6-luna` (default di `lib/env.ts` **dan** harus disamakan di dashboard Vercel). Nama env var tidak berubah.
+     - `LLM_MAX_OUTPUT_TOKENS` **wajib tetap kosong**. Diuji langsung ke penyedia: `max_completion_tokens = 2000` -> JSON terpotong (`Unterminated string`); `1200` -> JSON habis di dalam blok ``. Token penalaran ikut dihitung dalam batas tersebut.
+     - `LLM_REASONING_EFFORT` tetap `low`. Diuji `minimal` 24,4 s / `none` 22,5 s / `low` 17,3 s - token penalaran tetap 900-1.900, jadi latensi ekstra memang berasal dari model, bukan dari parameter ini.
+  5. **`maxDuration` route "rancang profil"** - `app/api/profile/extract/route.ts` sebelumnya **tidak punya** `maxDuration` (default Hobby Vercel 60 detik) padahal route ini memanggil LLM. Kini `maxDuration = 120`, sama dengan route LLM lain.
+  6. **Koneksi PostgreSQL yang terputus sepihak** - saat gate dijalankan, dua request gagal dengan `write CONNECTION_CLOSED aws-0-ap-southeast-2.pooler.supabase.com:6543` (`cause: read ECONNRESET`). Gejalanya persis seperti bug yang dilaporkan user: **HTTP 500** di tab Inspect, padahal data tidak bermasalah.
+     - **Penelusuran (bukan dugaan):**
+       - `pg_stat_activity` saat kejadian: 11 koneksi total, 9 di antaranya koneksi Supavisor yang menganggur - bukan masalah kuota koneksi.
+       - Probe idle 8 menit (query tiap 30 detik, `max: 5`): **0 reset** (t+30 s s.d. t+480 s). Probe idle 3 menit dengan `max: 1`: 0 reset. Jadi **bukan** idle timeout pooler yang bisa dikonfigurasi.
+       - Kesimpulan: koneksi diputus **sporadis** (reset TCP dari sisi pooler/jaringan), dan koneksi idle di pool bisa saja sudah mati ketika query berikutnya dikirim.
+     - **Perbaikan:** `lib/db/index.ts` - `createRetryableClient()` membungkus client postgres.js. Query yang gagal karena koneksi terputus (`CONNECTION_CLOSED`, `CONNECTION_DESTROYED`, `ECONNRESET`, `EPIPE`, `ETIMEDOUT`, `57P01`-`57P03`, termasuk di dalam rantai `cause`) dicoba ulang **satu kali** di koneksi baru. Semua query yang lewat `db` (Drizzle) dan `sql` (SQL mentah) memakai client ini.
+     - **Batas yang disengaja:** (a) hanya satu kali percobaan ulang; (b) galat data/validasi (mis. `23505`) **tidak** dicoba ulang; (c) query di dalam transaksi (`client.begin`) **tidak** dicoba ulang, karena di dalam transaksi perintah bisa saja sudah dieksekusi server - percobaan ulang berisiko menggandakan efek.
+- **Dampak:**
+  - Tombol "Mulai Wawancara" tidak lagi menghasilkan HTTP 500, dan sesi yang dibuat dari halaman `/practice` benar-benar punya rencana + pertanyaan pertama.
+  - Galat 500 akibat koneksi DB terputus tidak lagi merenggut request: query diulang sekali di koneksi baru.
+  - Latensi "rancang profil" (ekstraksi profil) terukur **5,9 detik** (sebelumnya 6,6 s rata-rata model lama, dan bisa jauh lebih lama bila retry terjadi); "susun rencana" terukur **12,0 detik** dengan `planSource = "llm"` (bukan rencana cadangan).
+  - Bentuk DTO, kontrak API, perhitungan skor, verifikasi kutipan, dan scoping `user_id` **tidak berubah** sama sekali.
+
+### Files Changed
+- `lib/domain/llm-output.ts` (BARU) - `llmText()` / `llmTextList()`: skema keluaran LLM yang memotong kelebihan panjang/jumlah alih-alih menolaknya.
+- `lib/domain/plan.ts` (DIUBAH) - `matchSummarySchema`, `decisionTraceSchema`, `planGenerationSchema`, `topicTitleSchema`, `topicFocusSchema` memakai helper toleran; jumlah topik dipotong ke 12.
+- `lib/domain/evaluation.ts` (DIUBAH) - `rawScore` dinormalisasi di kode (`clampRawScore`); `feedback`, `corrections[]` (jumlah dipotong ke 8) memakai helper toleran; konstanta baru `QUOTE_MAX` (1.000) dan `MAX_CORRECTIONS` (8).
+- `lib/domain/interview.ts` (DIUBAH) - `questionGenerationSchema`, `hintGenerationSchema` memakai helper toleran.
+- `lib/domain/career.ts` (DIUBAH) - `careerSuggestionOutputSchema` memakai helper toleran; jumlah saran dipotong.
+- `lib/report/builder.ts` (DIUBAH) - `reportGenerationSchema` memakai helper toleran (`summaryId`, `topPriorities`).
+- `lib/providers/llm/gateway.ts` (DIUBAH) - 3 percobaan -> 2 percobaan; budget dibagi rata (`RESERVED_FINAL_ATTEMPT_MS` = 20.000 ms, `MIN_ATTEMPT_BUDGET_MS` = 3.000 ms).
+- `lib/sessions/service.ts` (DIUBAH) - `isValidSessionId()` + guard di `getOwnedSession`, `loadOwnedSessionWithTurn`, `maintainOwnedSession`.
+- `lib/db/index.ts` (DIUBAH) - `isRetryableConnectionError()` + `createRetryableClient()`: query yang gagal karena koneksi terputus dicoba ulang satu kali. `db` (Drizzle) dan `sql` (SQL mentah) memakai client ini. Parser tanggal/waktu (EXEC-016) tetap utuh - snapshot/restore tetap jalan pada `options` client yang sama.
+- `lib/env.ts` (DIUBAH) - default `LLM_MODEL_PRIMARY` = `gpt-6.1-terra`, `LLM_MODEL_FALLBACK` = `gpt-6-luna`. Nama env var tidak berubah.
+- `app/api/sessions/[sessionId]/route.ts`, `.../briefing/route.ts`, `.../plan/route.ts`, `.../report/route.ts`, `.../start/route.ts`, `.../state/route.ts`, `.../stop/route.ts`, `.../turns/[turnNo]/answer/route.ts`, `.../turns/[turnNo]/hint/route.ts` (DIUBAH) - guard UUID -> 404 `NOT_FOUND`.
+- `app/api/profile/extract/route.ts` (DIUBAH) - `maxDuration = 120`.
+- `tests/llm-gateway.test.ts` (DIUBAH) - 2 percobaan (bukan 3) + test baru "menyisakan budget waktu untuk percobaan kedua".
+- `tests/session-guard.test.ts` (BARU) - 5 test: penjaga id sesi tidak menyentuh database untuk id non-UUID.
+- `tests/llm-output-tolerance.test.ts` (BARU) - 7 test: skema keluaran LLM toleran terhadap kelebihan panjang/jumlah, skor aspek dijepit, nilai non-angka tetap ditolak.
+- `tests/db-connection-retry.test.ts` (BARU) - 7 test: deteksi galat koneksi (termasuk rantai `cause`), percobaan ulang pada jalur `then` dan `.values()`, galat data tidak diulang, berhenti setelah satu percobaan, properti client lain diteruskan apa adanya.
+- `docs/00_TECH_STACK.md` (DIUBAH) - tabel env var LLM: urutan model baru + catatan `LLM_MAX_OUTPUT_TOKENS`.
+- `docs/03_RUNBOOK.md` (DIUBAH) - A 9.2 env var wajib (urutan model + `LLM_MAX_OUTPUT_TOKENS` kosong + catatan bukti); A 9.6 tabel batas serverless.
+
+### Acceptance Evidence
+- `npm run typecheck` -> **0 error**.
+- `npm run lint` -> **0 error, 0 warning**.
+- `npm run test` -> **253/253 hijau** (31 berkas; naik dari 232/28 karena 3 berkas test baru: penjaga id sesi, skema keluaran toleran, retry koneksi).
+- `npm run build` -> **exit 0**; 16 halaman statis + 39 route BE ter-register.
+- `npm run gate:batch2 -- --api-only` -> **25/25 gate hijau** (server produksi lokal `next start` di port 3100).
+- **Verifikasi 404 (bukan 500)** - probe langsung ke server dengan sesi autentik:
+
+  | Permintaan | Sebelum | Sesudah |
+  |---|---|---|
+  | `GET /api/sessions/stub-session-001/state` | 500 (`22P02`) | **404 `NOT_FOUND`** |
+  | `GET /api/sessions/stub-session-001/briefing` | 500 | **404 `NOT_FOUND`** |
+  | `GET /api/sessions/stub-session-001/report` | 500 | **404 `NOT_FOUND`** |
+  | `POST /api/sessions/stub-session-001/plan` | 500 | **404 `NOT_FOUND`** |
+  | `POST /api/sessions/stub-session-001/start` | 500 | **404 `NOT_FOUND`** |
+  | `POST /api/sessions/stub-session-001/stop` | 500 | **404 `NOT_FOUND`** |
+  | `POST /api/sessions/stub-session-001/turns/1/answer` | 500 | **404 `NOT_FOUND`** |
+
+- **Verifikasi tidak ada retry storm** - `ai_runs` 40 menit terakhir: **0 baris** berstatus `error` / `invalid_output`; semua request menghasilkan tepat 1 baris sukses. Bandingkan 3 jam terakhir sebelum perbaikan: `generate-plan` `gpt-6-luna` `PROVIDER_ERROR` (16:12:50) -> `gpt-6.1-terra` `PROVIDER_ERROR` (16:12:55) - **jarak tepat 5 detik**, signature kelaparan budget yang diperbaiki.
+- **Verifikasi latensi** (probe ke server produksi lokal, `gpt-6.1-terra`): ekstraksi profil **5,9 s** (`ai_runs` 3,5 s), susun rencana **12,0 s** dengan `planSource = "llm"` (`ai_runs` 9,3 s), mulai sesi **6,7 s**, rencana kedua pada sesi yang sama **409 `SESSION_STATE_INVALID` dalam 0,9 s** (rencana tidak dibangun ulang).
+- **Verifikasi `LLM_MAX_OUTPUT_TOKENS` kosong** - uji langsung ke penyedia: `2000` -> `Unterminated string`; `1200` -> JSON terpotong di dalam blok ``.
+- **Verifikasi pelindung koneksi terputus** - 7 test unit `tests/db-connection-retry.test.ts`: galat `CONNECTION_CLOSED` + `cause: ECONNRESET` dicoba ulang sekali di koneksi baru (jalur `then` dan `.values()`), galat data `23505` tidak diulang, retry berhenti setelah satu percobaan, properti client lain (`options`) diteruskan apa adanya.
+- **Verifikasi gate setelah pelindung koneksi** - `npm run gate:batch2 -- --api-only` -> **25/25 hijau** pada build final (sebelum pelindung ini, gate gagal di GATE 17 karena `write CONNECTION_CLOSED` membuat `POST /api/sessions` balas 500 sehingga id sesi jadi `undefined`).
+- **Investigasi koneksi terputus** - `pg_stat_activity`: 11 koneksi total (9 idle Supavisor), jadi bukan masalah kuota. Probe idle 8 menit (`max: 5`) dan probe idle 3 menit (`max: 1`): **0 reset** -> reset bersifat sporadis, bukan idle timeout yang bisa dikonfigurasi.
+- Grep seluruh repo: **0** sisa `[TIMING]`, `__mark`, `[dbg]`. Berkas sementara `.tmp-*.mjs` sudah dihapus.
+
+### Known Issues / Next Step
+1. **Env var di dashboard Vercel wajib disamakan**: `LLM_MODEL_PRIMARY=gpt-6.1-terra`, `LLM_MODEL_FALLBACK=gpt-6-luna`. Kalau tidak, produksi tetap memakai model lama yang lambat. `LLM_MAX_OUTPUT_TOKENS` **wajib dikosongkan**.
+2. **Deploy Vercel + smoke test di domain** masih harus dijalankan setelah merge: daftar -> unggah CV -> rancang profil -> susun rencana -> 6 giliran -> laporan, memakai domain yang sama karena cookie `interviu_session` host-only.
+3. **Halaman `/practice` kini memakai satu klik** (buat sesi -> masuk ruang -> FE menyusun rencana bila perlu). Alur lama (`/setup` -> `/understand` -> `/briefing`) tetap utuh dan tidak diubah.
+4. **`reasoning_effort` tidak volunteered** sebagai lever latensi - token penalaran tetap 900-1.900 pada semua nilai yang diuji. Lever yang tersisa: prompt lebih pendek atau model lain.
+5. **`API-AUTH-007` (Google OAuth)** tetap terblokir kredensial (`GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`).
+6. **Reset koneksi dari pooler masih bisa terjadi** (sporadis,akibat jaringan/pooler - bukan kode aplikasi). Sekarang hanya costing satu percobaan ulang. Bila masih ada 500 di produksi, cek log server untuk `CONNECTION_CLOSED` dan consider `max_lifetime` yang lebih pendek di `lib/db/index.ts`.
+7. Entri berikutnya: **EXEC-019**.

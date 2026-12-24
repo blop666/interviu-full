@@ -133,11 +133,137 @@ function buildConnectionOptions(url: string): postgres.Options {
   return options;
 }
 
+/**
+ * Kode galat yang menandakan koneksi ke PostgreSQL terputus.
+ *
+ * `CONNECTION_CLOSED` + `CONNECTION_DESTROYED` berasal dari postgres.js
+ * sendiri. Sisanya berasal dari socket (`ECONNRESET`, `EPIPE`, ...).
+ * `57P01`/`57P02`/`57P03` adalah kode PostgreSQL untuk
+ * `admin_shutdown` / `crash_shutdown` / `cannot_connect_now` - koneksi
+ * diputus oleh server, bukan oleh kode aplikasi.
+ */
+const RETRYABLE_CONNECTION_CODES = new Set([
+  "CONNECTION_CLOSED",
+  "CONNECTION_DESTROYED",
+  "ECONNRESET",
+  "ECONNREFUSED",
+  "EPIPE",
+  "ETIMEDOUT",
+  "57P01",
+  "57P02",
+  "57P03",
+]);
+
+/**
+ * Deteksi galat koneksi yang layak dicoba ulang.
+ *
+ * postgres.js membungkus galat socket di dalam `cause`, jadi rantai
+ * `error` -> `error.cause` -> `error.cause.cause` ikut diperiksa.
+ *
+ * Galat dari server (mis. `23505` unique violation) TIDAK termasuk:
+ * mencobanya lagi hanya mengulang kesalahan yang sama.
+ */
+export function isRetryableConnectionError(error: unknown): boolean {
+  const seen = new Set<unknown>();
+  let current: unknown = error;
+
+  while (current && typeof current === "object" && !seen.has(current)) {
+    seen.add(current);
+
+    const { code, errno } = current as { code?: unknown; errno?: unknown };
+    if (typeof code === "string" && RETRYABLE_CONNECTION_CODES.has(code)) {
+      return true;
+    }
+    if (typeof errno === "string" && RETRYABLE_CONNECTION_CODES.has(errno)) {
+      return true;
+    }
+
+    current = (current as { cause?: unknown }).cause;
+  }
+
+  return false;
+}
+
+/** Bentuk minimal hasil `client.unsafe(...)` milik postgres.js. */
+type PendingQueryLike = {
+  then: (
+    onFulfilled?: (value: unknown) => unknown,
+    onRejected?: (reason: unknown) => unknown,
+  ) => Promise<unknown>;
+  catch: (onRejected?: (reason: unknown) => unknown) => Promise<unknown>;
+  finally: (onFinally?: () => void) => Promise<unknown>;
+  values: () => Promise<unknown>;
+};
+
+/**
+ * Bungkus client postgres.js supaya query yang gagal karena koneksi
+ * terputus dicoba ulang SATU kali.
+ *
+ * Kenapa perlu: Supavisor (pooler transaksi Supabase) sesekali memutus
+ * koneksi yang menganggur. Koneksi idle di pool bisa saja sudah mati
+ * ketika query berikutnya dikirim, sehingga postgres.js gagal saat
+ * menulis dengan `CONNECTION_CLOSED` (cause `read ECONNRESET`) - request
+ * jadi HTTP 500 padahal tidak ada masalah pada data.
+ *
+ * Batasan yang disengaja:
+ * - hanya satu kali percobaan ulang;
+ * - hanya galat koneksi (bukan galat data atau validasi);
+ * - transaksi (`client.begin`) TIDAK dicoba ulang. Di dalam transaksi,
+ *   client yang dipakai adalah koneksi khusus transaksi, jadi pelindung
+ *   ini tidak ikut aktif. Itu benar: percobaan ulang di dalam transaksi
+ *   berisiko menjalankan ulang perintah yang sebenarnya sudah dieksekusi.
+ */
+export function createRetryableClient(client: SqlClient): SqlClient {
+  const rawUnsafe = client.unsafe.bind(client) as unknown as (
+    query: string,
+    params?: unknown,
+    options?: unknown,
+  ) => PendingQueryLike;
+
+  const runWithRetry = async <T>(fn: () => Promise<T>): Promise<T> => {
+    try {
+      return await fn();
+    } catch (error) {
+      if (!isRetryableConnectionError(error)) throw error;
+      return await fn();
+    }
+  };
+
+  const unsafe = ((query: string, params?: unknown, options?: unknown) => {
+    const create = (): PendingQueryLike =>
+      Array.isArray(params) ? rawUnsafe(query, params, options) : rawUnsafe(query);
+
+    const run = (): Promise<unknown> =>
+      runWithRetry(() => Promise.resolve(create()));
+
+    return {
+      then: (
+        onFulfilled?: (value: unknown) => unknown,
+        onRejected?: (reason: unknown) => unknown,
+      ) => run().then(onFulfilled, onRejected),
+      catch: (onRejected?: (reason: unknown) => unknown) =>
+        run().catch(onRejected),
+      finally: (onFinally?: () => void) => run().finally(onFinally),
+      values: () => runWithRetry(() => Promise.resolve(create().values())),
+    } as PendingQueryLike;
+  }) as unknown as SqlClient["unsafe"];
+
+  return new Proxy(client, {
+    get(target, prop) {
+      if (prop === "unsafe") return unsafe;
+
+      const value = Reflect.get(target, prop);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  }) as SqlClient;
+}
+
 const globalForDb = globalThis as unknown as {
   __interviuSql?: SqlClient;
 };
 
 let sqlInstance: SqlClient | null = null;
+let retryableInstance: SqlClient | null = null;
 let dbInstance: PostgresJsDatabase<typeof schema> | null = null;
 
 /**
@@ -173,9 +299,22 @@ function getSql(): SqlClient {
   return client;
 }
 
+/**
+ * Client postgres dengan pelindung koneksi terputus.
+ *
+ * Semua query yang lewat `db` (Drizzle) dan `sql` (SQL mentah) memakai
+ * client ini, sehingga keduanya aman dari connection reset sepihak.
+ */
+function getRetryableSql(): SqlClient {
+  if (retryableInstance) return retryableInstance;
+
+  retryableInstance = createRetryableClient(getSql());
+  return retryableInstance;
+}
+
 function getDb(): PostgresJsDatabase<typeof schema> {
   if (!dbInstance) {
-    dbInstance = createDrizzleClient(getSql());
+    dbInstance = createDrizzleClient(getRetryableSql());
   }
   return dbInstance;
 }
@@ -212,8 +351,8 @@ export const db: PostgresJsDatabase<typeof schema> = new Proxy(
  * `sql.unsafe(...)` tetap bisa dipakai tanpa eagerly membuat koneksi.
  */
 export const sql: SqlClient = new Proxy({} as SqlClient, {
-  get(_target, prop, receiver) {
-    return Reflect.get(getSql(), prop, receiver);
+  get(_target, prop) {
+    return Reflect.get(getRetryableSql(), prop);
   },
   has(_target, prop) {
     return Reflect.has(getSql(), prop);

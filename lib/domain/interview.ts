@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { llmText, llmTextList } from "@/lib/domain/llm-output";
 import type { DeliveryTone } from "@/types/interview";
 
 export const TOTAL_TURNS = 6;
@@ -8,6 +9,8 @@ export const ANSWER_TEXT_MAX = 4000;
 export const SHORT_ANSWER_THRESHOLD = 80;
 export const QUESTION_TEXT_MAX = 600;
 export const DECISION_NOTE_MAX = 500;
+export const HINT_BULLET_MAX = 6;
+export const HINT_FACT_MAX = 8;
 
 export const DELIVERY_TONES = [
   "warm",
@@ -56,17 +59,15 @@ export type SubmitAnswerInput = z.infer<typeof submitAnswerSchema>;
 
 /** Skema keluaran LLM untuk satu pertanyaan interviewer. */
 export const questionGenerationSchema = z.object({
-  questionText: z
-    .string()
-    .trim()
-    .min(1, "Pertanyaan wajib diisi.")
-    .max(QUESTION_TEXT_MAX),
-  tone: z.string().trim().max(30).default("neutral"),
-  decisionNote: z
-    .string()
-    .trim()
-    .min(1, "Catatan keputusan wajib diisi.")
-    .max(DECISION_NOTE_MAX),
+  questionText: llmText(QUESTION_TEXT_MAX, {
+    min: 1,
+    message: "Pertanyaan wajib diisi.",
+  }),
+  tone: llmText(30).default("neutral"),
+  decisionNote: llmText(DECISION_NOTE_MAX, {
+    min: 1,
+    message: "Catatan keputusan wajib diisi.",
+  }),
   isFollowUp: z.boolean().default(false),
 });
 
@@ -74,11 +75,11 @@ export type QuestionGeneration = z.infer<typeof questionGenerationSchema>;
 
 /** Skema keluaran LLM untuk kerangka jawaban (mode latihan). */
 export const hintGenerationSchema = z.object({
-  bulletPoints: z
-    .array(z.string().trim().min(1).max(240))
-    .min(1, "Kerangka jawaban tidak boleh kosong.")
-    .max(6),
-  basedOnFacts: z.array(z.string().trim().min(1).max(240)).max(8).default([]),
+  bulletPoints: llmTextList(HINT_BULLET_MAX, 240, {
+    min: 1,
+    message: "Kerangka jawaban tidak boleh kosong.",
+  }),
+  basedOnFacts: llmTextList(HINT_FACT_MAX, 240).default([]),
 });
 
 export type HintGeneration = z.infer<typeof hintGenerationSchema>;

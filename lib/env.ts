@@ -37,8 +37,18 @@ const serverEnvSchema = z.object({
     .url("harus berupa URL absolut")
     .default("https://cgapi.aerolink.lat/v1"),
   LLM_API_KEY: z.string().min(1, "wajib diisi"),
-  LLM_MODEL_PRIMARY: z.string().min(1).default("gpt-6-luna"),
-  LLM_MODEL_FALLBACK: z.string().min(1).default("gpt-6.1-terra"),
+  /**
+   * Model utama.
+   *
+   * `gpt-6.1-terra` dipilih sebagai default karena pada data `ai_runs`
+   * produksi model ini ~2x lebih cepat dari `gpt-6-luna` untuk beban yang
+   * sama (rencana 15 detik vs 30 detik rata-rata) - dan kecepatan itu
+   * yang dirasakan pengguna saat menyusun rencana (EXEC-018).
+   *
+   * Env di platform deploy HARUS ikut diubah agar sama dengan default ini.
+   */
+  LLM_MODEL_PRIMARY: z.string().min(1).default("gpt-6.1-terra"),
+  LLM_MODEL_FALLBACK: z.string().min(1).default("gpt-6-luna"),
   LLM_PROVIDER_MODE: z.enum(["live", "stub"]).default("live"),
   LLM_TIMEOUT_MS: z.coerce
     .number()

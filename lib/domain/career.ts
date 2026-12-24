@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { uuidSchema } from "@/lib/domain/document";
+import { llmText, llmTextList } from "@/lib/domain/llm-output";
 import { sanitizeIndonesianText } from "@/lib/llm/sanitize";
 import type { CareerSuggestionItem, CareerTargetLang } from "@/types/career";
 
@@ -24,33 +25,30 @@ export const careerSuggestionsRequestSchema = z.object({
 });
 
 export const careerSuggestionOutputSchema = z.object({
-  roleTitle: z
-    .string()
-    .trim()
-    .min(2, "Nama posisi terlalu pendek.")
-    .max(120, "Nama posisi terlalu panjang."),
-  rationale: z
-    .string()
-    .trim()
-    .min(1, "Alasan wajib diisi.")
-    .max(800, "Alasan terlalu panjang."),
-  matchedFacts: z
-    .array(z.string().trim().min(1).max(160))
-    .min(1, "Setiap saran harus merujuk minimal satu fakta CV.")
-    .max(10),
+  roleTitle: llmText(120, {
+    min: 2,
+    message: "Nama posisi terlalu pendek.",
+  }),
+  rationale: llmText(800, {
+    min: 1,
+    message: "Alasan wajib diisi.",
+  }),
+  matchedFacts: llmTextList(10, 160, {
+    min: 1,
+    message: "Setiap saran harus merujuk minimal satu fakta CV.",
+  }),
   suggestedTargetLang: z.enum(["en-US", "de-DE", "ja-JP"]).optional(),
-  sampleJobSummary: z
-    .string()
-    .trim()
-    .min(
-      MIN_SAMPLE_JOB_SUMMARY,
-      `Ringkasan lowongan minimal ${MIN_SAMPLE_JOB_SUMMARY} karakter.`,
-    )
-    .max(MAX_SAMPLE_JOB_SUMMARY, "Ringkasan lowongan terlalu panjang."),
+  sampleJobSummary: llmText(MAX_SAMPLE_JOB_SUMMARY, {
+    min: MIN_SAMPLE_JOB_SUMMARY,
+    message: `Ringkasan lowongan minimal ${MIN_SAMPLE_JOB_SUMMARY} karakter.`,
+  }),
 });
 
 export const careerSuggestionsOutputSchema = z.object({
-  suggestions: z.array(careerSuggestionOutputSchema).min(1).max(6),
+  suggestions: z
+    .array(careerSuggestionOutputSchema)
+    .min(1, "Minimal satu saran karier.")
+    .transform((suggestions) => suggestions.slice(0, MAX_CAREER_SUGGESTIONS * 2)),
 });
 
 export type CareerSuggestionDraft = z.infer<

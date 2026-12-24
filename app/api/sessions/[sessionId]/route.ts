@@ -5,6 +5,7 @@ import { requireAuth } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { documents, jobPostings, sessions } from "@/lib/db/schema";
 import { fail, handleError, newRequestId, ok } from "@/lib/http";
+import { isValidSessionId } from "@/lib/sessions/service";
 import type { DeleteResponse } from "@/types/api";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +31,10 @@ export async function DELETE(
   try {
     const user = await requireAuth();
     const { sessionId } = await context.params;
+
+    if (!isValidSessionId(sessionId)) {
+      return fail("NOT_FOUND", "Sesi tidak ditemukan.", { requestId });
+    }
 
     const owned = await db
       .select({ id: sessions.id, status: sessions.status })

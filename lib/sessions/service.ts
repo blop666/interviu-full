@@ -3,6 +3,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { db, sql } from "@/lib/db";
 import { answers, evaluations, sessions, turns } from "@/lib/db/schema";
 import { toTimestamp } from "@/lib/db/timestamp";
+import { UUID_PATTERN } from "@/lib/domain/document";
 import { ABANDON_IDLE_MINUTES } from "@/lib/sessions/abandon";
 import type {
   AnswerSummaryDTO,
@@ -22,6 +23,19 @@ export type SessionRow = typeof sessions.$inferSelect;
 export type TurnRow = typeof turns.$inferSelect;
 export type AnswerRow = typeof answers.$inferSelect;
 export type EvaluationRow = typeof evaluations.$inferSelect;
+
+/**
+ * Id sesi harus berupa UUID.
+ *
+ * Tanpa pemeriksaan ini, id berbentuk bebas (mis. `stub-session-001`)
+ * diteruskan ke PostgreSQL dan membuat query melempar
+ * `22P02 invalid input syntax for type uuid` - yang berubah jadi HTTP 500
+ * di router Next.js, bukan 404. Aturan proyek: sumber daya yang tidak ada
+ * (atau milik orang lain) harus balas **404**, bukan 500 (EXEC-018).
+ */
+export function isValidSessionId(sessionId: string): boolean {
+  return UUID_PATTERN.test(sessionId);
+}
 
 /* ------------------------------------------------------------------ *
  * Query gabungan (satu statement = satu round-trip)                   *
@@ -284,6 +298,8 @@ export async function getOwnedSession(
   sessionId: string,
   userId: string,
 ): Promise<SessionRow | null> {
+  if (!isValidSessionId(sessionId)) return null;
+
   const rows = await db
     .select()
     .from(sessions)
@@ -488,6 +504,8 @@ export async function loadOwnedSessionWithTurn(
   userId: string,
   turnNumber: number,
 ): Promise<{ session: SessionRow; turn: TurnRow | null } | null> {
+  if (!isValidSessionId(sessionId)) return null;
+
   const rows = await sql.unsafe<RawSessionTurn[]>(SQL_SESSION_TURN, [
     sessionId,
     turnNumber,
@@ -580,6 +598,8 @@ export async function maintainOwnedSession(
   sessionId: string,
   userId: string,
 ): Promise<SessionRow | null> {
+  if (!isValidSessionId(sessionId)) return null;
+
   const rows = await sql.unsafe<RawSessionTurn[]>(SQL_MAINTAIN_SESSION, [
     sessionId,
     userId,

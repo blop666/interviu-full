@@ -162,13 +162,13 @@ Hanya di server; `.env.example` berisi nama tanpa nilai.
 |---|---|---|
 | `LLM_BASE_URL` | `https://cgapi.aerolink.lat/v1` | Base URL penyedia OpenAI-compatible (aerolink) |
 | `LLM_API_KEY` | — (wajib) | API key aerolink |
-| `LLM_MODEL_PRIMARY` | `gpt-6-luna` | Model utama |
-| `LLM_MODEL_FALLBACK` | `gpt-6.1-terra` | Model cadangan bila model utama gagal |
+| `LLM_MODEL_PRIMARY` | `gpt-6.1-terra` | Model utama. **EXEC-018** — ditukar dengan `gpt-6-luna`: pada data `ai_runs` 14 hari, `gpt-6.1-terra` ~2x lebih cepat untuk beban yang sama (rencana 13,4 s vs 30,5 s rata-rata; ekstraksi profil 3,5 s vs 6,6 s) |
+| `LLM_MODEL_FALLBACK` | `gpt-6-luna` | Model cadangan bila model utama gagal. **EXEC-018** — posisinya ditukar dengan `gpt-6.1-terra` |
 | `LLM_PROVIDER_MODE` | `live` | `live` = memanggil penyedia; `stub` =answered deterministik untuk test (**tidak** menulis ke `ai_runs`) |
 | `LLM_TIMEOUT_MS` | `45000` | Batas waktu satu panggilan LLM (1.000–300.000). **Tambahan Batch 2** — dinaikkan dari 20.000 karena model penalaran butuh lebih lama |
-| `LLM_TOTAL_TIMEOUT_MS` | `50000` | Batas total waktu lintas seluruh percobaan LLM (3.000–300.000) agar aman di bawah `maxDuration = 60` pada route Next.js serverless |
+| `LLM_TOTAL_TIMEOUT_MS` | `50000` | Batas total waktu lintas seluruh percobaan LLM (3.000–300.000) agar aman di bawah `maxDuration = 120` pada route Next.js serverless. **EXEC-018** — dibagi rata ke 2 percobaan (primary 30 s + fallback 20 s), bukan 45 s + 5 s |
 | `LLM_REASONING_EFFORT` | `low` | Tingkat penalaran (`minimal` / `low` / `medium` / `high`). **Tambahan Batch 2** — `low` memangkas latensi 57 s -> 10–16 s |
-| `LLM_MAX_OUTPUT_TOKENS` | *(kosong)* | Batas token keluaran; **hanya dikirim** bila diisi (beberapa model menolak parameter ini) |
+| `LLM_MAX_OUTPUT_TOKENS` | *(kosong)* | Batas token keluaran; **hanya dikirim** bila diisi (beberapa model menolak parameter ini). **EXEC-018** — WAJIB tetap kosong: diuji `2000` -> JSON terpotong (`Unterminated string`), `1200` -> JSON habis di dalam blok ``. Token penalaran ikut dihitung |
 
 ### 4.3 Suara (dipakai Batch 3)
 

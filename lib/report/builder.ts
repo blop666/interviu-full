@@ -11,6 +11,7 @@ import {
   reports,
   turns,
 } from "@/lib/db/schema";
+import { llmText, llmTextList } from "@/lib/domain/llm-output";
 import { toEvaluationDto } from "@/lib/evaluation/dto";
 import { HttpError } from "@/lib/http";
 import {
@@ -197,16 +198,14 @@ export function toTurnReviews(bundles: TurnBundle[]): TurnReviewDTO[] {
 }
 
 const reportGenerationSchema = z.object({
-  summaryId: z
-    .string()
-    .trim()
-    .min(1, "Ringkasan laporan wajib diisi.")
-    .max(600),
-  topPriorities: z
-    .array(z.string().trim().min(1).max(240))
-    .min(1, "Minimal satu prioritas perbaikan.")
-    .max(5)
-    .default([]),
+  summaryId: llmText(600, {
+    min: 1,
+    message: "Ringkasan laporan wajib diisi.",
+  }),
+  topPriorities: llmTextList(5, 240, {
+    min: 1,
+    message: "Minimal satu prioritas perbaikan.",
+  }).default([]),
 });
 
 type ReportRow = typeof reports.$inferSelect;

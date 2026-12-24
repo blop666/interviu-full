@@ -2,7 +2,11 @@ import { requireAuth } from "@/lib/auth/session";
 import { turnNumberSchema } from "@/lib/domain/interview";
 import { fail, handleError, newRequestId, ok } from "@/lib/http";
 import { buildHint } from "@/lib/sessions/hint-service";
-import { findTurn, getOwnedSession } from "@/lib/sessions/service";
+import {
+  findTurn,
+  getOwnedSession,
+  isValidSessionId,
+} from "@/lib/sessions/service";
 import type { TargetLang } from "@/types/plan";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +23,10 @@ export async function POST(
     const user = await requireAuth({ requireConsent: true });
     const { sessionId, turnNo: rawTurnNo } = await context.params;
     const turnNo = turnNumberSchema.parse(rawTurnNo);
+
+    if (!isValidSessionId(sessionId)) {
+      return fail("NOT_FOUND", "Sesi tidak ditemukan.", { requestId });
+    }
 
     const session = await getOwnedSession(sessionId, user.id);
     if (!session) {

@@ -9,7 +9,7 @@ import {
   generateSessionPlan,
   toSessionPlanDto,
 } from "@/lib/sessions/plan-service";
-import { getOwnedSession } from "@/lib/sessions/service";
+import { getOwnedSession, isValidSessionId } from "@/lib/sessions/service";
 import type {
   InterviewLevel,
   SessionMode,
@@ -37,6 +37,10 @@ export async function POST(
     const user = await requireAuth({ requireConsent: true });
     const { sessionId } = await context.params;
     const body = await parseJsonBody(request, generatePlanSchema);
+
+    if (!isValidSessionId(sessionId)) {
+      return fail("NOT_FOUND", "Sesi tidak ditemukan.", { requestId });
+    }
 
     const session = await getOwnedSession(sessionId, user.id);
     if (!session) {

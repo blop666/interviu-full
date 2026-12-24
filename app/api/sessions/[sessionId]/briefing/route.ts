@@ -1,7 +1,7 @@
 import { requireAuth } from "@/lib/auth/session";
 import { fail, handleError, newRequestId, ok } from "@/lib/http";
 import { toBriefingDto } from "@/lib/sessions/plan-service";
-import { getOwnedSession } from "@/lib/sessions/service";
+import { getOwnedSession, isValidSessionId } from "@/lib/sessions/service";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -15,6 +15,10 @@ export async function GET(
   try {
     const user = await requireAuth();
     const { sessionId } = await context.params;
+
+    if (!isValidSessionId(sessionId)) {
+      return fail("NOT_FOUND", "Sesi tidak ditemukan.", { requestId });
+    }
 
     const session = await getOwnedSession(sessionId, user.id);
     if (!session) {

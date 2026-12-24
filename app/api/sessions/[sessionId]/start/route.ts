@@ -12,6 +12,7 @@ import {
 import {
   buildInterviewState,
   getOwnedSession,
+  isValidSessionId,
 } from "@/lib/sessions/service";
 import type { InterviewLevel, TargetLang } from "@/types/plan";
 
@@ -34,6 +35,10 @@ export async function POST(
   try {
     const user = await requireAuth({ requireConsent: true });
     const { sessionId } = await context.params;
+
+    if (!isValidSessionId(sessionId)) {
+      return fail("NOT_FOUND", "Sesi tidak ditemukan.", { requestId });
+    }
 
     const session = await getOwnedSession(sessionId, user.id);
     if (!session) {

@@ -4,6 +4,7 @@ import { ensureSessionProgress } from "@/lib/sessions/advance";
 import {
   loadTurnsWithAnswers,
   maintainOwnedSession,
+  isValidSessionId,
   toInterviewState,
 } from "@/lib/sessions/service";
 
@@ -20,6 +21,10 @@ export async function GET(
   try {
     const user = await requireAuth();
     const { sessionId } = await context.params;
+
+    if (!isValidSessionId(sessionId)) {
+      return fail("NOT_FOUND", "Sesi tidak ditemukan.", { requestId });
+    }
 
     // Lazy check `abandoned` (sesi idle > 2 jam) + touch `last_activity_at`
     // + baca sesi, semuanya dalam SATU query. Endpoint ini dipanggil FE

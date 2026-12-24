@@ -44,6 +44,21 @@ export type StructuredRunOptions<T> = {
 
 const EMPTY_OUTPUT = "EMPTY_OUTPUT";
 
+/**
+ * Sisa budget minimum yang wajib disisakan untuk percobaan terakhir.
+ *
+ * Sebelumnya percobaan pertama boleh memakai hampir seluruh
+ * `LLM_TOTAL_TIMEOUT_MS`, sehingga percobaan kedua hanya mendapat sisa
+ * beberapa detik dan PASTI gagal. Bukti di produksi: pasangan baris
+ * `ai_runs` berstatus `PROVIDER_ERROR` selalu berjarak tepat 5 detik
+ * (50.000 - 45.000), artinya fallback tidak pernah sempat berhasil
+ * (EXEC-018).
+ */
+const RESERVED_FINAL_ATTEMPT_MS = 20_000;
+
+/** Batas bawah sisa budget sebelum percobaan berikutnya dibuang. */
+const MIN_ATTEMPT_BUDGET_MS = 3_000;
+
 async function callProvider(
   model: string,
   options: LLMCallOptions,
@@ -91,8 +106,18 @@ async function logAiRun(params: {
  * Gerbang satu pintu ke LLM (BR-OPS-004).
  *
  * Urutan: cek DEMO_ONLY -> cek kuota AI -> percobaan 1 (model primary) ->
- * percobaan 2 (model fallback, lebih besar + instruksi perbaikan) ->
- * bila keduanya gagal: EVALUATION_INVALID_OUTPUT.
+ * percobaan 2 (model fallback + instruksi perbaikan) -> bila keduanya
+ * gagal: EVALUATION_INVALID_OUTPUT.
+ *
+ * Dua percobaan, bukan tiga (EXEC-018). Percobaan ketiga pernah memakai
+ * model fallback TANPA instruksi perbaikan - padahal percobaan kedua
+ * sudah memakai model fallback DENGAN instruksi perbaikan, sehingga
+ * percobaan ketiga hanya mengulang permintaan yang hampir pasti gagal
+ * dan hanya memperpanjang penantian pengguna.
+ *
+ * Budget waktu dibagi rata: percobaan pertama menyisakan
+ * `RESERVED_FINAL_ATTEMPT_MS` untuk percobaan kedua supaya model
+ * fallback selalu punya kesempatan yang nyata.
  *
  * Setiap percobaan menulis satu baris `ai_runs` (metadata saja).
  */
@@ -113,7 +138,6 @@ export async function runStructuredJson<T>(
   const attempts: Array<{ model: string; repair: boolean }> = [
     { model: env.LLM_MODEL_PRIMARY, repair: false },
     { model: env.LLM_MODEL_FALLBACK, repair: true },
-    { model: env.LLM_MODEL_FALLBACK, repair: false },
   ];
 
   const overallStartedAt = Date.now();
@@ -121,7 +145,7 @@ export async function runStructuredJson<T>(
   for (const attempt of attempts) {
     const elapsed = Date.now() - overallStartedAt;
     const remainingMs = env.LLM_TOTAL_TIMEOUT_MS - elapsed;
-    if (remainingMs < 3000) {
+    if (remainingMs < MIN_ATTEMPT_BUDGET_MS) {
       console.warn("[interviu] budget waktu LLM habis sebelum attempt berikutnya", {
         component: options.component,
         model: attempt.model,
@@ -131,7 +155,19 @@ export async function runStructuredJson<T>(
       break;
     }
 
-    const attemptTimeoutMs = Math.min(env.LLM_TIMEOUT_MS, remainingMs);
+    // Percobaan terakhir boleh memakai seluruh sisa budget; percobaan
+    // sebelumnya wajib menyisakan waktu untuk percobaan terakhir.
+    const isFinalAttempt = attempt === attempts[attempts.length - 1];
+    const reservedMs = isFinalAttempt
+      ? 0
+      : Math.min(
+          RESERVED_FINAL_ATTEMPT_MS,
+          Math.max(0, remainingMs - MIN_ATTEMPT_BUDGET_MS),
+        );
+    const attemptTimeoutMs = Math.max(
+      MIN_ATTEMPT_BUDGET_MS,
+      Math.min(env.LLM_TIMEOUT_MS, remainingMs - reservedMs),
+    );
 
     const messages: LLMMessage[] = [
       { role: "system", content: options.system },
