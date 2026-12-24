@@ -82,8 +82,8 @@ Client (POST /api/speech/transcribe)
 ### VR-SPCH-001: Upload Audio Jawaban (`/api/speech/transcribe`)
 - Format audio yang diizinkan: `audio/webm` (disarankan `codecs=opus`), `audio/ogg`, `audio/wav`, `audio/mp4` (maks **4 MB**, `4_194_304` bytes).
 - `targetLang`: `'en-US' | 'de-DE' | 'ja-JP'`.
-- `sessionId`: UUID milik `authorizedUserId`.
-- `turnNo`: integer `1..6`.
+- `sessionId`: UUID milik `authorizedUserId` (opsional bila pengujian suara mandiri di luar giliran wawancara).
+- `turnNo`: integer `1..6` (wajib bila `sessionId` disertakan).
 - Audio melebihi 4 MB → `413 PAYLOAD_TOO_LARGE` dengan pesan yang menyarankan mode teks.
 
 ### VR-SPCH-002: Request TTS (`/api/speech/tts`)

@@ -166,6 +166,7 @@ Hanya di server; `.env.example` berisi nama tanpa nilai.
 | `LLM_MODEL_FALLBACK` | `gpt-6.1-terra` | Model cadangan bila model utama gagal |
 | `LLM_PROVIDER_MODE` | `live` | `live` = memanggil penyedia; `stub` =answered deterministik untuk test (**tidak** menulis ke `ai_runs`) |
 | `LLM_TIMEOUT_MS` | `45000` | Batas waktu satu panggilan LLM (1.000–300.000). **Tambahan Batch 2** — dinaikkan dari 20.000 karena model penalaran butuh lebih lama |
+| `LLM_TOTAL_TIMEOUT_MS` | `50000` | Batas total waktu lintas seluruh percobaan LLM (3.000–300.000) agar aman di bawah `maxDuration = 60` pada route Next.js serverless |
 | `LLM_REASONING_EFFORT` | `low` | Tingkat penalaran (`minimal` / `low` / `medium` / `high`). **Tambahan Batch 2** — `low` memangkas latensi 57 s -> 10–16 s |
 | `LLM_MAX_OUTPUT_TOKENS` | *(kosong)* | Batas token keluaran; **hanya dikirim** bila diisi (beberapa model menolak parameter ini) |
 

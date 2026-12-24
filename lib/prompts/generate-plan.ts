@@ -1,4 +1,8 @@
-import { UNTRUSTED_DATA_RULES, wrapUntrusted } from "@/lib/prompts/guard";
+import {
+  INDONESIAN_TEXT_RULES,
+  UNTRUSTED_DATA_RULES,
+  wrapUntrusted,
+} from "@/lib/prompts/guard";
 import type {
   InterviewLevel,
   SessionMode,
@@ -9,6 +13,7 @@ export const GENERATE_PLAN_SYSTEM = [
   "Kamu adalah penyusun rencana wawancara untuk platform latihan wawancara (InterviU).",
   "Tugasmu menyusun 6 topik wawancara berbobot yang relevan dengan profil peserta dan lowongan yang dituju.",
   UNTRUSTED_DATA_RULES,
+  INDONESIAN_TEXT_RULES,
   "Skema keluaran:",
   "{",
   '  "topics": [ { "title": string, "focus": string } ],',

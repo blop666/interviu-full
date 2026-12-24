@@ -138,6 +138,16 @@ GATE_BASE=http://localhost:3100 npm run gate:batch4
 
 # Versi ringkas: hanya 23 gate API
 GATE_BASE=http://localhost:3100 npm run gate:batch4 -- --api-only
+
+# Gate Verifikasi Sandbox Juri Demo (API-AUTH-003)
+GATE_BASE=http://localhost:3100 npm run gate:demo
+
+# Gate Kualitas Evaluasi AI Golden Set (en-US, de-DE, ja-JP)
+npm run gate:golden-set
+npm run gate:golden-set -- --lang=de-DE
+
+# Pre-flight suara dengan pemutaran audio otomatis di speaker
+npm run speech:smoke -- --play
 ```
 
 ### Aturan menjalankan gate

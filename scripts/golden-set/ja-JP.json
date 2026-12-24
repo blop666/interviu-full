@@ -1,0 +1,125 @@
+[
+  {
+    "id": "ja-01-strong-keigo",
+    "topicTitle": "自己紹介と志望動機",
+    "questionText": "簡単に自己紹介と、弊社を志望した理由を教えていただけますか。",
+    "answerText": "インドネシアのバンドン工科専門学校を卒業いたしました、リズキと申します。学生時代はWeb開発を中心に学び、チームで在庫管理システムを構築いたしました。御社のグローバルな開発環境に強く惹かれ、培った技術で貢献したく応募いたしました。本日はどうぞよろしくお願いいたします。",
+    "expected": {
+      "minContentScore": 70,
+      "minLanguageScore": 70,
+      "expectedClean": true,
+      "plantedErrors": []
+    }
+  },
+  {
+    "id": "ja-02-ore-casual",
+    "topicTitle": "長所と短所",
+    "questionText": "ご自身の長所と、それを仕事でどう活かせるかを教えてください。",
+    "answerText": "俺の長所は新しい技術を早く覚えることです。先生が私を褒めてくれました。御社の先輩たちに技術を教えてあげる自信があります。",
+    "expected": {
+      "minContentScore": 50,
+      "expectedClean": false,
+      "plantedErrors": [
+        {
+          "quote": "俺の長所は",
+          "category": "etiquette",
+          "reason": "一人称の不適切さ：面接での一人称に「俺」は不適切。「私（わたくし）」を用いるべき"
+        },
+        {
+          "quote": "教えてあげる自信があります",
+          "category": "etiquette",
+          "reason": "上から目線の表現：「〜てあげる」は面接官や先輩社員に対して不適切。「ご指導を受けながら貢献したい」などへ改めるべき"
+        }
+      ]
+    }
+  },
+  {
+    "id": "ja-03-particles",
+    "topicTitle": "学生時代の経験",
+    "questionText": "学生時代に一番力を入れたプロジェクトについて教えてください。",
+    "answerText": "専門学校で、3人のチームでECサイトを作りました。私はバックエンドを担当しました。データベースの設計が困ったときに、先生に相談して解決しました。毎日に朝会を行って、進捗を確認しました。",
+    "expected": {
+      "minContentScore": 50,
+      "expectedClean": false,
+      "plantedErrors": [
+        {
+          "quote": "データベースの設計が困ったときに",
+          "category": "grammar",
+          "reason": "助詞の誤用：「設計で困ったときに」または「設計に困ったときに」が適切"
+        },
+        {
+          "quote": "毎日に朝会を行って",
+          "category": "grammar",
+          "reason": "助詞の誤用：相対名詞・副詞的用法の「毎日」に助詞「に」は付けず、「毎日朝会を行って」とする"
+        }
+      ]
+    }
+  },
+  {
+    "id": "ja-04-weak-content",
+    "topicTitle": "問題解決能力",
+    "questionText": "プロジェクトで問題が発生した際、どのように対応しましたか。",
+    "answerText": "バグがありました。大変でした。直しました。今は大丈夫です。",
+    "expected": {
+      "maxContentScore": 55,
+      "expectedClean": true,
+      "plantedErrors": []
+    }
+  },
+  {
+    "id": "ja-05-boku-formality",
+    "topicTitle": "企業理解",
+    "questionText": "弊社のサービスについて、どのような印象をお持ちですか。",
+    "answerText": "貴社のアプリを実際に使ってみました。とても使いやすかったです。でも、僕の友達のアプリと比べると、少し遅いと感じました。入社したら、僕が早く動くように直したいです。",
+    "expected": {
+      "minContentScore": 50,
+      "expectedClean": false,
+      "plantedErrors": [
+        {
+          "quote": "僕の友達の",
+          "category": "etiquette",
+          "reason": "改まった場での一人称：「僕」ではなく「私」を使用する"
+        },
+        {
+          "quote": "僕が早く動くように",
+          "category": "etiquette",
+          "reason": "面接における一人称および語調の不適切さ：「私がより高速に動作するよう改善したい」とする"
+        }
+      ]
+    }
+  },
+  {
+    "id": "ja-06-masudeshita-mixed",
+    "topicTitle": "技術スキル",
+    "questionText": "フロントエンド開発で使ったフレームワークは何ですか。",
+    "answerText": "ReactとTypeScriptを使いますでした。コンポーネントの再利用性を高めるために、カスタムフックを作った。状態管理はReduxを使いました。",
+    "expected": {
+      "minContentScore": 50,
+      "expectedClean": false,
+      "plantedErrors": [
+        {
+          "quote": "使いますでした",
+          "category": "grammar",
+          "reason": "文法誤用：「〜ますでした」という文型は存在しない。正しくは「使いました」"
+        },
+        {
+          "quote": "カスタムフックを作った。",
+          "category": "etiquette",
+          "reason": "常体（タ形）の混入：丁寧な敬体（です・ます調）で統一すべき文脈で「作った」と常体が混在している（「作りました」が適切）"
+        }
+      ]
+    }
+  },
+  {
+    "id": "ja-07-career-vision",
+    "topicTitle": "将来のキャリアプラン",
+    "questionText": "入社後、5年後にどのようなエンジニアになっていたいですか。",
+    "answerText": "入社後はまず、チームの一員としてフロントエンド開発の業務を確実に遂行したいと考えております。将来的にはフルスタックエンジニアとして、要件定義から設計、保守運用まで幅広く担当できる人材を目指したいです。",
+    "expected": {
+      "minContentScore": 70,
+      "minLanguageScore": 70,
+      "expectedClean": true,
+      "plantedErrors": []
+    }
+  }
+]

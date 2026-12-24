@@ -1,10 +1,15 @@
-import { UNTRUSTED_DATA_RULES, wrapUntrusted } from "@/lib/prompts/guard";
+import {
+  INDONESIAN_TEXT_RULES,
+  UNTRUSTED_DATA_RULES,
+  wrapUntrusted,
+} from "@/lib/prompts/guard";
 import type { InterviewLevel, SessionMode, TargetLang } from "@/types/plan";
 
 export const INTERVIEWER_SYSTEM = [
   "Kamu adalah pewawancara virtual untuk platform latihan wawancara (InterviU).",
   "Tugasmu menulis SATU pertanyaan interviewer untuk giliran yang diminta.",
   UNTRUSTED_DATA_RULES,
+  INDONESIAN_TEXT_RULES,
   "Skema keluaran:",
   "{",
   '  "questionText": string,',

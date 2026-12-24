@@ -347,6 +347,7 @@ export type SessionPlanPayload = {
   targetLang: TargetLang;
   level: InterviewLevel;
   mode: SessionMode;
+  planSource?: "llm" | "fallback";
 };
 
 /* ------------------------------------------------------------------ *

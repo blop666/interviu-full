@@ -3,21 +3,13 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { answers, corrections, evaluations, sessions, turns } from "@/lib/db/schema";
 import {
-  contentEvaluationSchema,
-  languageEvaluationSchema,
-} from "@/lib/domain/evaluation";
-import {
-  buildEvalContentUser,
-  EVAL_CONTENT_SYSTEM,
-} from "@/lib/prompts/eval-content";
-import {
-  buildEvalLanguageUser,
-  EVAL_LANGUAGE_SYSTEM,
-} from "@/lib/prompts/eval-language";
-import { runStructuredJson } from "@/lib/providers/llm/gateway";
-import { computeAspectScore } from "@/lib/scoring/calculator";
-import { verifyQuoteInAnswer } from "@/lib/verification/quote";
+  runCoreEvaluation,
+  scaleAspect,
+  scaleAspects,
+} from "@/lib/evaluation/core";
 import type { TargetLang } from "@/types/plan";
+
+export { scaleAspect, scaleAspects };
 
 /** Ambang waktu sebelum evaluasi `evaluating` dianggap menggantung (BR-EVAL-007). */
 export const EVALUATION_STALE_MINUTES = 2;
@@ -69,20 +61,6 @@ async function loadContext(answerId: string): Promise<AnswerContext | null> {
   };
 }
 
-function scaleAspect(raw: number): number {
-  if (!Number.isFinite(raw)) return 0;
-  const clamped = Math.min(5, Math.max(1, raw));
-  return Math.round((clamped / 5) * 100);
-}
-
-function scaleAspects(aspects: Record<string, number>): Record<string, number> {
-  const result: Record<string, number> = {};
-  for (const [key, value] of Object.entries(aspects)) {
-    result[key] = scaleAspect(value);
-  }
-  return result;
-}
-
 /**
  * Jalankan evaluasi satu jawaban (isi + bahasa).
  *
@@ -128,62 +106,28 @@ export async function evaluateAnswer(answerId: string): Promise<void> {
   const evaluationId = upserted[0]?.id ?? existing[0]?.id;
 
   try {
-    const [content, language] = await Promise.all([
-      runStructuredJson({
-        component: "eval-content",
-        system: EVAL_CONTENT_SYSTEM,
-        user: buildEvalContentUser({
-          targetLang: context.targetLang,
-          questionText: context.questionText,
-          answerText: context.answerText,
-          topicTitle: context.topicTitle,
-        }),
-        schema: contentEvaluationSchema,
-        userId: context.userId,
-        sessionId: context.sessionId,
-        isMeaningful: (data) => data.feedback.trim().length > 0,
-      }),
-      runStructuredJson({
-        component: "eval-language",
-        system: EVAL_LANGUAGE_SYSTEM,
-        user: buildEvalLanguageUser({
-          targetLang: context.targetLang,
-          questionText: context.questionText,
-          answerText: context.answerText,
-        }),
-        schema: languageEvaluationSchema,
-        userId: context.userId,
-        sessionId: context.sessionId,
-        isMeaningful: (data) =>
-          Object.values(data.aspects).some((value) => Number.isFinite(value)),
-      }),
-    ]);
-
-    const contentAspects = scaleAspects(content.aspects);
-    const languageAspects = scaleAspects(language.aspects);
-    const contentScore = computeAspectScore(content.aspects);
-    const languageScore = computeAspectScore(language.aspects);
+    const result = await runCoreEvaluation({
+      targetLang: context.targetLang,
+      questionText: context.questionText,
+      answerText: context.answerText,
+      topicTitle: context.topicTitle,
+      userId: context.userId,
+      sessionId: context.sessionId,
+    });
 
     await db.transaction(async (tx) => {
       await tx.delete(corrections).where(eq(corrections.answerId, context.answerId));
 
-      if (language.corrections.length > 0) {
+      if (result.corrections.length > 0) {
         await tx.insert(corrections).values(
-          language.corrections.map((correction) => ({
+          result.corrections.map((correction) => ({
             evaluationId: evaluationId ?? context.answerId,
             answerId: context.answerId,
             category: correction.category,
             originalQuote: correction.originalQuote,
             suggestedFix: correction.suggestedFix,
             explanationId: correction.explanationId,
-            // Kutipan yang tidak terbukti TIDAK PERNAH dikirim ke user
-            // (BR-EVAL-004).
-            status: verifyQuoteInAnswer(
-              correction.originalQuote,
-              context.answerText,
-            )
-              ? "verified"
-              : "dropped",
+            status: correction.status,
           })),
         );
       }
@@ -192,11 +136,11 @@ export async function evaluateAnswer(answerId: string): Promise<void> {
         .update(evaluations)
         .set({
           status: "ready",
-          contentScore,
-          contentAspects,
-          contentFeedback: content.feedback.trim(),
-          languageScore,
-          languageAspects,
+          contentScore: result.contentScore,
+          contentAspects: result.contentAspects,
+          contentFeedback: result.contentFeedback,
+          languageScore: result.languageScore,
+          languageAspects: result.languageAspects,
           errorCode: null,
           updatedAt: new Date(),
         })

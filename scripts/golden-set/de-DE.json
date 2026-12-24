@@ -1,0 +1,150 @@
+[
+  {
+    "id": "de-01-strong-tech",
+    "topicTitle": "Fachliche Kenntnisse",
+    "questionText": "Mit welchen Technologien haben Sie bisher im Webbereich gearbeitet?",
+    "answerText": "Ich habe mich hauptsächlich mit HTML, CSS und modernem JavaScript beschäftigt. In meinem Abschlussprojekt an der Berufsschule habe ich ein einfaches Reservierungssystem mit React und Node.js entwickelt. Dabei war mir besonders wichtig, dass die Seite auch auf mobilen Geräten schnell lädt.",
+    "expected": {
+      "minContentScore": 70,
+      "minLanguageScore": 70,
+      "expectedClean": true,
+      "plantedErrors": []
+    }
+  },
+  {
+    "id": "de-02-nebensatz-wortstellung",
+    "topicTitle": "Motivation und Berufswahl",
+    "questionText": "Warum möchten Sie Ihre Ausbildung in Deutschland machen?",
+    "answerText": "Ich möchte nach Deutschland kommen, weil ich will neue Technologien lernen. Während meiner Schulzeit habe ich viel programmiert, obwohl es war manchmal ziemlich schwierig. Ich glaube, dass die duale Ausbildung ist eine große Chance für meine Zukunft.",
+    "expected": {
+      "minContentScore": 50,
+      "expectedClean": false,
+      "plantedErrors": [
+        {
+          "quote": "weil ich will neue Technologien lernen",
+          "category": "grammar",
+          "reason": "Wortstellung im Nebensatz: das konjugierte Verb gehört ans Ende ('weil ich neue Technologien lernen will')"
+        },
+        {
+          "quote": "obwohl es war manchmal ziemlich schwierig",
+          "category": "grammar",
+          "reason": "Wortstellung im Nebensatz: das konjugierte Verb gehört ans Ende ('obwohl es manchmal ziemlich schwierig war')"
+        },
+        {
+          "quote": "dass die duale Ausbildung ist eine große Chance",
+          "category": "grammar",
+          "reason": "Wortstellung im dass-Satz: das Verb gehört ans Ende ('dass die duale Ausbildung eine große Chance ist')"
+        }
+      ]
+    }
+  },
+  {
+    "id": "de-03-kasus-deklination",
+    "topicTitle": "Teamarbeit und Zusammenarbeit",
+    "questionText": "Wie haben Sie in Ihrem letzten Schulprojekt im Team gearbeitet?",
+    "answerText": "In unserem Projekt habe ich mit der Teamleiter gesprochen. Wir haben jeden Morgen ein kurzes Meeting mit alle Entwickler gemacht. Bei Probleme habe ich immer mein Kollege um Hilfe gebeten.",
+    "expected": {
+      "minContentScore": 50,
+      "expectedClean": false,
+      "plantedErrors": [
+        {
+          "quote": "mit der Teamleiter",
+          "category": "grammar",
+          "reason": "Dativ maskulin nach 'mit': 'mit dem Teamleiter'"
+        },
+        {
+          "quote": "mit alle Entwickler",
+          "category": "grammar",
+          "reason": "Dativ plural nach 'mit': 'mit allen Entwicklern'"
+        },
+        {
+          "quote": "Bei Probleme",
+          "category": "grammar",
+          "reason": "Dativ plural nach 'bei': 'Bei Problemen'"
+        },
+        {
+          "quote": "mein Kollege",
+          "category": "grammar",
+          "reason": "Akkusativ maskulin schwache Deklination: 'meinen Kollegen um Hilfe gebeten'"
+        }
+      ]
+    }
+  },
+  {
+    "id": "de-04-weak-content",
+    "topicTitle": "Problemlösung",
+    "questionText": "Erzählen Sie von einem schwierigen Problem in Ihrem Code und wie Sie es gelöst haben.",
+    "answerText": "Es gab einen Fehler im Code. Es funktionierte nicht. Ich habe dann im Internet gesucht und es repariert. Jetzt geht es.",
+    "expected": {
+      "maxContentScore": 55,
+      "expectedClean": true,
+      "plantedErrors": []
+    }
+  },
+  {
+    "id": "de-05-etiquette-duzen",
+    "topicTitle": "Persönliche Vorstellung",
+    "questionText": "Stellen Sie sich bitte kurz vor und erzählen Sie uns von Ihrem Werdegang.",
+    "answerText": "Hallo! Ich bin Rizky aus Bandung. Du kannst mich einfach Rizky nennen. Ich programmiere gern und suche einen Ausbildungsplatz bei deiner Firma, weil deine Produkte echt cool sind.",
+    "expected": {
+      "minContentScore": 50,
+      "expectedClean": false,
+      "plantedErrors": [
+        {
+          "quote": "Du kannst mich einfach",
+          "category": "etiquette",
+          "reason": "Duzen im Vorstellungsgespräch: im deutschen Arbeitskontext wird das förmliche 'Sie' erwartet"
+        },
+        {
+          "quote": "deiner Firma",
+          "category": "etiquette",
+          "reason": "Duzen des Arbeitgebers im Vorstellungsgespräch: sollte 'Ihrer Firma / Ihrem Unternehmen' sein"
+        },
+        {
+          "quote": "deine Produkte",
+          "category": "etiquette",
+          "reason": "Duzen im Bewerbungsgespräch: sollte 'Ihre Produkte' sein"
+        }
+      ]
+    }
+  },
+  {
+    "id": "de-06-register-umgangssprache",
+    "topicTitle": "Arbeitsweise",
+    "questionText": "Wie gehen Sie vor, wenn Sie eine neue Programmiersprache lernen müssen?",
+    "answerText": "Wenn ich was Neues lernen muss, gucke ich Videos auf YouTube. Manchmal mache ich die ganze Nacht durch, weil ich keinen Bock auf Theorie habe. Ich probiere einfach den Code aus.",
+    "expected": {
+      "minContentScore": 50,
+      "expectedClean": false,
+      "plantedErrors": [
+        {
+          "quote": "Wenn ich was Neues lernen muss",
+          "category": "register",
+          "reason": "Umgangssprache: 'was' statt 'etwas Neues'"
+        },
+        {
+          "quote": "gucke ich Videos",
+          "category": "register",
+          "reason": "Umgangssprache im Vorstellungsgespräch: besser 'schaue ich mir Tutorials an'"
+        },
+        {
+          "quote": "keinen Bock auf Theorie habe",
+          "category": "register",
+          "reason": "Slang / saloppe Ausdrucksweise im Vorstellungsgespräch: unpassend, besser 'weil ich lieber praxisorientiert lerne'"
+        }
+      ]
+    }
+  },
+  {
+    "id": "de-07-career-tech",
+    "topicTitle": "Abschlussprojekt",
+    "questionText": "Können Sie die Datenbankstruktur Ihres Abschlussprojekts kurz erläutern?",
+    "answerText": "Ja, gern. Wir haben eine relationale Datenbank mit PostgreSQL verwendet. Es gab Tabellen für Benutzer, Produkte und Bestellungen, die über Fremdschlüssel miteinander verknüpft waren. Um die Abfragen zu beschleunigen, haben wir Indizes auf die Suchfelder gesetzt.",
+    "expected": {
+      "minContentScore": 70,
+      "minLanguageScore": 70,
+      "expectedClean": true,
+      "plantedErrors": []
+    }
+  }
+]

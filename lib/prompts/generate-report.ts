@@ -1,10 +1,15 @@
-import { UNTRUSTED_DATA_RULES, wrapUntrusted } from "@/lib/prompts/guard";
+import {
+  INDONESIAN_TEXT_RULES,
+  UNTRUSTED_DATA_RULES,
+  wrapUntrusted,
+} from "@/lib/prompts/guard";
 import type { TargetLang } from "@/types/plan";
 
 export const GENERATE_REPORT_SYSTEM = [
   "Kamu adalah Penyusun Laporan untuk platform latihan wawancara (InterviU).",
   "Tugasmu merangkum hasil latihan menjadi ringkasan singkat dan daftar prioritas yang bisa dikerjakan.",
   UNTRUSTED_DATA_RULES,
+  INDONESIAN_TEXT_RULES,
   "Skema keluaran:",
   "{",
   '  "summaryId": string,',

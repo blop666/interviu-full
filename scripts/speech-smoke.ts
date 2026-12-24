@@ -17,7 +17,9 @@
  * bukan implementasi terpisah, supaya hasil smoke test benar-benar
  * mencerminkan yang dipakai pengguna.
  */
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { config as loadEnvFile } from "dotenv";
@@ -30,6 +32,8 @@ const { env, isAzureSpeechConfigured, isGroqConfigured } = await import(
 const { generateSecMsGecV2 } = await import("../lib/providers/tts/edge-drm");
 const { synthesizeSpeech } = await import("../lib/providers/tts");
 const { transcribeSpeech } = await import("../lib/providers/stt");
+
+const PLAY = process.argv.includes("--play");
 
 type SmokeStep = {
   name: string;
@@ -90,6 +94,24 @@ async function main(): Promise<void> {
         ok,
         detail: `provider=${result.provider} bytes=${result.audio.length} durasi=${result.durationSeconds}s waktu=${Date.now() - started}ms mp3=${looksLikeMp3(result.audio)}`,
       });
+      if (PLAY && ok) {
+        const outPath = join(tmpdir(), `interviu-smoke-${lang}.mp3`);
+        writeFileSync(outPath, result.audio);
+        console.log(`       [play] disimpan: ${outPath}`);
+        try {
+          if (process.platform === "win32") {
+            execFileSync("cmd.exe", ["/c", "start", '""', outPath]);
+          } else if (process.platform === "darwin") {
+            execFileSync("open", [outPath]);
+          } else {
+            execFileSync("xdg-open", [outPath]);
+          }
+        } catch (playErr) {
+          console.warn(
+            `       [play] gagal memutar otomatis: ${playErr instanceof Error ? playErr.message : "unknown"}`,
+          );
+        }
+      }
     } catch (error) {
       record({
         name: `Sintesis suara ${lang}`,

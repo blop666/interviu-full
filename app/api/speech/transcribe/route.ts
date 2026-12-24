@@ -50,9 +50,9 @@ export async function POST(request: Request) {
 
     const form = await request.formData();
     const audioEntry = form.get("audio");
-    const sessionId = String(form.get("sessionId") ?? "");
+    const rawSessionId = form.get("sessionId");
     const targetLang = String(form.get("targetLang") ?? "");
-    const rawTurnNo = String(form.get("turnNo") ?? "");
+    const rawTurnNo = form.get("turnNo");
     const assessPronunciationRequested =
       String(form.get("assessPronunciation") ?? "false") === "true";
 
@@ -64,34 +64,44 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId)) {
-      return fail("VALIDATION_ERROR", "sessionId tidak valid.", { requestId });
+    const hasSessionContext =
+      typeof rawSessionId === "string" && rawSessionId.trim().length > 0;
+    let validatedSessionId: string | null = null;
+    let turnNoValue: number | null = null;
+
+    if (hasSessionContext) {
+      const trimmedSessionId = rawSessionId.trim();
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmedSessionId)) {
+        return fail("VALIDATION_ERROR", "sessionId tidak valid.", { requestId });
+      }
+      validatedSessionId = trimmedSessionId;
+
+      const turnNo = turnNumberSchema.safeParse(rawTurnNo);
+      if (!turnNo.success) {
+        return fail(
+          "VALIDATION_ERROR",
+          "Nomor giliran tidak valid.",
+          { requestId, fieldErrors: { turnNo: turnNo.error.issues.map((i) => i.message) } },
+        );
+      }
+      turnNoValue = turnNo.data;
+
+      // Isolasi tenant: sesi milik orang lain harus `404`, bukan `403`.
+      const session = await getOwnedSession(validatedSessionId, user.id);
+      if (!session) {
+        return fail("NOT_FOUND", "Sesi tidak ditemukan.", { requestId });
+      }
+
+      const turn = await findTurn(validatedSessionId, turnNoValue);
+      if (!turn) {
+        return fail("NOT_FOUND", "Giliran tidak ditemukan.", { requestId });
+      }
     }
 
     if (!["en-US", "de-DE", "ja-JP"].includes(targetLang)) {
       return fail("VALIDATION_ERROR", "targetLang tidak valid.", { requestId });
     }
     const lang = targetLang as SpeechTargetLang;
-
-    const turnNo = turnNumberSchema.safeParse(rawTurnNo);
-    if (!turnNo.success) {
-      return fail(
-        "VALIDATION_ERROR",
-        "Nomor giliran tidak valid.",
-        { requestId, fieldErrors: { turnNo: turnNo.error.issues.map((i) => i.message) } },
-      );
-    }
-
-    // Isolasi tenant: sesi milik orang lain harus `404`, bukan `403`.
-    const session = await getOwnedSession(sessionId, user.id);
-    if (!session) {
-      return fail("NOT_FOUND", "Sesi tidak ditemukan.", { requestId });
-    }
-
-    const turn = await findTurn(sessionId, turnNo.data);
-    if (!turn) {
-      return fail("NOT_FOUND", "Giliran tidak ditemukan.", { requestId });
-    }
 
     const mimeType = normalizeAudioMimeType(
       audioEntry.type || "application/octet-stream",
@@ -147,11 +157,11 @@ export async function POST(request: Request) {
       : { available: false, prosodyStatus: "not_available" as const, words: [] };
 
     // Hanya metadata kata yang disimpan - tidak ada audio (BR-SPCH-004).
-    if (pronunciation.available) {
+    if (pronunciation.available && validatedSessionId && turnNoValue !== null) {
       await db.insert(pronunciationResults).values({
-        sessionId,
+        sessionId: validatedSessionId,
         userId: user.id,
-        turnNumber: turnNo.data,
+        turnNumber: turnNoValue,
         provider: "azure",
         locale: lang,
         targetLang,

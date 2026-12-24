@@ -1,0 +1,1333 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>InterviU — Rapor Latihan Wawancara Kerja</title>
+  
+  <!-- Google Fonts: Source Sans 3, Courier Prime, Kalam, Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Kalam:wght@400;700&family=Noto+Sans+JP:wght@400;500;700&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet">
+
+  <style>
+    /* ==========================================================================
+       VARIABEL WARNA (docs/Template Rapot.md §3)
+       Tanpa gradasi, tanpa bayangan, warna solid dan tegas.
+       ========================================================================== */
+    :root {
+      --brand:      #0F2942; /* Warna utama (kop, bingkai, judul) */
+      --brand-soft: #EEF1F5; /* Aksen muda */
+      --pen:        #C62828; /* Coretan koreksi */
+      --fix:        #1B6B45; /* Kata perbaikan guru */
+      --ink:        #1A1A1A; /* Teks utama */
+      --muted:      #525252; /* Teks sekunder & label */
+      --paper:      #FFFFFF;
+      --border:     #CCD6E0; /* Border garis netral */
+      --border-dark:#94A3B8;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: #E2E8F0;
+      color: var(--ink);
+      font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 10.5pt;
+      line-height: 1.5;
+      font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased;
+      padding: 24px 0 60px 0;
+    }
+
+    /* ==========================================================================
+       ATURAN CETAK A4 (docs/Template Rapot.md §8 & §11)
+       Margin 16 mm, A4 portrait.
+       ========================================================================== */
+    @page {
+      size: A4 portrait;
+      margin: 16mm;
+    }
+
+    @media print {
+      body {
+        background-color: var(--paper) !important;
+        padding: 0 !important;
+      }
+      .screen-bar {
+        display: none !important;
+      }
+      .page-sheet {
+        box-shadow: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        max-width: none !important;
+        border: none !important;
+      }
+      .page-break {
+        page-break-after: always;
+        break-after: page;
+      }
+      .avoid-break {
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+    }
+
+    /* Container lembar kerja */
+    .page-sheet {
+      background: var(--paper);
+      width: 210mm;
+      min-height: 297mm;
+      margin: 0 auto;
+      padding: 16mm;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+      position: relative;
+    }
+
+    /* Screen Control Bar (Hanya di layar komputer) */
+    .screen-bar {
+      width: 210mm;
+      margin: 0 auto 16px auto;
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      font-size: 10pt;
+    }
+
+    .screen-bar-title {
+      font-weight: 700;
+      color: var(--brand);
+    }
+
+    .screen-bar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-tab {
+      background: var(--brand-soft);
+      border: 1px solid var(--border);
+      color: var(--brand);
+      padding: 6px 14px;
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 9.5pt;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-tab.active {
+      background: var(--brand);
+      color: #FFFFFF;
+      border-color: var(--brand);
+    }
+
+    .btn-print {
+      background: var(--fix);
+      color: #FFFFFF;
+      border: 1px solid var(--fix);
+      padding: 6px 16px;
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 9.5pt;
+      font-weight: 700;
+      cursor: pointer;
+      margin-left: 6px;
+    }
+
+    /* ==========================================================================
+       1. KOP RESMI (Elegan, Bersih, Tanpa Logo Spam)
+       ========================================================================== */
+    .report-banner {
+      background-color: var(--brand);
+      color: #FFFFFF;
+      border-radius: 6px;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .banner-left h1 {
+      font-size: 20pt;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      line-height: 1.15;
+    }
+
+    .banner-left p {
+      font-size: 10.5pt;
+      color: #D3DFEB;
+      margin-top: 2px;
+    }
+
+    .banner-right {
+      border-left: 1px solid rgba(255, 255, 255, 0.25);
+      padding-left: 18px;
+      text-align: right;
+    }
+
+    .badge-status {
+      display: inline-block;
+      font-size: 10pt;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.16);
+      padding: 3px 10px;
+      border-radius: 4px;
+      margin-bottom: 3px;
+    }
+
+    .sub-status {
+      font-size: 9.5pt;
+      color: #CADAE8;
+    }
+
+    /* ==========================================================================
+       2. IDENTITAS SISWA & SESI
+       ========================================================================== */
+    .candidate-name {
+      font-size: 21pt;
+      font-weight: 700;
+      color: var(--brand);
+      line-height: 1.2;
+      margin-bottom: 10px;
+    }
+
+    .identity-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 16px;
+      font-size: 10pt;
+    }
+
+    .identity-table td {
+      padding: 6px 10px;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    .identity-table .col-label {
+      width: 18%;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .identity-table .col-value {
+      width: 32%;
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    /* ==========================================================================
+       3. PANEL TIGA NILAI
+       ========================================================================== */
+    .score-panel {
+      border: 1.5px solid var(--brand);
+      border-radius: 6px;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      margin-bottom: 20px;
+      overflow: hidden;
+      background: var(--paper);
+    }
+
+    .score-box {
+      padding: 14px 16px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .score-box.total {
+      background: var(--brand);
+      color: #FFFFFF;
+    }
+
+    .score-box.content,
+    .score-box.language {
+      background: var(--brand-soft);
+      border-left: 1.5px solid var(--brand);
+    }
+
+    .score-box-title {
+      font-size: 9.5pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 2px;
+      color: inherit;
+    }
+
+    .score-box.content .score-box-title,
+    .score-box.language .score-box-title {
+      color: var(--brand);
+    }
+
+    .score-number {
+      font-size: 30pt;
+      font-weight: 700;
+      line-height: 1.1;
+      margin: 4px 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .score-desc {
+      font-size: 9.5pt;
+      opacity: 0.9;
+    }
+
+    /* ==========================================================================
+       JUDUL BAGIAN (BERSIH, TEGAS, TANPA SUBTITLE GANDA)
+       ========================================================================== */
+    .section-title {
+      font-size: 12pt;
+      font-weight: 700;
+      color: var(--brand);
+      border-bottom: 1.5px solid var(--brand);
+      padding-bottom: 4px;
+      margin-bottom: 10px;
+    }
+
+    /* ==========================================================================
+       4. TABEL KECOCOKAN LOWONGAN
+       ========================================================================== */
+    .jobfit-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 20px;
+      font-size: 10pt;
+      border: 1px solid var(--border);
+    }
+
+    .jobfit-table th {
+      background: var(--brand-soft);
+      color: var(--brand);
+      padding: 8px 12px;
+      text-align: left;
+      font-weight: 700;
+      border-bottom: 1px solid var(--border-dark);
+    }
+
+    .jobfit-table td {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      line-height: 1.45;
+    }
+
+    .jobfit-status {
+      display: inline-block;
+      font-size: 9pt;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+
+    .status-proven {
+      background: #E8F5E9;
+      color: #1B5E20;
+      border: 1px solid #A5D6A7;
+    }
+
+    .status-partial {
+      background: #FFF9C4;
+      color: #827717;
+      border: 1px solid #FFF59D;
+    }
+
+    .jobfit-quote {
+      font-family: 'Courier Prime', monospace;
+      font-size: 9.5pt;
+      color: var(--ink);
+      background: #F1F5F9;
+      padding: 4px 8px;
+      border-left: 2.5px solid var(--brand);
+      margin-top: 4px;
+      display: block;
+    }
+
+    /* ==========================================================================
+       5. CATATAN EVALUATOR & PRIORITAS
+       ========================================================================== */
+    .evaluator-summary-box {
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--brand);
+      padding: 12px 16px;
+      margin-bottom: 14px;
+      font-size: 10.5pt;
+      line-height: 1.5;
+    }
+
+    .priority-list {
+      list-style: none;
+      margin-bottom: 18px;
+    }
+
+    .priority-item {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      margin-bottom: 8px;
+      font-size: 10pt;
+      line-height: 1.45;
+    }
+
+    .priority-badge {
+      background: var(--brand);
+      color: #FFFFFF;
+      font-size: 9pt;
+      font-weight: 700;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* ==========================================================================
+       6. TABEL POLA KESALAHAN
+       ========================================================================== */
+    .pattern-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 20px;
+      font-size: 10pt;
+      border: 1px solid var(--border);
+    }
+
+    .pattern-table th {
+      background: var(--brand-soft);
+      color: var(--brand);
+      padding: 8px 12px;
+      text-align: left;
+      font-weight: 700;
+      border-bottom: 1px solid var(--border-dark);
+    }
+
+    .pattern-table td {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      line-height: 1.4;
+    }
+
+    .pattern-count {
+      font-weight: 700;
+      color: var(--pen);
+      text-align: center;
+    }
+
+    /* ==========================================================================
+       7. KARTU PENGUCAPAN PENDAMPING
+       ========================================================================== */
+    .pronunciation-box {
+      border: 1px solid var(--border);
+      background: #F8FAFC;
+      border-radius: 6px;
+      padding: 12px 16px;
+      margin-bottom: 20px;
+    }
+
+    .pronunciation-word-list {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 8px 0;
+    }
+
+    .pronunciation-chip {
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      padding: 5px 12px;
+      border-radius: 4px;
+      font-size: 10pt;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .chip-score {
+      font-size: 9pt;
+      padding: 1px 6px;
+      border-radius: 3px;
+      background: #FFEBEE;
+      color: var(--pen);
+      font-weight: 700;
+    }
+
+    /* ==========================================================================
+       8. ULASAN PER PERTANYAAN (TURNS REVIEW)
+       ========================================================================== */
+    .turn-block {
+      border: 1.5px solid var(--border-dark);
+      border-radius: 6px;
+      margin-bottom: 24px;
+      overflow: hidden;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+
+    .turn-header {
+      background: var(--brand-soft);
+      border-bottom: 1.5px solid var(--border-dark);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .turn-header-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .turn-number-box {
+      width: 40px;
+      height: 40px;
+      background: var(--brand);
+      color: #FFFFFF;
+      border-radius: 4px;
+      font-size: 16pt;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .turn-title-group h3 {
+      font-size: 11pt;
+      font-weight: 700;
+      color: var(--brand);
+    }
+
+    .turn-title-group .turn-topic-tag {
+      font-size: 9.5pt;
+      color: var(--muted);
+    }
+
+    .turn-header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 9.5pt;
+    }
+
+    .turn-stat-pill {
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+
+    .turn-body {
+      padding: 16px;
+      background: var(--paper);
+    }
+
+    .sub-heading {
+      font-size: 10pt;
+      font-weight: 700;
+      color: var(--brand);
+      margin-bottom: 4px;
+    }
+
+    .question-box {
+      background: #F8FAFC;
+      border-left: 3px solid var(--brand);
+      padding: 9px 14px;
+      font-size: 10.5pt;
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 14px;
+    }
+
+    /* Layout Jawaban: 68% transkrip, 32% catatan guru */
+    .answer-layout {
+      display: flex;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .answer-transcript {
+      flex: 68%;
+      background: #FAFAFA;
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+      font-family: 'Courier Prime', monospace;
+      font-size: 10pt;
+      line-height: 1.55;
+      color: #1E293B;
+    }
+
+    .answer-sidebar {
+      flex: 32%;
+      background: #FFFDF5;
+      border: 1px dashed #D4B04C;
+      padding: 10px 12px;
+      font-size: 9.5pt;
+      color: #5C4300;
+      line-height: 1.45;
+    }
+
+    .sidebar-title {
+      font-weight: 700;
+      font-family: 'Kalam', cursive;
+      font-size: 11pt;
+      color: #785800;
+      margin-bottom: 4px;
+    }
+
+    /* Penilaian Isi */
+    .content-eval-panel {
+      background: #F9FBFC;
+      border: 1px solid var(--border);
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      font-size: 10pt;
+    }
+
+    .missing-alert {
+      color: #B91C1C;
+      font-weight: 600;
+      margin-top: 6px;
+    }
+
+    .better-example {
+      background: #F0FDF4;
+      border-left: 3px solid var(--fix);
+      padding: 8px 12px;
+      margin-top: 8px;
+      color: #14532D;
+    }
+
+    /* ==========================================================================
+       KOREKSI TATA BAHASA
+       ========================================================================== */
+    .correction-card {
+      border: 1px solid var(--border-dark);
+      border-radius: 4px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      background: #FFFFFF;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+
+    .correction-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      padding-bottom: 5px;
+      border-bottom: 1px dashed var(--border);
+    }
+
+    .correction-category-badge {
+      font-size: 9pt;
+      font-weight: 700;
+      padding: 2px 10px;
+      border-radius: 4px;
+    }
+
+    .category-grammar {
+      background: #FFEBEE;
+      color: var(--pen);
+    }
+
+    .category-vocab {
+      background: #FFF8E1;
+      color: #8D6E63;
+    }
+
+    .category-etiquette {
+      background: #E8EAF6;
+      color: #283593;
+      border-radius: 12px;
+    }
+
+    .correction-quote-row {
+      margin-bottom: 6px;
+      font-size: 10.5pt;
+    }
+
+    .correction-quote-row .label {
+      color: var(--muted);
+      font-weight: 600;
+      display: inline-block;
+      width: 90px;
+    }
+
+    .strike-pen {
+      color: var(--pen);
+      text-decoration: line-through;
+      text-decoration-thickness: 1.5px;
+      font-family: 'Courier Prime', monospace;
+    }
+
+    .fix-pen {
+      color: var(--fix);
+      font-weight: 700;
+      font-family: 'Kalam', cursive;
+      font-size: 11.5pt;
+    }
+
+    .fix-pen strong {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .correction-why {
+      font-size: 10pt;
+      color: var(--ink);
+      margin: 8px 0 6px 90px;
+      line-height: 1.45;
+    }
+
+    .correction-rule {
+      background: var(--brand-soft);
+      padding: 5px 10px;
+      border-radius: 4px;
+      font-size: 9.5pt;
+      font-weight: 600;
+      color: var(--brand);
+      margin: 4px 0 6px 90px;
+      display: inline-block;
+    }
+
+    .correction-example {
+      margin-left: 90px;
+      font-size: 9.5pt;
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    /* ==========================================================================
+       JEJAK KEPUTUSAN & FOOTER
+       ========================================================================== */
+    .decision-trace-box {
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+      margin-top: 16px;
+      font-size: 9.5pt;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .trace-metrics {
+      display: flex;
+      gap: 16px;
+    }
+
+    .print-footer {
+      border-top: 1px solid var(--border);
+      padding-top: 8px;
+      margin-top: 20px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 9pt;
+      color: var(--muted);
+    }
+
+    /* Aturan Varian */
+    body.variant-ringkasan .hide-on-ringkasan {
+      display: none !important;
+    }
+  </style>
+</head>
+<body class="variant-padat">
+
+  <!-- ==========================================================================
+       SCREEN CONTROL BAR (Hanya di layar komputer)
+       ========================================================================== -->
+  <div class="screen-bar no-print">
+    <div class="screen-bar-title">
+      Pilih Tampilan Rapor:
+    </div>
+    <div class="screen-bar-actions">
+      <button class="btn-tab" onclick="setVariant('ringkasan')">1. Ringkasan</button>
+      <button class="btn-tab active" onclick="setVariant('padat')">2. Edisi Padat</button>
+      <button class="btn-tab" onclick="setVariant('lengkap')">3. Laporan Lengkap</button>
+      <button class="btn-print" onclick="window.print()">🖨️ Cetak / Simpan PDF</button>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       LEMBAR RAPOR A4
+       ========================================================================== -->
+  <div class="page-sheet" id="reportSheet">
+
+    <!-- 1. KOP BANNER UTAMA -->
+    <header class="report-banner">
+      <div class="banner-left">
+        <h1>INTERVIU</h1>
+        <p>Laporan Hasil Latihan Wawancara Kerja Berbahasa Asing</p>
+      </div>
+      <div class="banner-right">
+        <div class="badge-status" id="bannerBadge">Estimasi Latihan</div>
+        <div class="sub-status" id="bannerSub">Mode: Practice (Latihan)</div>
+      </div>
+    </header>
+
+    <!-- 2. IDENTITAS SISWA & SESI -->
+    <section>
+      <div class="candidate-name" id="candidateName">Budi Lastiastono</div>
+      <table class="identity-table">
+        <tr>
+          <td class="col-label">Asal Sekolah</td>
+          <td class="col-value" id="schoolName">SMKN 1 Cibinong (Jurusan SIJA)</td>
+          <td class="col-label">Bahasa Wawancara</td>
+          <td class="col-value" id="targetLangText">English (en-US)</td>
+        </tr>
+        <tr>
+          <td class="col-label">Posisi Target</td>
+          <td class="col-value" id="roleTitle">Junior Web Developer Intern</td>
+          <td class="col-label">Tanggal Pelaksanaan</td>
+          <td class="col-value" id="reportDate">17 Desember 2026</td>
+        </tr>
+        <tr>
+          <td class="col-label">Perusahaan Target</td>
+          <td class="col-value" id="companyName">PT Teknologi Nusantara Global</td>
+          <td class="col-label">Nomor Sesi</td>
+          <td class="col-value" id="sessionIdText" style="font-family: monospace;">ses_8f2a1b94</td>
+        </tr>
+      </table>
+    </section>
+
+    <!-- 3. PANEL TIGA NILAI -->
+    <section class="score-panel">
+      <div class="score-box total">
+        <div class="score-box-title">Nilai Keseluruhan</div>
+        <div class="score-number" id="valOverallScore">68</div>
+        <div class="score-desc">Estimasi Kemampuan Sesi</div>
+      </div>
+      <div class="score-box content">
+        <div class="score-box-title">Jalur Isi Jawaban</div>
+        <div class="score-number" id="valContentScore" style="color: var(--brand);">70</div>
+        <div class="score-desc">Relevansi & Fakta Teknis PKL</div>
+      </div>
+      <div class="score-box language">
+        <div class="score-box-title">Jalur Bahasa & Grammar</div>
+        <div class="score-number" id="valLanguageScore" style="color: var(--brand);">66</div>
+        <div class="score-desc">Tata Bahasa, Kosakata & Etiket</div>
+      </div>
+    </section>
+
+    <!-- 4. KECOCOKAN DENGAN LOWONGAN KERJA -->
+    <section class="avoid-break" style="margin-bottom: 20px;">
+      <div class="section-title">Kecocokan Kebutuhan Posisi</div>
+      <table class="jobfit-table" id="jobFitTable">
+        <thead>
+          <tr>
+            <th style="width: 28%;">Syarat Posisi</th>
+            <th style="width: 14%;">Status</th>
+            <th style="width: 32%;">Bukti Kutipan Terverifikasi</th>
+            <th style="width: 26%;" class="hide-on-ringkasan">Saran Penguatan</th>
+          </tr>
+        </thead>
+        <tbody id="jobFitTableBody">
+          <!-- Diisi dinamis -->
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 5. CATATAN EVALUATOR & PRIORITAS LATIHAN -->
+    <section class="avoid-break" style="margin-bottom: 20px;">
+      <div class="section-title">Catatan Evaluator & Prioritas Tindakan</div>
+      <div class="evaluator-summary-box" id="evaluatorSummaryText">
+        <!-- Diisi dinamis -->
+      </div>
+      <ul class="priority-list" id="priorityListContainer">
+        <!-- Diisi dinamis -->
+      </ul>
+    </section>
+
+    <!-- 6. POLA KESALAHAN BAHASA -->
+    <section class="avoid-break" style="margin-bottom: 20px;">
+      <div class="section-title">Pola Kesalahan Bahasa yang Sering Terjadi</div>
+      <table class="pattern-table">
+        <thead>
+          <tr>
+            <th style="width: 24%;">Jenis Kesalahan</th>
+            <th style="width: 10%; text-align: center;">Jumlah</th>
+            <th style="width: 36%;">Contoh Kasus pada Sesi Ini</th>
+            <th style="width: 30%;">Rekomendasi Latihan</th>
+          </tr>
+        </thead>
+        <tbody id="patternTableBody">
+          <!-- Diisi dinamis -->
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 7. KARTU PENGUCAPAN PENDAMPING -->
+    <section class="hide-on-ringkasan avoid-break" id="pronunciationSection">
+      <div class="section-title">Kartu Pengucapan Pendamping</div>
+      <div class="pronunciation-box">
+        <div style="font-weight: 600; margin-bottom: 6px;">Kata prioritas dengan nilai akurasi terendah:</div>
+        <div class="pronunciation-word-list" id="pronunciationWordList">
+          <!-- Diisi dinamis -->
+        </div>
+        <div style="font-size: 10pt; color: var(--ink); margin-top: 8px; font-style: italic;" id="pronunciationNote">
+          Catatan: Pengucapan dinilai sebagai pendamping belajar dan bersifat inklusif terhadap aksen lokal.
+        </div>
+      </div>
+    </section>
+
+    <!-- Halaman pemisah jika masuk ke detail ulasan pertanyaan -->
+    <div class="hide-on-ringkasan page-break"></div>
+
+    <!-- 8. ULASAN MENDALAM PER PERTANYAAN -->
+    <section class="hide-on-ringkasan" id="turnsReviewContainer">
+      <div class="section-title" style="margin-top: 14px;">Ulasan per Pertanyaan Wawancara</div>
+      <div id="turnsList">
+        <!-- Diisi dinamis -->
+      </div>
+    </section>
+
+    <!-- 9. JEJAK KEPUTUSAN & TRANSPARANSI SISTEM -->
+    <footer class="avoid-break" style="margin-top: 24px;">
+      <div class="decision-trace-box">
+        <div class="trace-metrics">
+          <span><strong>Giliran Dievaluasi:</strong> <span id="traceTurnsCount">6</span></span>
+          <span>•</span>
+          <span><strong>Koreksi Terverifikasi:</strong> <span id="traceVerifiedCount">8</span></span>
+          <span>•</span>
+          <span><strong>Koreksi Halusinasi Dibuang:</strong> <span id="traceDroppedCount">0</span></span>
+        </div>
+        <div>
+          <em>Privasi: Audio suara tidak disimpan di server (Zero Storage Policy).</em>
+        </div>
+      </div>
+
+      <!-- FOOTER CETAK -->
+      <div class="print-footer">
+        <div>InterviU — Rapor Latihan Wawancara Kerja</div>
+        <div>Kandidat: <span id="footerCandidate">Budi Lastiastono</span> | Sesi: <span id="footerSession">ses_8f2a1b94</span></div>
+        <div>Dokumen Hasil Latihan</div>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- DATA & LOGIKA RENDER JAVASCRIPT -->
+  <script>
+    const reportData = {
+      sessionId: "ses_8f2a1b94c3d2e",
+      createdAt: "2026-12-17T07:30:00.000Z",
+      candidateName: "Budi Lastiastono",
+      schoolName: "SMKN 1 Cibinong (Jurusan SIJA)",
+      roleTitle: "Junior Web Developer Intern",
+      companyName: "PT Teknologi Nusantara Global",
+      targetLang: "en-US",
+      mode: "practice",
+      isPartial: false,
+      isEstimation: true,
+      overallScore: 68,
+      contentScore: 70,
+      languageScore: 66,
+      summaryId: "Pada simulasi kali ini, kamu sudah memperkenalkan diri dengan baik dan menyebutkan keahlian SIJA secara konkret. Namun, alasan memilih perusahaan ini belum terjawab tuntas, dan terdapat beberapa pola kalimat lampau (past tense) yang tertukar dengan bentuk sekarang (present tense).",
+      topPriorities: [
+        "Sebutkan alasan spesifik melamar posisi ini dengan menghubungkan keterampilan SIJA yang kamu miliki.",
+        "Gunakan bentuk past tense (kata kerja bentuk lampau) secara konsisten saat menceritakan proyek PKL.",
+        "Perbaiki pemilihan istilah teknis agar tidak tertukar antara 'major' (jurusan) dan 'majority' (mayoritas)."
+      ],
+      jobFit: {
+        source: "Lowongan: Junior Web Developer Intern",
+        summaryId: "Kandidat memenuhi 2 dari 3 syarat utama teknis, namun perlu memperkuat portofolio pemecahan masalah.",
+        requirements: [
+          {
+            name: "Dasar Pemrograman Web (HTML, CSS, JavaScript/TypeScript)",
+            status: "proven",
+            turn: 1,
+            quote: "my majority is system information networking and application... my technical skill has two: programming and networking",
+            advice: "Sebutkan bahasa spesifik seperti JavaScript atau React yang pernah kamu gunakan di sekolah."
+          },
+          {
+            name: "Pengalaman Kerja Praktik / PKL Nyata",
+            status: "proven",
+            turn: 2,
+            quote: "I worked on an internal dashboard using React and TypeScript... I built chart component",
+            advice: "Sebutkan hasil nyata atau manfaat dashboard tersebut bagi perusahaan tempat PKL."
+          },
+          {
+            name: "Kemampuan Debugging & Problem Solving",
+            status: "partial",
+            turn: 3,
+            quote: "when the chart was slow on mobile, I check console and find problem in re-render",
+            advice: "Gunakan metode STAR (Situation, Task, Action, Result) agar langkah penyelesaian masalahmu terdengar sistematis."
+          }
+        ]
+      },
+      errorPatterns: [
+        {
+          category: "Tata bahasa (Tenses Lampau)",
+          count: 4,
+          example: "'I work on dashboard last year' seharusnya 'I worked...'",
+          remedy: "Tulis 5 kalimat tentang kegiatan PKL kemarin memakai kata kerja bentuk kedua (V2) setiap pagi."
+        },
+        {
+          category: "Pilihan kata (Vocabulary)",
+          count: 3,
+          example: "'my majority is SIJA' seharusnya 'my major is SIJA'",
+          remedy: "Catat istilah sekolah dan IT dalam kamus kecil: major (jurusan), internship (magang/PKL)."
+        },
+        {
+          category: "Kesopanan (Etiquette)",
+          count: 1,
+          example: "Membuka kalimat dengan 'okay' alih-alih salam profesional 'Hello/Good morning'",
+          remedy: "Biasakan mengambil jeda 1 detik lalu menyapa dengan 'Good morning' atau 'Thank you for the question'."
+        }
+      ],
+      pronunciationCard: {
+        available: true,
+        priorityWords: [
+          { word: "networking", accuracyScore: 62, status: "needs_practice" },
+          { word: "application", accuracyScore: 68, status: "needs_practice" }
+        ],
+        noteId: "Fokuskan latihan pada penekanan suku kata pertama kata 'NET-working' dan pelafalan akhiran '-tion' pada 'ap-pli-CA-tion'."
+      },
+      decisionTrace: {
+        turnsEvaluated: 6,
+        verifiedCorrectionsCount: 8,
+        droppedCorrectionsCount: 0,
+        notesUpdatedCount: 3
+      },
+      turnsReview: [
+        {
+          turnNumber: 1,
+          topicTitle: "Perkenalan Diri & Motivasi",
+          topicWeight: 0.15,
+          questionText: "Could you briefly introduce yourself and tell me why you are interested in this role?",
+          answerText: "okay my name is Budilastia Stono I recently graduated from SMKG to Chibinong my majority is system information networking and application so basically my technical skill is has two in IT system there is a programming and networking and I sometimes like better like programming",
+          inputMode: "voice",
+          contentEval: {
+            score: 65,
+            feedback: "Nama dan bidang keahlian di SMK sudah disampaikan dengan ramah. Namun pertanyaan kedua mengenai 'alasan melamar peran ini' terlewatkan sama sekali.",
+            missing: "Alasan ketertarikan melamar posisi Junior Web Developer di perusahaan ini.",
+            better: "Hello, my name is Budi. I graduated from SMKN 1 Cibinong majoring in Information Systems and Networking. I am passionate about programming and eager to apply my frontend skills to [sebutkan produk atau proyek perusahaan target]."
+          },
+          languageEval: {
+            score: 60
+          },
+          corrections: [
+            {
+              category: "etiquette",
+              originalQuote: "okay",
+              suggestedFix: "Hello,",
+              explanationId: "Kata pembuka 'okay' terlalu santai untuk wawancara resmi. Membuka dengan sapaan sopan membuat kesan pertamamu jauh lebih profesional.",
+              rulePattern: "Sapaan pembuka: Hello / Good morning, Sir/Madam",
+              exampleSentence: "Hello, thank you for having me today.",
+              exampleMeaning: "Halo, terima kasih telah mengundang saya hari ini."
+            },
+            {
+              category: "grammar",
+              originalQuote: "Budilastia Stono I recently graduated",
+              suggestedFix: "Budilastia Stono. I recently graduated",
+              explanationId: "Kalimat perkenalan nama dan kelulusan perlu dipisahkan dengan tanda titik. Tanpa titik, dua kalimat yang berbeda makna menabrak menjadi satu (run-on sentence).",
+              rulePattern: "Subjek + To Be + Nama. Subjek + Kata Kerja lampau...",
+              exampleSentence: "My name is Budi. I recently graduated from vocational school.",
+              exampleMeaning: "Nama saya Budi. Saya baru saja lulus dari SMK."
+            },
+            {
+              category: "vocabulary",
+              originalQuote: "SMKG to Chibinong",
+              suggestedFix: "SMKN 1 in Cibinong",
+              explanationId: "Gunakan kata depan 'in' untuk menyebut lokasi kota sekolah. Kata 'to' berarti arah menuju suatu tempat, bukan tempat sekolahmu berada.",
+              rulePattern: "in + [Nama Kota / Wilayah]",
+              exampleSentence: "I completed my studies in Cibinong.",
+              exampleMeaning: "Saya menyelesaikan studi saya di Cibinong."
+            },
+            {
+              category: "vocabulary",
+              originalQuote: "my majority is system information",
+              suggestedFix: "my major is Information Systems",
+              explanationId: "Kata 'majority' berarti jumlah mayoritas / sebagian besar suara. Untuk bidang kejuruan atau jurusan sekolah, kata yang tepat adalah 'major' atau 'field of study'.",
+              rulePattern: "My major is + [Nama Jurusan]",
+              exampleSentence: "My major in vocational high school was Software Engineering.",
+              exampleMeaning: "Jurusan saya di SMK adalah Rekayasa Perangkat Lunak."
+            },
+            {
+              category: "grammar",
+              originalQuote: "technical skill is has two in IT system there is a programming and networking",
+              suggestedFix: "technical skills cover two areas: programming and networking",
+              explanationId: "Susunan kata asli menumpuk kata kerja 'is has... there is'. Gunakan satu subjek dan predikat yang tegas agar dua keahlianmu langsung dipahami pewawancara.",
+              rulePattern: "My technical skills include + [Keahlian 1] and [Keahlian 2]",
+              exampleSentence: "My core technical skills include frontend development and network configuration.",
+              exampleMeaning: "Keahlian teknis utama saya mencakup pengembangan frontend dan konfigurasi jaringan."
+            },
+            {
+              category: "grammar",
+              originalQuote: "and I sometimes like better like programming",
+              suggestedFix: "and I am more interested in programming",
+              explanationId: "Ungkapan aslinya mengulang kata 'like' sehingga terdengar ragu-ragu. Gunakan pola perbandingan 'more interested in' agar minatmu pada koding terdengar mantap.",
+              rulePattern: "more interested in + [Kata Benda/Gerund]",
+              exampleSentence: "I am more interested in web programming than server maintenance.",
+              exampleMeaning: "Saya lebih berminat pada pemrograman web daripada pemeliharaan server."
+            }
+          ]
+        },
+        {
+          turnNumber: 2,
+          topicTitle: "Proyek Teknis PKL",
+          topicWeight: 0.20,
+          questionText: "Tell me about the dashboard you built during your internship. What was your role?",
+          answerText: "During my internship, I work on an internal dashboard using React and TypeScript. I built the chart component and the filter table. It was challenging because data was large.",
+          inputMode: "voice",
+          contentEval: {
+            score: 75,
+            feedback: "Penjelasan komponen yang kamu kerjakan (chart & filter) sangat konkret dan meyakinkan. Akan lebih bernilai tinggi jika ditambahkan hasil terukur proyek tersebut.",
+            missing: "Metrik hasil atau dampak penggunaan dashboard bagi staf internal.",
+            better: "During my internship, I built the chart and filter table using React. This helped the internal team reduce data lookup time by [sebutkan estimasi waktu/efisiensi]."
+          },
+          languageEval: {
+            score: 70
+          },
+          corrections: [
+            {
+              category: "grammar",
+              originalQuote: "I work on an internal dashboard",
+              suggestedFix: "I worked on an internal dashboard",
+              explanationId: "Karena masa PKL tersebut telah selesai di masa lalu, kata kerja 'work' wajib diubah ke bentuk past tense (V2) yaitu 'worked'.",
+              rulePattern: "Subjek + Kata Kerja Bentuk ke-2 (V2) untuk kejadian lampau",
+              exampleSentence: "Last semester, I worked on a responsive e-commerce web app.",
+              exampleMeaning: "Semester lalu, saya mengerjakan aplikasi web e-commerce responsif."
+            },
+            {
+              category: "grammar",
+              originalQuote: "because data was large",
+              suggestedFix: "because the dataset was very large",
+              explanationId: "Kata 'data' dalam konteks tabel teknis biasanya membutuhkan kata sandang 'the' atau sebutkan 'the dataset' agar terdengar alami dalam bahasa Inggris profesional.",
+              rulePattern: "the + [dataset / data volume]",
+              exampleSentence: "The application had performance issues because the dataset was huge.",
+              exampleMeaning: "Aplikasi mengalami masalah performa karena kumpulan datanya sangat besar."
+            }
+          ]
+        }
+      ]
+    };
+
+    function renderReport(data) {
+      document.getElementById("candidateName").textContent = data.candidateName;
+      document.getElementById("footerCandidate").textContent = data.candidateName;
+      document.getElementById("schoolName").textContent = data.schoolName;
+      document.getElementById("roleTitle").textContent = data.roleTitle;
+      document.getElementById("companyName").textContent = data.companyName;
+      document.getElementById("sessionIdText").textContent = data.sessionId;
+      document.getElementById("footerSession").textContent = data.sessionId;
+      
+      document.getElementById("valOverallScore").textContent = data.overallScore;
+      document.getElementById("valContentScore").textContent = data.contentScore;
+      document.getElementById("valLanguageScore").textContent = data.languageScore;
+
+      const jobFitBody = document.getElementById("jobFitTableBody");
+      jobFitBody.innerHTML = "";
+      data.jobFit.requirements.forEach(req => {
+        const tr = document.createElement("tr");
+        let statusBadge = "";
+        if (req.status === "proven") {
+          statusBadge = '<span class="jobfit-status status-proven">✓ Terbukti</span>';
+        } else if (req.status === "partial") {
+          statusBadge = '<span class="jobfit-status status-partial">⚠ Sebagian</span>';
+        } else {
+          statusBadge = '<span class="jobfit-status status-missing">✕ Belum Terlihat</span>';
+        }
+
+        tr.innerHTML = `
+          <td><strong>${req.name}</strong></td>
+          <td>${statusBadge}</td>
+          <td>
+            <strong>Pertanyaan #${req.turn}:</strong>
+            <span class="jobfit-quote">"${req.quote}"</span>
+          </td>
+          <td class="hide-on-ringkasan">${req.advice}</td>
+        `;
+        jobFitBody.appendChild(tr);
+      });
+
+      document.getElementById("evaluatorSummaryText").textContent = data.summaryId;
+      const prioList = document.getElementById("priorityListContainer");
+      prioList.innerHTML = "";
+      data.topPriorities.forEach((prio, idx) => {
+        const li = document.createElement("li");
+        li.className = "priority-item";
+        li.innerHTML = `
+          <span class="priority-badge">${idx + 1}</span>
+          <span>${prio}</span>
+        `;
+        prioList.appendChild(li);
+      });
+
+      const patternBody = document.getElementById("patternTableBody");
+      patternBody.innerHTML = "";
+      data.errorPatterns.forEach(pat => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><strong>${pat.category}</strong></td>
+          <td class="pattern-count">${pat.count}x</td>
+          <td>${pat.example}</td>
+          <td>${pat.remedy}</td>
+        `;
+        patternBody.appendChild(tr);
+      });
+
+      const wordList = document.getElementById("pronunciationWordList");
+      wordList.innerHTML = "";
+      data.pronunciationCard.priorityWords.forEach(w => {
+        const chip = document.createElement("div");
+        chip.className = "pronunciation-chip";
+        chip.innerHTML = `
+          <span>/${w.word}/</span>
+          <span class="chip-score">${w.accuracyScore} pt</span>
+        `;
+        wordList.appendChild(chip);
+      });
+      document.getElementById("pronunciationNote").textContent = data.pronunciationCard.noteId;
+
+      document.getElementById("traceTurnsCount").textContent = data.decisionTrace.turnsEvaluated;
+      document.getElementById("traceVerifiedCount").textContent = data.decisionTrace.verifiedCorrectionsCount;
+      document.getElementById("traceDroppedCount").textContent = data.decisionTrace.droppedCorrectionsCount;
+
+      const turnsList = document.getElementById("turnsList");
+      turnsList.innerHTML = "";
+      data.turnsReview.forEach(turn => {
+        const block = document.createElement("div");
+        block.className = "turn-block avoid-break";
+
+        let correctionsHtml = "";
+        if (turn.corrections && turn.corrections.length > 0) {
+          correctionsHtml = `
+            <div style="margin-top: 14px;">
+              <div class="sub-heading" style="color: var(--pen); margin-bottom: 8px;">Koreksi Tata Bahasa (${turn.corrections.length} temuan):</div>
+          `;
+          turn.corrections.forEach((c, cIdx) => {
+            let catBadge = "";
+            if (c.category === "etiquette") {
+              catBadge = `<span class="correction-category-badge category-etiquette">⭕ Kesopanan & Etiket (Saran)</span>`;
+            } else if (c.category === "vocabulary") {
+              catBadge = `<span class="correction-category-badge category-vocab">Pilihan Kata</span>`;
+            } else {
+              catBadge = `<span class="correction-category-badge category-grammar">Tata Bahasa</span>`;
+            }
+
+            correctionsHtml += `
+              <div class="correction-card">
+                <div class="correction-header">
+                  <div><strong>Koreksi #${cIdx + 1}</strong></div>
+                  <div>${catBadge}</div>
+                </div>
+                <div class="correction-quote-row">
+                  <span class="label">Kamu bilang:</span>
+                  <span class="strike-pen">"${c.originalQuote}"</span>
+                </div>
+                <div class="correction-quote-row">
+                  <span class="label">Lebih tepat:</span>
+                  <span class="fix-pen">"${c.suggestedFix}"</span>
+                </div>
+                <div class="correction-why">
+                  <strong>Kenapa:</strong> ${c.explanationId}
+                </div>
+                ${c.rulePattern ? `<div class="correction-rule">Pola: ${c.rulePattern}</div>` : ""}
+                ${c.exampleSentence ? `
+                  <div class="correction-example">
+                    Contoh: "${c.exampleSentence}" (${c.exampleMeaning})
+                  </div>
+                ` : ""}
+              </div>
+            `;
+          });
+          correctionsHtml += `</div>`;
+        }
+
+        block.innerHTML = `
+          <div class="turn-header">
+            <div class="turn-header-left">
+              <div class="turn-number-box">${turn.turnNumber}</div>
+              <div class="turn-title-group">
+                <h3>Pertanyaan #${turn.turnNumber}: ${turn.topicTitle}</h3>
+                <div class="turn-topic-tag">Bobot Topik: ${(turn.topicWeight * 100).toFixed(0)}% dari Nilai Akhir</div>
+              </div>
+            </div>
+            <div class="turn-header-right">
+              <div class="turn-stat-pill">Nilai Isi: <strong>${turn.contentEval.score}</strong></div>
+              <div class="turn-stat-pill">Nilai Bahasa: <strong>${turn.languageEval.score}</strong></div>
+            </div>
+          </div>
+          <div class="turn-body">
+            <div class="sub-heading">Pertanyaan:</div>
+            <div class="question-box">"${turn.questionText}"</div>
+
+            <div class="sub-heading">Jawaban Anda:</div>
+            <div class="answer-layout">
+              <div class="answer-transcript">
+                "${turn.answerText}"
+              </div>
+              <div class="answer-sidebar">
+                <div class="sidebar-title">Catatan Guru:</div>
+                ${turn.corrections.length > 0 ? `Terdapat ${turn.corrections.length} koreksi pada susunan kalimat ini. Periksa rincian saran di bawah.` : `Penyampaian baik dan jelas.`}
+              </div>
+            </div>
+
+            <div class="content-eval-panel">
+              <div class="sub-heading">Ulasan Kualitas Isi:</div>
+              <p>${turn.contentEval.feedback}</p>
+              ${turn.contentEval.missing ? `<div class="missing-alert">Perlu ditambah: ${turn.contentEval.missing}</div>` : ""}
+              ${turn.contentEval.better ? `<div class="better-example"><strong>Contoh jawaban lebih kuat:</strong> "${turn.contentEval.better}"</div>` : ""}
+            </div>
+
+            ${correctionsHtml}
+          </div>
+        `;
+        turnsList.appendChild(block);
+      });
+    }
+
+    function setVariant(variant) {
+      document.body.classList.remove("variant-ringkasan", "variant-padat", "variant-lengkap");
+      document.body.classList.add("variant-" + variant);
+
+      const buttons = document.querySelectorAll(".btn-tab");
+      buttons.forEach(btn => btn.classList.remove("active"));
+      if (variant === "ringkasan") buttons[0].classList.add("active");
+      if (variant === "padat") buttons[1].classList.add("active");
+      if (variant === "lengkap") buttons[2].classList.add("active");
+
+      const badge = document.getElementById("bannerBadge");
+      if (variant === "ringkasan") {
+        badge.textContent = "Estimasi Latihan (Ringkasan)";
+      } else if (variant === "padat") {
+        badge.textContent = "Estimasi Latihan (Edisi Padat)";
+      } else {
+        badge.textContent = "Estimasi Latihan (Laporan Lengkap)";
+      }
+    }
+
+    renderReport(reportData);
+    setVariant("padat");
+  </script>
+</body>
+</html>

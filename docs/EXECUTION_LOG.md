@@ -1488,3 +1488,138 @@ Detail kontrak:
 8. **Langkah berikutnya: Batch 5 (stretch)** atau penyempurnaan FE -
    hanya bila waktu tersisa. `API-AUTH-003` (sandbox `DEMO_JUDGE`) dan
    `API-AUTH-007` (OAuth Google) masih belum `Verified`.
+
+---
+
+## EXEC-012 (17 Des 2026) — Aktivasi Juri Demo, Flag --play Smoke Suara, Sanitasi Aksara Asing LLM, dan Verifikasi API-AUTH-003
+
+### Status / Kondisi
+- **Pekerjaan**:
+  1. Aktivasi akun juri demo (`DEMO_JUDGE_ENABLED=true`, password `juri12345`, seeding via `scripts/seed-demo-judge.ts`).
+  2. Implementasi verifikasi otomatis sandbox juri di `scripts/gate-demo-judge.ts` (6/6 lulus) dan pembaruan registri `API-AUTH-003` -> `Verified`.
+  3. Penambahan flag `--play` pada `scripts/speech-smoke.ts` agar berkas sintesis suara MP3 dapat didengar langsung pada OS lokal tanpa melanggar guardrail non-retensi audio.
+  4. Implementasi modul sanitasi aksara non-Latin `lib/llm/sanitize.ts` dan pencegahan kontaminasi Hanzi/CJK/Sirilik/Hangul pada field Bahasa Indonesia (`explanationId`, `feedback`, `decisionNote`, `summaryId`, `topPriorities`, `rationaleId`, `sampleJobSummary`).
+  5. Penguatan prompt guardrail di `lib/prompts/guard.ts` (`INDONESIAN_TEXT_RULES`) ke seluruh system prompt (`eval-language`, `eval-content`, `interviewer`, `generate-plan`, `generate-report`, `career-suggestions`).
+  6. Penyempurnaan log gateway LLM pada kegagalan skema JSON (`SCHEMA_MISMATCH`).
+- **Prasyarat**: Batch 1-4 lulus gate; database Supabase aktif; dev server Next.js aktif di port 3100.
+- **Hasil gate**:
+  - `gate:demo` -> **6/6 lolos**.
+  - `npm run speech:smoke -- --play` -> **6/6 lolos**, file audio diputar.
+  - `npm test` -> **204/204 lolos** (24 berkas).
+  - Status registri `docs/00_SRS_INDEX.md` naik menjadi **43/44 Verified** (tersisa hanya `API-AUTH-007` Google OAuth yang memarkir kredensial).
+
+### Files Changed
+- `.env.local` + `.env.example` (DIUBAH) - `DEMO_JUDGE_ENABLED=true`, `DEMO_JUDGE_PASSWORD=juri12345`.
+- `scripts/speech-smoke.ts` (DIUBAH) - opsi `--play` untuk menyimpan sementara ke temporary OS dan memutar audio menggunakan default media player (`cmd /c start`, `open`, `xdg-open`).
+- `lib/llm/sanitize.ts` (**BARU**) - `sanitizeIndonesianText`, `sanitizeIndonesianArray`, `hasUnexpectedForeignScript` untuk memfilter aksara Hanzi/CJK, Sirilik, Hangul, dsb., dengan opsi `allowJapanese` saat target bahasa sesi adalah `ja-JP`.
+- `tests/sanitize.test.ts` (**BARU**) - 7 unit test untuk pembersihan token asing pada teks Bahasa Indonesia.
+- `lib/prompts/guard.ts` (DIUBAH) - `INDONESIAN_TEXT_RULES` aturan aksara Latin baku pada teks Indonesia.
+- `lib/prompts/eval-language.ts`, `lib/prompts/eval-content.ts`, `lib/prompts/interviewer.ts`, `lib/prompts/generate-plan.ts`, `lib/prompts/generate-report.ts`, `lib/prompts/career-suggestions.ts` (DIUBAH) - mengadopsi `INDONESIAN_TEXT_RULES`.
+- `lib/evaluation/runner.ts`, `lib/domain/plan.ts`, `lib/sessions/advance.ts`, `lib/report/builder.ts`, `lib/domain/career.ts` (DIUBAH) - sanitasi diterapkan pada seluruh field teks penjelasan Bahasa Indonesia.
+- `lib/providers/llm/gateway.ts` (DIUBAH) - penambahan diagnosa log warning saat terjadi ketidaksesuaian skema JSON.
+- `scripts/gate-demo-judge.ts` (**BARU**) - skrip verifikasi otomatis akun sandbox juri demo.
+- `package.json` (DIUBAH) - script `gate:demo`.
+- `docs/00_SRS_INDEX.md` (DIUBAH) - `API-AUTH-003` menjadi `Verified`, total `Verified` 43/44.
+
+### Acceptance Evidence
+- `POST /api/auth/demo` -> `200` role `DEMO_JUDGE`, email `demo@interviu.local`, sesi login aktif.
+- `GET /api/auth/me` -> `200` identitas juri terkonfirmasi.
+- `POST /api/demo/reset` -> `200` sandbox juri berhasil direset ke data sesi contoh.
+- `DELETE /api/me` dengan sesi juri -> `403 FORBIDDEN` (akun juri dilindungi dari hard delete).
+- `POST /api/auth/login` dengan `demo@interviu.local` + `juri12345` -> `200` berhasil login via form password.
+- `POST /api/auth/login` dengan password salah -> `401 UNAUTHENTICATED`.
+- `npm run speech:smoke -- --play` -> memproduksi file MP3 valid di temp OS dan membukanya otomatis.
+- Teks evaluasi, jejak keputusan, catatan pewawancara, saran karier, dan ringkasan laporan tersaring bersih dari karakter Hanzi, Hangul, atau Sirilik tanpa merusak format kalimat atau tanda baca.
+- `tests/speech-guardrails.test.ts` tetap hijau (5/5 lolos, tidak ada audio yang bocor ke penyimpanan permanen/basis data).
+
+### Verification
+- `npm run typecheck` -> passed.
+- `npm run lint` -> passed (0 error, 0 warning).
+- `npm run test` -> **204/204 hijau** (24 berkas test).
+- `npm run gate:demo` -> **6/6 lolos**.
+- `npm run speech:smoke` -> **6/6 lolos**.
+
+### Known Issues / Next Step
+1. **API-AUTH-007 (Google OAuth)**: Satu-satunya endpoint yang belum `Verified` dari 44 API ID karena menunggu kredensial Google Cloud client ID & secret dari pemilik proyek.
+2. **Push ke origin**: Seluruh pekerjaan tersimpan rapi di lokal branch `main` menunggu arahan pemilik repo.
+
+---
+
+## EXEC-013 (17 Des 2026) — Ketahanan LLM Multi-Attempt, Timeout Budget Serverless, Ekstraksi Core Evaluasi, dan Gate Golden Set 3 Bahasa (FR-OPS-BE-005 / RK-02)
+
+### Status / Kondisi
+- **Pekerjaan**:
+  1. **Ketahanan LLM Gateway (`lib/providers/llm/gateway.ts`)**:
+     - Penambahan percobaan ke-3: primary polos -> fallback + repair -> fallback polos tanpa repair.
+     - Penerapan total timeout budget (`LLM_TOTAL_TIMEOUT_MS = 50.000 ms`) agar rangkaian retry tidak melewati batas `maxDuration = 60` pada route Next.js serverless.
+     - Diagnosa kunci `zodIssuePath` pada metadata `ai_runs` saat `SCHEMA_MISMATCH`.
+  2. **Transparansi Sumber Rencana (`planSource`)**:
+     - Penambahan field opsional `planSource?: "llm" | "fallback"` pada `SessionPlanDTO` (`types/plan.ts`), `SessionPlanPayload` (`lib/db/schema.ts`), dan `toSessionPlanDto` (`lib/sessions/plan-service.ts`) tanpa merusak kontrak FE yang ada.
+  3. **Ekstraksi Inti Evaluasi Murni (`lib/evaluation/core.ts`)**:
+     - Memisahkan pipeline inferensi + penskalaan skor + verifikasi kutipan (`verifyQuoteInAnswer`) + sanitasi Bahasa Indonesia dari akses basis data.
+     - Dipakai bersama oleh runner background (`lib/evaluation/runner.ts`) dan harness pengujian kualitas.
+  4. **Resiliensi Skema Domain Evaluator (`lib/domain/evaluation.ts`)**:
+     - Preprocessor toleran pada `contentEvaluationSchema` dan `languageEvaluationSchema` yang secara otomatis membungkus aspek saat model mengembalikan format flattened (`{ grammar, vocabulary, ... }` langsung di root) dan batas feedback hingga 1000 karakter.
+  5. **Golden Set 3 Bahasa (`scripts/golden-set/`)**:
+     - Penyusunan berkas uji autentik untuk siswa SMK / fresh graduate Indonesia: `en-US.json`, `de-DE.json`, `ja-JP.json` (masing-masing 7 kasus: teknis kuat, tenses/wortstellung/keigo, false friends/kasus/partikel, jawaban lemah kontras konten, etiket Siezen vs Duzen / Ore, dan rencana karier).
+     - Seluruh kutipan error yang ditanam terbukti secara statis verbatim ada di teks jawaban via `tests/golden-set-fixtures.test.ts` (12/12 uji passing).
+  6. **Harness Gate Golden Set (`scripts/gate-golden-set.ts`)**:
+     - Menjalankan evaluasi tanpa memotong kuota harian pengguna (`userId = null`).
+     - Mengukur Recall, Drop Rate (proxy halusinasi), Score Contrast, Hard-fail bias guardrail, dan kebocoran aksara asing.
+  7. **Penetapan Ambang Kelulusan de-DE & ja-JP (`docs/srs/be/SRS_OPS_BE.md` §191)**:
+     - Menutup status open issue `[ISI]` dengan nilai batas terukur berdasarkan hasil baseline.
+- **Hasil gate**:
+  - `gate:golden-set` -> **LULUS SEMUA BAHASA (en-US, de-DE, ja-JP)**.
+    - `en-US`: Recall 75-100%, DropRate 0.0%, Kontras 40 pt, Guardrail AMAN.
+    - `de-DE`: Recall 92-100%, DropRate 0-5.3%, Kontras 35-45 pt, Guardrail AMAN.
+    - `ja-JP`: Recall 87.5-100%, DropRate 0-5.3%, Kontras 25-35 pt, Guardrail AMAN.
+  - `npm test` -> **217/217 lolos** (25 berkas test).
+  - `npm run typecheck` & `npm run lint` -> **100% hijau**.
+
+### Files Changed
+- `lib/env.ts` (DIUBAH) - `LLM_TOTAL_TIMEOUT_MS` default 50.000 ms.
+- `.env.example` (DIUBAH) - dokumentasi `LLM_TOTAL_TIMEOUT_MS`.
+- `docs/00_TECH_STACK.md` (DIUBAH) - pencatatan variabel `LLM_TOTAL_TIMEOUT_MS`.
+- `lib/providers/llm/types.ts` (DIUBAH) - opsi `timeoutMs` pada `LLMCallOptions`.
+- `lib/providers/llm/openai-compatible.ts` (DIUBAH) - membaca `timeoutMs` dinamis per panggilan.
+- `lib/providers/llm/gateway.ts` (DIUBAH) - 3 attempts + total timeout budget guard + detail `SCHEMA_MISMATCH`.
+- `types/plan.ts` (DIUBAH) - `planSource?: "llm" | "fallback"` pada `SessionPlanDTO`.
+- `lib/db/schema.ts` (DIUBAH) - `planSource` pada `SessionPlanPayload`.
+- `lib/sessions/plan-service.ts` (DIUBAH) - penandaan sumber `llm` vs `fallback`.
+- `lib/domain/evaluation.ts` (DIUBAH) - normalisasi preprocessor untuk flattened aspects dan panjang feedback.
+- `lib/evaluation/core.ts` (**BARU**) - modul evaluasi inti independen dari database.
+- `lib/evaluation/runner.ts` (DIUBAH) - mengadopsi `runCoreEvaluation` dari core.
+- `scripts/golden-set/en-US.json` (**BARU**) - 7 fixture kasus wawancara Bahasa Inggris.
+- `scripts/golden-set/de-DE.json` (**BARU**) - 7 fixture kasus wawancara Bahasa Jerman.
+- `scripts/golden-set/ja-JP.json` (**BARU**) - 7 fixture kasus wawancara Bahasa Jepang.
+- `tests/golden-set-fixtures.test.ts` (**BARU**) - 12 unit test integritas statis kutipan error fixture.
+- `tests/llm-gateway.test.ts` (DIUBAH) - pengujian 3 attempts gateway dan isolasi perbaikan prompt.
+- `scripts/gate-golden-set.ts` (**BARU**) - skrip CLI gate evaluasi golden set.
+- `package.json` (DIUBAH) - script `gate:golden-set`.
+- `docs/srs/be/SRS_OPS_BE.md` (DIUBAH) - FR-OPS-BE-005 status `Implemented` dan penutupan `[ISI]` §191.
+- `docs/03_RUNBOOK.md` (DIUBAH) - dokumentasi perintah `gate:golden-set`.
+
+## EXEC-014 (24 Des 2026) - STT Opsional Session/Turn, Simpan Hasil Pengucapan, dan Perbaikan Speech Tester (VR-SPCH-001)
+
+### Status / Kondisi
+- **Pekerjaan**:
+  1. **`sessionId` dan `turnNo` menjadi opsional pada `POST /api/speech/transcribe`**:
+     - Sebelumnya `sessionId` dan `turnNo` keduanya wajib, sehingga pengujian suara mandiri (cek mikrofon, transkrip di luar giliran) tidak bisa dilakukan.
+     - Sekarang `sessionId` opsional; `turnNo` opsional **hanya** bila `sessionId` disertakan. Bila `sessionId` ada, giliran tetap divalidasi dan kepemilikan sesi tetap diperiksa.
+     - Isolasi tenant dipertahankan: sesi milik pengguna lain dijawab `404 NOT_FOUND`, bukan `403`.
+  2. **Penyimpanan hasil pengucapan jadi bersyarat**:
+     - Baris `pronunciationResults` hanya ditulis bila ada konteks sesi (`sessionId` + `turnNo` valid). Audio tetap tidak pernah disimpan (BR-SPCH-004).
+  3. **`public/speech-tester.html`**:
+     - Galat kini dibaca dari bentuk envelope BE (`err?.error?.message`), sebelumnya hanya pesan polos.
+     - `MediaRecorder.start(250)` agar potongan WebM/Opus langsung dapat didekode.
+     - Penjaga ukuran payload: rekaman di bawah 200 byte ditolak dengan pesan jelas, bukan mengirim audio kosong.
+  4. **`docs/srs/be/SRS_SPCH_BE.md` VR-SPCH-001** diselaraskan dengan perilaku baru.
+- **Dampak**:
+  - Tidak ada perubahan breaking untuk klien yang sudah mengirim `sessionId` + `turnNo`.
+  - Klien yang hanya ingin transkrip bebas kini bisa memanggil endpoint tanpa konteks sesi.
+
+### Files Changed
+- `app/api/speech/transcribe/route.ts` (DIUBAH) - `sessionId`/`turnNo` opsional + simpan `pronunciationResults` bila konteks sesi ada.
+- `docs/srs/be/SRS_SPCH_BE.md` (DIUBAH) - VR-SPCH-001 selaras dengan kontrak opsional.
+- `public/speech-tester.html` (BARU) - tester STT mandiri: parsing envelope galat, `MediaRecorder.start(250)`, penjaga payload minimum.
+

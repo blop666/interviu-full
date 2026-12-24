@@ -56,55 +56,99 @@ const rawScore = z
   .min(RAW_SCORE_MIN, "Skor aspek minimal 1.")
   .max(RAW_SCORE_MAX, "Skor aspek maksimal 5.");
 
+const normalizeContentPayload = (raw: unknown): unknown => {
+  if (typeof raw === "object" && raw !== null) {
+    const obj = raw as Record<string, unknown>;
+    if (!obj.aspects && ("relevance" in obj || "depth" in obj)) {
+      return {
+        aspects: {
+          relevance: obj.relevance,
+          depth: obj.depth,
+          structure: obj.structure,
+          evidence: obj.evidence,
+        },
+        feedback: typeof obj.feedback === "string" && obj.feedback.trim().length > 0
+          ? obj.feedback
+          : "Jawaban sudah dievaluasi.",
+      };
+    }
+  }
+  return raw;
+};
+
 /** Skema keluaran Evaluator Isi. */
-export const contentEvaluationSchema = z.object({
-  aspects: z.object({
-    relevance: rawScore,
-    depth: rawScore,
-    structure: rawScore,
-    evidence: rawScore,
+export const contentEvaluationSchema = z.preprocess(
+  normalizeContentPayload,
+  z.object({
+    aspects: z.object({
+      relevance: rawScore,
+      depth: rawScore,
+      structure: rawScore,
+      evidence: rawScore,
+    }),
+    feedback: z
+      .string()
+      .trim()
+      .min(1, "Umpan balik isi wajib diisi.")
+      .max(1000),
   }),
-  feedback: z
-    .string()
-    .trim()
-    .min(1, "Umpan balik isi wajib diisi.")
-    .max(600),
-});
+);
 
 export type ContentEvaluationOutput = z.infer<typeof contentEvaluationSchema>;
 
+const normalizeLanguagePayload = (raw: unknown): unknown => {
+  if (typeof raw === "object" && raw !== null) {
+    const obj = raw as Record<string, unknown>;
+    if (!obj.aspects && ("grammar" in obj || "vocabulary" in obj)) {
+      return {
+        ...obj,
+        aspects: {
+          grammar: obj.grammar,
+          vocabulary: obj.vocabulary,
+          naturalness: obj.naturalness,
+          etiquette: obj.etiquette,
+        },
+      };
+    }
+  }
+  return raw;
+};
+
 /** Skema keluaran Evaluator Bahasa. */
-export const languageEvaluationSchema = z.object({
-  aspects: z.object({
-    grammar: rawScore,
-    vocabulary: rawScore,
-    naturalness: rawScore,
-    etiquette: rawScore,
+export const languageEvaluationSchema = z.preprocess(
+  normalizeLanguagePayload,
+  z.object({
+    aspects: z.object({
+      grammar: rawScore,
+      vocabulary: rawScore,
+      naturalness: rawScore,
+      etiquette: rawScore,
+    }),
+    corrections: z
+      .array(
+        z.object({
+          category: z.enum(CORRECTION_CATEGORIES),
+          originalQuote: z
+            .string()
+            .trim()
+            .min(1, "Kutipan asli wajib diisi.")
+            .max(400),
+          suggestedFix: z
+            .string()
+            .trim()
+            .min(1, "Saran perbaikan wajib diisi.")
+            .max(400),
+          explanationId: z
+            .string()
+            .trim()
+            .min(1, "Penjelasan wajib diisi.")
+            .max(600),
+        }),
+      )
+      .max(8)
+      .default([]),
   }),
-  corrections: z
-    .array(
-      z.object({
-        category: z.enum(CORRECTION_CATEGORIES),
-        originalQuote: z
-          .string()
-          .trim()
-          .min(1, "Kutipan asli wajib diisi.")
-          .max(400),
-        suggestedFix: z
-          .string()
-          .trim()
-          .min(1, "Saran perbaikan wajib diisi.")
-          .max(400),
-        explanationId: z
-          .string()
-          .trim()
-          .min(1, "Penjelasan wajib diisi.")
-          .max(600),
-      }),
-    )
-    .max(8)
-    .default([]),
-});
+);
 
 export type LanguageEvaluationOutput = z.infer<
   typeof languageEvaluationSchema

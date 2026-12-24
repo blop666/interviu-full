@@ -95,7 +95,7 @@ entri `EXEC-011`).
 | `API-OPS-002` | `GET /api/usage` | `FR-OPS-BE-003` | `FR-HOME-FE-001` | `use-home` | `UsageSummaryDTO` | Verified | Kuota WIB |
 | `API-AUTH-001` | `POST /api/auth/register` | `FR-AUTH-BE-001` | `FR-AUTH-FE-002` | `use-auth` | `RegisterRequest`, `AuthUserResponse` | Verified | + Consent |
 | `API-AUTH-002` | `POST /api/auth/login` | `FR-AUTH-BE-001` | `FR-AUTH-FE-001` | `use-auth` | `LoginRequest`, `AuthUserResponse` | Verified | — |
-| `API-AUTH-003` | `POST /api/auth/demo` | `FR-AUTH-BE-004` | `FR-AUTH-FE-001` | `use-auth` | `AuthUserResponse` | Not wired | Route ada, tapi sandbox `DEMO_JUDGE` belum diuji gate (butuh `DEMO_JUDGE_ENABLED=true` + akun seed) |
+| `API-AUTH-003` | `POST /api/auth/demo` | `FR-AUTH-BE-004` | `FR-AUTH-FE-001` | `use-auth` | `AuthUserResponse` | Verified | Satu-klik login DEMO_JUDGE, proteksi hard-delete, reset sandbox teruji via gate:demo (`EXEC-012`) |
 | `API-AUTH-004` | `POST /api/auth/logout` | `FR-AUTH-BE-001` | `FR-AUTH-FE-003` | `use-auth` | `LogoutResponse` | Verified | — |
 | `API-AUTH-005` | `GET /api/auth/me` | `FR-AUTH-BE-001` | `FR-AUTH-FE-003` | `use-auth` | `AuthUserResponse` | Verified | — |
 | `API-AUTH-006` | `POST /api/auth/consent` | `FR-AUTH-BE-003` | `FR-AUTH-FE-003` | `use-auth` | `ConsentRequest` | Verified | — |
@@ -294,8 +294,8 @@ Pemetaan ID lama dokumen 01 (`BR-01…25`) ke ID modul ada di `01_PRD.md` §9. S
 | `CC-09` | `HomeSummaryDTO.quota` dan `UsageSummaryDTO` **tambah 2 field**: `speechSecondsUsed` & `speechSecondsLimit` (menutup temuan `EXEC-010` butir 4). Perubahan aditif - field lama tidak berubah | `SRS_HOME_BE.md` §4, `SRS_OPS_BE.md` §4, `types/health.ts` |
 | `CC-10` | **API baru** `API-SET-005` = `GET /api/me/export` (portabilitas data). Registri wiring naik dari **43 menjadi 44** API ID. Penambahan endpoint, bukan perubahan kontrak lama | `SRS_SET_BE.md` §4, `SRS_SET_FE.md`, `docs/05_BATCH4_PLAN.md` (K-6) |
 
-Status wiring per 15 Des 2026 (`EXEC-011`): **42 dari 44 API ID berstatus
+Status wiring per 17 Des 2026 (`EXEC-012`): **43 dari 44 API ID berstatus
 `Verified`** (sudah diimplementasikan dan diuji gate otomatis terhadap
-Supabase + LLM live). API ID yang belum `Verified`: `API-AUTH-003`
-(sandbox `DEMO_JUDGE`) dan `API-AUTH-007` (OAuth Google - belum ada
-kredensial). `API-SET-005` adalah API ID ke-44 dan sudah `Verified`.
+Supabase + LLM live). API ID yang belum `Verified`: `API-AUTH-007`
+(OAuth Google - belum ada kredensial client ID/secret). `API-AUTH-003`
+sudah aktif dan terverifikasi penuh (`DEMO_JUDGE`).

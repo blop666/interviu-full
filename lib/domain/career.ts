@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { uuidSchema } from "@/lib/domain/document";
+import { sanitizeIndonesianText } from "@/lib/llm/sanitize";
 import type { CareerSuggestionItem, CareerTargetLang } from "@/types/career";
 
 /**
@@ -224,11 +225,11 @@ export function sanitizeCareerSuggestions(params: {
 
     items.push({
       id: `sug_${items.length + 1}`,
-      roleTitle: draft.roleTitle.trim(),
-      rationaleId: draft.rationale.trim(),
+      roleTitle: sanitizeIndonesianText(draft.roleTitle),
+      rationaleId: sanitizeIndonesianText(draft.rationale),
       matchedFacts,
       suggestedTargetLang: draft.suggestedTargetLang ?? params.fallbackLang,
-      sampleJobSummary: draft.sampleJobSummary.trim(),
+      sampleJobSummary: sanitizeIndonesianText(draft.sampleJobSummary),
     });
   }
 

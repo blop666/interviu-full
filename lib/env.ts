@@ -46,6 +46,13 @@ const serverEnvSchema = z.object({
     .min(1000)
     .max(300_000)
     .default(45_000),
+  /** Batas total waktu lintas seluruh percobaan LLM (default 50.000 ms agar aman di bawah maxDuration = 60s). */
+  LLM_TOTAL_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .min(3000)
+    .max(300_000)
+    .default(50_000),
   /**
    * Tingkat penalaran yang dikirim ke penyedia LLM.
    *

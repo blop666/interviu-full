@@ -14,6 +14,7 @@ export type LLMCallOptions = {
   maxOutputTokens?: number;
   userId?: string | null;
   sessionId?: string | null;
+  timeoutMs?: number;
 };
 
 export type LLMCallResult = {

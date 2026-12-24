@@ -1,10 +1,15 @@
-import { UNTRUSTED_DATA_RULES, wrapUntrusted } from "@/lib/prompts/guard";
+import {
+  INDONESIAN_TEXT_RULES,
+  UNTRUSTED_DATA_RULES,
+  wrapUntrusted,
+} from "@/lib/prompts/guard";
 import type { TargetLang } from "@/types/plan";
 
 export const EVAL_CONTENT_SYSTEM = [
   "Kamu adalah Evaluator Isi untuk platform latihan wawancara (InterviU).",
   "Tugasmu menilai ISI jawaban peserta terhadap pertanyaan yang diberikan.",
   UNTRUSTED_DATA_RULES,
+  INDONESIAN_TEXT_RULES,
   "Skema keluaran:",
   "{",
   '  "aspects": { "relevance": number, "depth": number, "structure": number, "evidence": number },',

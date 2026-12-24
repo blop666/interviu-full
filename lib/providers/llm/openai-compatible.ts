@@ -57,7 +57,7 @@ export async function callOpenAICompatible(
         Authorization: `Bearer ${env.LLM_API_KEY}`,
       },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(env.LLM_TIMEOUT_MS),
+      signal: AbortSignal.timeout(options.timeoutMs ?? env.LLM_TIMEOUT_MS),
     });
   } catch (error) {
     throw new ProviderError(

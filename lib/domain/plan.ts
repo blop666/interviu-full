@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { sanitizeIndonesianText } from "@/lib/llm/sanitize";
 import type {
   DecisionTraceDTO,
   InterviewLevel,
@@ -169,7 +170,7 @@ export function sanitizeDecisionTrace(
     // Jejak keputusan selalu ada. Bila model tidak memberikan alasan,
     // kode memakai alasan deterministik (benar, bukan dikarang).
     rationaleId:
-      trace.rationaleId.trim().slice(0, 800) ||
+      sanitizeIndonesianText(trace.rationaleId).slice(0, 800) ||
       "Rencana disusun dari profil karier dan lowongan yang dipilih peserta, lalu diurutkan mengikuti bobot slot tetap.",
   };
 }
@@ -179,16 +180,16 @@ export function sanitizeMatchSummary(
 ): MatchSummaryDTO {
   const clean = (items: string[], max: number) =>
     items
-      .map((item) => item.trim())
+      .map((item) => sanitizeIndonesianText(item))
       .filter((item) => item.length > 0)
       .slice(0, max);
 
   return {
-    level: summary.level.trim().slice(0, 80) || "umum",
+    level: sanitizeIndonesianText(summary.level).slice(0, 80) || "umum",
     matchedSkills: clean(summary.matchedSkills, 20),
     gaps: clean(summary.gaps, 20),
     note:
-      summary.note.trim().slice(0, 600) ||
+      sanitizeIndonesianText(summary.note).slice(0, 600) ||
       "Profil karier dan lowongan sudah dibandingkan; tidak ada catatan tambahan.",
   };
 }

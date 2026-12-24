@@ -5,6 +5,7 @@ const state = vi.hoisted(() => ({
   aiRunRows: [] as Array<{ status: string; errorCode: string | null }>,
   providerCalls: [] as string[],
   responses: new Map<string, string>(),
+  queuedResponses: [] as string[],
   systemPrompts: [] as string[],
 }));
 
@@ -14,6 +15,8 @@ vi.mock("@/lib/env", () => ({
     LLM_PROVIDER_MODE: "live",
     LLM_MODEL_PRIMARY: "model-primary",
     LLM_MODEL_FALLBACK: "model-fallback",
+    LLM_TIMEOUT_MS: 45_000,
+    LLM_TOTAL_TIMEOUT_MS: 50_000,
   },
 }));
 
@@ -39,10 +42,11 @@ vi.mock("@/lib/providers/llm/openai-compatible", () => ({
   ) => {
     state.providerCalls.push(model);
     state.systemPrompts.push(options.messages[0]?.content ?? "");
+    const queued = state.queuedResponses.shift();
     return {
       provider: "test",
       model,
-      rawContent: state.responses.get(model) ?? "{}",
+      rawContent: queued ?? state.responses.get(model) ?? "{}",
       tokensIn: 10,
       tokensOut: 10,
       latencyMs: 5,
@@ -68,6 +72,7 @@ describe("gateway LLM", () => {
     state.aiRunRows.length = 0;
     state.providerCalls.length = 0;
     state.systemPrompts.length = 0;
+    state.queuedResponses.length = 0;
     state.responses.clear();
   });
 
@@ -118,7 +123,7 @@ describe("gateway LLM", () => {
     expect(result).toEqual({ headline: "Developer", skills: ["HTML"] });
     expect(state.aiRunRows[0]).toMatchObject({
       status: "invalid_output",
-      errorCode: "SCHEMA_MISMATCH",
+      errorCode: expect.stringContaining("SCHEMA_MISMATCH"),
     });
   });
 
@@ -135,7 +140,11 @@ describe("gateway LLM", () => {
         isMeaningful: (data) => data.skills.length > 0,
       }),
     ).rejects.toMatchObject({ code: "EVALUATION_INVALID_OUTPUT" });
-    expect(state.providerCalls).toEqual(["model-primary", "model-fallback"]);
+    expect(state.providerCalls).toEqual([
+      "model-primary",
+      "model-fallback",
+      "model-fallback",
+    ]);
   });
 
   it("menambahkan instruksi perbaikan pada percobaan kedua", async () => {
@@ -151,5 +160,31 @@ describe("gateway LLM", () => {
     expect(state.systemPrompts[0]).toBe("SYSTEM-ORIGINAL");
     expect(state.systemPrompts[1]).toContain("SYSTEM-ORIGINAL");
     expect(state.systemPrompts[1]).toContain("JSON");
+  });
+
+  it("mencoba percobaan ketiga tanpa instruksi perbaikan bila percobaan kedua gagal skema", async () => {
+    state.queuedResponses.push(
+      "bukan json", // call 1: primary, no repair -> fails
+      JSON.stringify({ headline: "Developer", skills: "bukan array" }), // call 2: fallback, repair -> fails schema
+      filledPayload, // call 3: fallback, no repair -> succeeds
+    );
+
+    const runStructuredJson = await loadGateway();
+    const result = await runStructuredJson({
+      component: "extract-profile",
+      system: "SYSTEM-ORIGINAL",
+      user: "pengguna",
+      schema,
+    });
+
+    expect(result).toEqual({ headline: "Developer", skills: ["HTML"] });
+    expect(state.providerCalls).toEqual([
+      "model-primary",
+      "model-fallback",
+      "model-fallback",
+    ]);
+    expect(state.systemPrompts[0]).toBe("SYSTEM-ORIGINAL");
+    expect(state.systemPrompts[1]).toContain("JSON");
+    expect(state.systemPrompts[2]).toBe("SYSTEM-ORIGINAL"); // attempt 3: repair is false!
   });
 });

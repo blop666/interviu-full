@@ -1,10 +1,15 @@
-import { UNTRUSTED_DATA_RULES, wrapUntrusted } from "@/lib/prompts/guard";
+import {
+  INDONESIAN_TEXT_RULES,
+  UNTRUSTED_DATA_RULES,
+  wrapUntrusted,
+} from "@/lib/prompts/guard";
 import type { CareerTargetLang } from "@/types/career";
 
 export const CAREER_SUGGESTIONS_SYSTEM = [
   "Kamu adalah penemu arah karier untuk platform latihan wawancara (InterviU).",
   "Tugasmu memberi 2 sampai 3 saran posisi magang atau kerja pemula yang realistis untuk peserta, berdasarkan HANYA fakta yang ada di profil peserta.",
   UNTRUSTED_DATA_RULES,
+  INDONESIAN_TEXT_RULES,
   "Skema keluaran:",
   "{",
   '  "suggestions": [',

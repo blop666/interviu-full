@@ -148,10 +148,10 @@ Request AI (modul lain)
 - **Deskripsi (lanjutan):** `llm:smoke` wajib menguji **dua hal**: (1) gateway menerima `response_format: { type: 'json_object' }`; (2) keluaran valid terhadap skema Zod. Bila structured output `json_schema` ternyata didukung, catat di log — jangan ubah kode secara diam-diam.
 - **Acceptance:** `AC-OPS-BE-004` — `GET /api/health` mengembalikan 200 dalam < 500 ms; `llm:smoke` memverifikasi JSON valid pada kedua model.
 
-### FR-OPS-BE-005: Golden Set & Audit Event Kritis (Status: Partial - `recordAuditEvent()` selesai; fixture golden set `scripts/golden-set/*.json` belum dibuat)
+### FR-OPS-BE-005: Golden Set & Audit Event Kritis (Status: Implemented - Golden Set & Audit Events Lengkap)
 - **Feature:** F-OPS-04, F-OPS-05, F-OPS-07
-- **Deskripsi:** Helper `recordAuditEvent()` mencatat event kritis (`consent.granted`, `account.deleted`, `auth.login_failed`, `demo.reset`) ke `audit_events`; struktur fixture golden set (`scripts/golden-set/*.json`) disiapkan untuk `en-US`, `de-DE`, `ja-JP`.
-- **Acceptance:** `AC-OPS-BE-005` — Event kritis tercatat immutable di `audit_events` tanpa payload sensitif.
+- **Deskripsi:** Helper `recordAuditEvent()` mencatat event kritis (`consent.granted`, `account.deleted`, `auth.login_failed`, `demo.reset`) ke `audit_events`; fixture golden set (`scripts/golden-set/{en-US,de-DE,ja-JP}.json`) diuji secara berkala lewat `scripts/gate-golden-set.ts` dan diverifikasi integritasnya oleh `tests/golden-set-fixtures.test.ts`.
+- **Acceptance:** `AC-OPS-BE-005` — Event kritis tercatat immutable di `audit_events` tanpa payload sensitif; seluruh bahasa golden set lolos gate kualitas (Recall >= 60%, DropRate <= 25%, Score Contrast >= 20 pt, Guardrail Violations = 0, Script Leakage = 0).
 
 ---
 
@@ -188,7 +188,12 @@ scripts/llm-smoke.ts
 ## 8. Open Issues dan `[ISI]`
 1. **TS-04 (SELESAI):** Provider **aerolink** `https://cgapi.aerolink.lat/v1` (OpenAI-compatible), `LLM_MODEL_PRIMARY = gpt-6-luna`, `LLM_MODEL_FALLBACK = gpt-6.1-terra`. Katalog model diverifikasi live 14 Des 2026 (9 model, endpoint `openai-chat` + `openai-responses`). Yang **belum** terverifikasi adalah dukungan `response_format: json_schema` — mitigasinya sudah ada di `SRS_EVAL_BE.md` BR-EVAL-005.
 2. **`QUOTA_GLOBAL_TOKENS_PER_DAY` (SELESAI):** **10.000.000 token/hari** (≈ 240 sesi/hari pada `gpt-6-luna`; ≈ $0,85/hari pada $0,10/M in + $0,50/M out).
-3. **`[ISI]` Golden Set (F-OPS-04):** Ambang skor kelulusan kualitas evaluasi untuk `de-DE` dan `ja-JP` belum ditetapkan.
+3. **Golden Set (F-OPS-04, SELESAI 17 Des 2026):** Ambang kelulusan kualitas evaluasi untuk `en-US`, `de-DE`, dan `ja-JP` ditetapkan berdasarkan pengukuran baseline nyata:
+   - **Guardrail Hard-Fail:** 0 toleransi (larangan bias usia, gender, suku, aksen, klaim skor resmi).
+   - **Script Leakage Hard-Fail:** 0 toleransi (larangan token CJK/Hangul/Sirilik bocor ke Bahasa Indonesia, kecuali kosakata Jepang yang relevan pada `ja-JP`).
+   - **Recall Error Ditanam:** minimal **60%** (baseline: en-US 75-100%, de-DE 92-100%, ja-JP 87-100%).
+   - **Drop Rate (Halusinasi Kutipan):** maksimal **25%** (baseline: en-US 0%, de-DE 0-5.3%, ja-JP 0-5.3%).
+   - **Score Contrast:** minimal **20 poin** antara jawaban kuat dan lemah (baseline: 25-45 poin).
 4. **`[ISI]` Stabilitas free tier speech:** kuota Groq (8 jam/hari) dan Azure F0 (5 jam/bulan) dapat berubah sewaktu-waktu; angka batas kuota global suara wajib diverifikasi ulang setiap kali provider diganti.
 5. **Database (SELESAI 15 Des 2026):** PostgreSQL **Supabase** free tier (ganti dari Neon, lihat `CC-05`). Driver `postgres` (postgres.js) + Drizzle ORM; Supabase Auth **tidak dipakai** karena sesi memakai cookie custom (TS-02). Koneksi serverless wajib lewat **Supavisor pooler** dengan `prepare: false`. Watchlist: project di-pause otomatis setelah ~7 hari tanpa aktivitas; batas 500 MB DB, 1 GB file storage, 5 GB egress/bulan.
 6. **Rate limit (SELESAI 15 Des 2026):** penyimpanan counter memakai tabel `rate_limit_buckets` (fixed window, `INSERT ... ON CONFLICT DO UPDATE ... WHERE count < limit`), bukan in-memory, agar konsisten antar-instance serverless. Lihat `SRS_AUTH_BE.md` §8 butir 3.

@@ -62,6 +62,11 @@ export type SessionPlanDTO = {
   matchSummary: MatchSummaryDTO;
   topics: PlanTopicDTO[];
   decisionTrace: DecisionTraceDTO;
+  /**
+   * Asal penyusunan rencana: "llm" (disusun AI) atau "fallback" (jaring pengaman deterministik).
+   * Transparan ke pengguna/juri (P0-4).
+   */
+  planSource?: "llm" | "fallback";
 };
 
 export type EtiquetteTipDTO = {

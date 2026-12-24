@@ -113,9 +113,26 @@ export async function runStructuredJson<T>(
   const attempts: Array<{ model: string; repair: boolean }> = [
     { model: env.LLM_MODEL_PRIMARY, repair: false },
     { model: env.LLM_MODEL_FALLBACK, repair: true },
+    { model: env.LLM_MODEL_FALLBACK, repair: false },
   ];
 
+  const overallStartedAt = Date.now();
+
   for (const attempt of attempts) {
+    const elapsed = Date.now() - overallStartedAt;
+    const remainingMs = env.LLM_TOTAL_TIMEOUT_MS - elapsed;
+    if (remainingMs < 3000) {
+      console.warn("[interviu] budget waktu LLM habis sebelum attempt berikutnya", {
+        component: options.component,
+        model: attempt.model,
+        elapsed,
+        budget: env.LLM_TOTAL_TIMEOUT_MS,
+      });
+      break;
+    }
+
+    const attemptTimeoutMs = Math.min(env.LLM_TIMEOUT_MS, remainingMs);
+
     const messages: LLMMessage[] = [
       { role: "system", content: options.system },
       { role: "user", content: options.user },
@@ -137,6 +154,7 @@ export async function runStructuredJson<T>(
         maxOutputTokens: options.maxOutputTokens,
         userId: options.userId ?? null,
         sessionId: options.sessionId ?? null,
+        timeoutMs: attemptTimeoutMs,
       });
     } catch (error) {
       await logAiRun({
@@ -184,6 +202,28 @@ export async function runStructuredJson<T>(
       (options.isMeaningful === undefined || options.isMeaningful(validated.data));
 
     if (!meaningful) {
+      let mismatchCode = "SCHEMA_MISMATCH";
+      if (!validated.success) {
+        console.warn("[interviu] skema JSON tidak cocok", {
+          component: options.component,
+          model: attempt.model,
+          keys:
+            typeof payload === "object" && payload !== null
+              ? Object.keys(payload)
+              : typeof payload,
+          issues: validated.error.issues
+            .map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`)
+            .slice(0, 5),
+        });
+        const summary = validated.error.issues
+          .map((issue) => issue.path.join(".") || "(root)")
+          .filter((v, i, a) => a.indexOf(v) === i)
+          .slice(0, 2)
+          .join(",");
+        if (summary) {
+          mismatchCode = `SCHEMA_MISMATCH:${summary}`.slice(0, 50);
+        }
+      }
       await logAiRun({
         userId: options.userId ?? null,
         sessionId: options.sessionId ?? null,
@@ -194,7 +234,7 @@ export async function runStructuredJson<T>(
         tokensOut: result.tokensOut,
         latencyMs: result.latencyMs,
         status: "invalid_output",
-        errorCode: validated.success ? EMPTY_OUTPUT : "SCHEMA_MISMATCH",
+        errorCode: validated.success ? EMPTY_OUTPUT : mismatchCode,
       });
       continue;
     }

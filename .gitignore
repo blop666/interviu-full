@@ -4,6 +4,12 @@
 /HOW TO USE COMPONENT/
 /design-refference/
 
+# --- Folder lokal (TIDAK boleh masuk git) ---
+# `tes-api/` = probe manual ke API produksi; murni lokal.
+/tes-api/
+# Duplikat FE lama (repo sudah monorepo sekarang; isi FE ada di root).
+/frontend/
+
 # --- Dependencies ---
 node_modules/
 

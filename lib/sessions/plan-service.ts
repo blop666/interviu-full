@@ -280,6 +280,7 @@ export async function generateSessionPlan(params: {
     targetLang: params.targetLang,
     level: params.level,
     mode: params.mode,
+    planSource: "llm",
   };
 }
 
@@ -354,6 +355,7 @@ function buildFallbackPlan(
     targetLang: params.targetLang,
     level: params.level,
     mode: params.mode,
+    planSource: "fallback",
   };
 }
 
@@ -381,6 +383,7 @@ export function toSessionPlanDto(
       focus: topic.focus,
     })),
     decisionTrace: plan.decisionTrace,
+    planSource: plan.planSource ?? "llm",
   };
 }
 

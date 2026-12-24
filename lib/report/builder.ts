@@ -19,6 +19,10 @@ import {
 } from "@/lib/prompts/generate-report";
 import { runStructuredJson } from "@/lib/providers/llm/gateway";
 import {
+  sanitizeIndonesianArray,
+  sanitizeIndonesianText,
+} from "@/lib/llm/sanitize";
+import {
   combineScores,
   computeWeightedSessionScore,
 } from "@/lib/scoring/calculator";
@@ -430,11 +434,8 @@ export async function buildReport(params: {
       contentScore: scores.contentScore,
       languageScore: scores.languageScore,
       overallScore: overallScore.toFixed(2),
-      summaryId: generation.summaryId.trim(),
-      topPriorities: generation.topPriorities
-        .map((item) => item.trim())
-        .filter((item) => item.length > 0)
-        .slice(0, 5),
+      summaryId: sanitizeIndonesianText(generation.summaryId),
+      topPriorities: sanitizeIndonesianArray(generation.topPriorities).slice(0, 5),
       decisionTrace: {
         turnsEvaluated: scores.turnsEvaluated,
         verifiedCorrectionsCount: scores.verifiedCorrectionsCount,

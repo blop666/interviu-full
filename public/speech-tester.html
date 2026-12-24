@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>InterviU — Voice & Speech Tester (STT + TTS)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f172a;
+      color: #f1f5f9;
+      margin: 0;
+      padding: 32px 16px;
+      display: flex;
+      justify-content: center;
+    }
+    .container {
+      width: 100%;
+      max-width: 760px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    header {
+      border-bottom: 1px solid #334155;
+      padding-bottom: 16px;
+    }
+    h1 { font-size: 22px; margin: 0 0 6px; color: #38bdf8; }
+    p.sub { font-size: 13px; color: #94a3b8; margin: 0; line-height: 1.5; }
+    .auth-banner {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+    }
+    .auth-status { display: flex; align-items: center; gap: 8px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; }
+    .dot.online { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+    .dot.offline { background: #ef4444; }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    h2 { font-size: 16px; margin: 0; display: flex; align-items: center; gap: 8px; }
+    label { font-size: 12px; font-weight: 600; color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.05em; }
+    select, textarea, input {
+      background: #0f172a;
+      border: 1px solid #334155;
+      color: #f1f5f9;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 14px;
+      width: 100%;
+    }
+    select:focus, textarea:focus { outline: none; border-color: #38bdf8; }
+    textarea { min-height: 80px; resize: vertical; line-height: 1.5; }
+    .presets { display: flex; gap: 8px; flex-wrap: wrap; }
+    .preset-btn {
+      background: #334155;
+      border: 0;
+      color: #cbd5e1;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .preset-btn:hover { background: #475569; color: #fff; }
+    button.primary {
+      background: #0284c7;
+      color: #fff;
+      font-weight: 600;
+      border: 0;
+      border-radius: 8px;
+      padding: 10px 20px;
+      font-size: 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 0.15s;
+    }
+    button.primary:hover:not(:disabled) { background: #0369a1; }
+    button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.rec-start { background: #16a34a; }
+    button.rec-start:hover:not(:disabled) { background: #15803d; }
+    button.rec-stop { background: #dc2626; animation: pulse 1.5s infinite; }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.7; }
+    }
+    .mic-row { display: flex; align-items: center; gap: 12px; }
+    .meter-container {
+      flex: 1;
+      height: 12px;
+      background: #0f172a;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid #334155;
+    }
+    .meter-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #22c55e, #eab308, #ef4444);
+      transition: width 60ms linear;
+    }
+    .timer { font-variant-numeric: tabular-nums; font-size: 14px; color: #94a3b8; min-width: 48px; }
+    .result-box {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 14px;
+      font-size: 14px;
+      line-height: 1.6;
+      color: #e2e8f0;
+      min-height: 60px;
+      white-space: pre-wrap;
+    }
+    .result-meta {
+      font-size: 12px;
+      color: #94a3b8;
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .result-meta span b { color: #f1f5f9; }
+    audio { width: 100%; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>InterviU — Voice & Speech Tester</h1>
+      <p class="sub">Halaman uji interaktif untuk TTS (Edge TTS) dan STT (Groq Whisper) langsung dari browser.</p>
+    </header>
+
+    <div class="auth-banner">
+      <div class="auth-status">
+        <span class="dot" id="authDot"></span>
+        <span id="authText">Memeriksa status sesi login...</span>
+      </div>
+      <button class="primary" id="demoLoginBtn" style="padding: 6px 12px; font-size: 12px; display: none;" onclick="loginAsJudge()">
+        Login Akun Juri Demo
+      </button>
+    </div>
+
+    <!-- BAGIAN 1: TTS TESTER -->
+    <div class="card">
+      <h2>🔊 1. Pengujian TTS (Text to Speech — Edge TTS)</h2>
+      <div>
+        <label>Bahasa Target</label>
+        <select id="ttsLang" onchange="applyTtsPreset()">
+          <option value="en-US">English (en-US) — AvaNeural</option>
+          <option value="de-DE">Deutsch (de-DE) — KatjaNeural</option>
+          <option value="ja-JP">日本語 (ja-JP) — KeitaNeural</option>
+        </select>
+      </div>
+
+      <div>
+        <label style="margin-bottom: 6px; display: block;">Contoh Kalimat Wawancara</label>
+        <div class="presets" id="ttsPresets"></div>
+      </div>
+
+      <div>
+        <label style="margin-bottom: 6px; display: block;">Teks yang Dibacakan</label>
+        <textarea id="ttsText" placeholder="Ketik kalimat yang ingin dibacakan..."></textarea>
+      </div>
+
+      <div style="display: flex; gap: 12px; align-items: center;">
+        <button class="primary" id="ttsBtn" onclick="runTts()">▶ Putar Suara (TTS)</button>
+        <span id="ttsStatus" style="font-size: 13px; color: #94a3b8;"></span>
+      </div>
+
+      <audio id="ttsAudio" controls style="display: none;"></audio>
+    </div>
+
+    <!-- BAGIAN 2: STT TESTER -->
+    <div class="card">
+      <h2>🎙️ 2. Pengujian STT (Speech to Text — Groq Whisper)</h2>
+      <div>
+        <label>Bahasa Target Jawaban</label>
+        <select id="sttLang">
+          <option value="en-US">English (en-US)</option>
+          <option value="de-DE">Deutsch (de-DE)</option>
+          <option value="ja-JP">日本語 (ja-JP)</option>
+        </select>
+      </div>
+
+      <div>
+        <label style="margin-bottom: 8px; display: block;">Rekaman Mikrofon</label>
+        <div class="mic-row">
+          <button class="primary rec-start" id="recBtn" onclick="toggleRecording()">● Mulai Rekam</button>
+          <div class="meter-container">
+            <div class="meter-bar" id="meterBar"></div>
+          </div>
+          <div class="timer" id="recTimer">0.0s</div>
+        </div>
+        <audio id="sttPlayback" controls style="display: none; width: 100%; margin-top: 8px;"></audio>
+      </div>
+
+      <div>
+        <label style="margin-bottom: 6px; display: block;">Hasil Transkripsi STT</label>
+        <div class="result-box" id="sttResult">(Tekan tombol "Mulai Rekam", bicara ke mic, lalu tekan "Selesai & Transkripsi")</div>
+      </div>
+
+      <div class="result-meta" id="sttMeta" style="display: none;">
+        <span>Durasi Audio: <b id="metaDuration">-</b></span>
+        <span>Confidence: <b id="metaConfidence">-</b></span>
+        <span>Latency: <b id="metaLatency">-</b></span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PRESETS = {
+      "en-US": [
+        "Can you please tell me about your background in web development?",
+        "What was the most challenging bug you resolved in your recent project?",
+        "How do you coordinate with your team when working on sprints?"
+      ],
+      "de-DE": [
+        "Können Sie sich bitte kurz vorstellen und Ihren Werdegang erläutern?",
+        "Mit welchen modernen Frameworks haben Sie bisher praktische Erfahrungen gesammelt?",
+        "Warum möchten Sie Ihre Ausbildung gerade in Deutschland absolvieren?"
+      ],
+      "ja-JP": [
+        "簡単に自己紹介と、これまでのWeb開発のご経験を教えていただけますか。",
+        "チーム開発において、最も困難だった課題とその解決方法は何ですか。",
+        "将来どのようなソフトウェアエンジニアを目指していらっしゃいますか。"
+      ]
+    };
+
+    function applyTtsPreset() {
+      const lang = document.getElementById("ttsLang").value;
+      const container = document.getElementById("ttsPresets");
+      container.innerHTML = "";
+      (PRESETS[lang] || []).forEach((text, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "preset-btn";
+        btn.textContent = `Contoh ${idx + 1}`;
+        btn.onclick = () => { document.getElementById("ttsText").value = text; };
+        container.appendChild(btn);
+      });
+      document.getElementById("ttsText").value = PRESETS[lang][0] || "";
+    }
+
+    async function checkAuth() {
+      const dot = document.getElementById("authDot");
+      const text = document.getElementById("authText");
+      const loginBtn = document.getElementById("demoLoginBtn");
+      try {
+        const res = await fetch("/api/auth/me");
+        if (res.ok) {
+          const data = await res.json();
+          dot.className = "dot online";
+          text.textContent = `Login aktif sebagai: ${data.data.email} (${data.data.role})`;
+          loginBtn.style.display = "none";
+        } else {
+          dot.className = "dot offline";
+          text.textContent = "Belum login (API butuh sesi). Silakan login juri otomatis:";
+          loginBtn.style.display = "inline-flex";
+        }
+      } catch (err) {
+        dot.className = "dot offline";
+        text.textContent = "Server belum aktif di port 3100.";
+      }
+    }
+
+    async function loginAsJudge() {
+      const text = document.getElementById("authText");
+      text.textContent = "Menghubungkan sesi demo juri...";
+      try {
+        const res = await fetch("/api/auth/demo", { method: "POST" });
+        if (res.ok) {
+          await checkAuth();
+        } else {
+          alert("Gagal login demo: " + res.statusText);
+        }
+      } catch (e) {
+        alert("Koneksi gagal: " + e.message);
+      }
+    }
+
+    async function runTts() {
+      const text = document.getElementById("ttsText").value.trim();
+      const targetLang = document.getElementById("ttsLang").value;
+      const btn = document.getElementById("ttsBtn");
+      const status = document.getElementById("ttsStatus");
+      const audioEl = document.getElementById("ttsAudio");
+
+      if (!text) { alert("Ketik atau pilih contoh teks dulu!"); return; }
+
+      btn.disabled = true;
+      status.textContent = "Mensintesis suara via Edge TTS...";
+
+      try {
+        const res = await fetch("/api/speech/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, targetLang, purpose: "question" })
+        });
+
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          const errMsg = err?.error?.message || err?.message || ("HTTP " + res.status);
+          throw new Error(errMsg);
+        }
+
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        audioEl.src = url;
+        audioEl.style.display = "block";
+        audioEl.play();
+        status.textContent = "Selesai! Suara diputar.";
+      } catch (e) {
+        status.textContent = "Gagal: " + e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // --- STT RECORDER LOGIC ---
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let recordStream = null;
+    let timerInterval = null;
+    let recordStartTime = 0;
+    let audioContext = null;
+
+    async function toggleRecording() {
+      const btn = document.getElementById("recBtn");
+      if (!mediaRecorder || mediaRecorder.state === "inactive") {
+        await startRecording();
+      } else {
+        stopRecording();
+      }
+    }
+
+    async function startRecording() {
+      const btn = document.getElementById("recBtn");
+      const resultBox = document.getElementById("sttResult");
+      const metaBox = document.getElementById("sttMeta");
+      try {
+        recordStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (err) {
+        alert("Gagal mengakses mikrofon: " + err.message);
+        return;
+      }
+
+      audioChunks = [];
+      const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+        ? "audio/webm;codecs=opus"
+        : (MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "");
+
+      mediaRecorder = new MediaRecorder(recordStream, mime ? { mimeType: mime } : undefined);
+      mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) audioChunks.push(e.data); };
+      mediaRecorder.onstop = handleRecordingStopped;
+
+      mediaRecorder.start(250);
+      recordStartTime = performance.now();
+
+      btn.textContent = "■ Selesai & Transkripsi";
+      btn.className = "primary rec-stop";
+      resultBox.textContent = "Sedang mendengarkan... Bicara sekarang!";
+      metaBox.style.display = "none";
+
+      setupAudioMeter(recordStream);
+    }
+
+    function setupAudioMeter(stream) {
+      try {
+        audioContext = new AudioContext();
+        const src = audioContext.createMediaStreamSource(stream);
+        const analyser = audioContext.createAnalyser();
+        src.connect(analyser);
+        const data = new Uint8Array(analyser.frequencyBinCount);
+        const meterBar = document.getElementById("meterBar");
+        const timer = document.getElementById("recTimer");
+
+        timerInterval = setInterval(() => {
+          analyser.getByteTimeDomainData(data);
+          let peak = 0;
+          for (let i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i] - 128));
+          meterBar.style.width = Math.min(100, (peak / 128) * 100) + "%";
+          timer.textContent = ((performance.now() - recordStartTime) / 1000).toFixed(1) + "s";
+        }, 60);
+      } catch (e) {}
+    }
+
+    function stopRecording() {
+      if (mediaRecorder && mediaRecorder.state !== "inactive") {
+        try { mediaRecorder.requestData(); } catch (e) {}
+        mediaRecorder.stop();
+      }
+    }
+
+    async function handleRecordingStopped() {
+      clearInterval(timerInterval);
+      document.getElementById("meterBar").style.width = "0%";
+      const btn = document.getElementById("recBtn");
+      btn.textContent = "● Mulai Rekam";
+      btn.className = "primary rec-start";
+      btn.disabled = true;
+
+      if (recordStream) {
+        recordStream.getTracks().forEach((t) => t.stop());
+      }
+
+      const resultBox = document.getElementById("sttResult");
+      const usedMime = mediaRecorder.mimeType || "audio/webm";
+      const audioBlob = new Blob(audioChunks, { type: usedMime });
+
+      const playback = document.getElementById("sttPlayback");
+      if (playback && audioBlob.size > 0) {
+        playback.src = URL.createObjectURL(audioBlob);
+        playback.style.display = "block";
+      }
+
+      if (audioBlob.size < 200) {
+        resultBox.textContent = "Rekaman kosong atau mikrofon tidak menangkap audio. Silakan coba bicara lagi lebih dekat ke mic.";
+        btn.disabled = false;
+        return;
+      }
+
+      resultBox.textContent = "Mengirim audio (" + Math.round(audioBlob.size / 1024) + " KB) ke Groq Whisper via /api/speech/transcribe...";
+      const targetLang = document.getElementById("sttLang").value;
+
+      const formData = new FormData();
+      formData.append("audio", audioBlob, "recording.webm");
+      formData.append("targetLang", targetLang);
+
+      const requestStart = performance.now();
+      try {
+        const res = await fetch("/api/speech/transcribe", {
+          method: "POST",
+          body: formData
+        });
+
+        const latency = Math.round(performance.now() - requestStart);
+
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          const errMsg = err?.error?.message || err?.message || ("HTTP " + res.status);
+          throw new Error(errMsg);
+        }
+
+        const data = await res.json();
+        const payload = data.data;
+
+        resultBox.textContent = payload.transcript || "(Suara tidak terdeteksi atau hening)";
+        document.getElementById("metaDuration").textContent = (payload.durationSeconds || 0) + " detik";
+        document.getElementById("metaConfidence").textContent = payload.confidence ? Math.round(payload.confidence * 100) + "%" : "-";
+        document.getElementById("metaLatency").textContent = latency + " ms";
+        document.getElementById("sttMeta").style.display = "flex";
+      } catch (e) {
+        resultBox.textContent = "Transkripsi Gagal: " + e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    applyTtsPreset();
+    checkAuth();
+  </script>
+</body>
+</html>

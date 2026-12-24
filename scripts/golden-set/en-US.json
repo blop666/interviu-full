@@ -1,0 +1,145 @@
+[
+  {
+    "id": "en-01-strong-tech",
+    "topicTitle": "Technical Skills",
+    "questionText": "Can you explain how you handled state management and API caching in your latest web project?",
+    "answerText": "In our e-commerce dashboard project, I used React Context along with custom hooks for local state, and React Query for server cache invalidation. This helped us reduce unnecessary re-renders by 35% and kept network requests deduplicated across components.",
+    "expected": {
+      "minContentScore": 70,
+      "minLanguageScore": 70,
+      "expectedClean": true,
+      "plantedErrors": []
+    }
+  },
+  {
+    "id": "en-02-grammar-tenses",
+    "topicTitle": "Past Experience",
+    "questionText": "Tell me about a difficult bug you faced during your internship.",
+    "answerText": "Last year during my internship, I am finding a serious memory leak in the dashboard. I try to fix it by restart the server every hour, but the problem still happen until I profile the heap dump.",
+    "expected": {
+      "minContentScore": 50,
+      "expectedClean": false,
+      "plantedErrors": [
+        {
+          "quote": "I am finding",
+          "category": "grammar",
+          "reason": "Salah tenses lampau: seharusnya 'I found' atau 'I discovered'"
+        },
+        {
+          "quote": "by restart the server",
+          "category": "grammar",
+          "reason": "Preposisi + gerund: seharusnya 'by restarting the server'"
+        },
+        {
+          "quote": "still happen",
+          "category": "grammar",
+          "reason": "Bentuk lampau: seharusnya 'still happened'"
+        }
+      ]
+    }
+  },
+  {
+    "id": "en-03-vocab-false-friends",
+    "topicTitle": "Educational Background",
+    "questionText": "What did you study during your vocational high school years?",
+    "answerText": "In vocational high school, my majority was Software Engineering. We studied many economic technologies that don't cost too much memory. I always did my homework with great sensible effort.",
+    "expected": {
+      "minContentScore": 50,
+      "expectedClean": false,
+      "plantedErrors": [
+        {
+          "quote": "my majority was Software Engineering",
+          "category": "vocabulary",
+          "reason": "Salah pilih kata (false friend): 'major' tertukar dengan 'majority'"
+        },
+        {
+          "quote": "economic technologies",
+          "category": "vocabulary",
+          "reason": "Salah kata sifat: 'economical' atau 'resource-efficient' tertukar dengan 'economic'"
+        },
+        {
+          "quote": "great sensible effort",
+          "category": "vocabulary",
+          "reason": "Salah kata sifat: 'sensible' tertukar dengan 'considerable' atau 'serious'"
+        }
+      ]
+    }
+  },
+  {
+    "id": "en-04-weak-content",
+    "topicTitle": "Conflict Resolution",
+    "questionText": "How do you handle disagreements or different opinions within your developer team?",
+    "answerText": "I don't like conflict. I just say okay to avoid fighting. Then I do my work.",
+    "expected": {
+      "maxContentScore": 55,
+      "expectedClean": true,
+      "plantedErrors": []
+    }
+  },
+  {
+    "id": "en-05-agreement-grammar",
+    "topicTitle": "Teamwork",
+    "questionText": "How did your team coordinate sprint tasks during the final semester project?",
+    "answerText": "Every developers in our team has their own responsibility. My team members always helps me when I am stuck, and our project manager organize the sprint backlog every Monday.",
+    "expected": {
+      "minContentScore": 50,
+      "expectedClean": false,
+      "plantedErrors": [
+        {
+          "quote": "Every developers",
+          "category": "grammar",
+          "reason": "Subject-verb agreement: 'Every developer' menggunakan kata benda tunggal"
+        },
+        {
+          "quote": "always helps me",
+          "category": "grammar",
+          "reason": "Subject-verb agreement: subjek jamak 'members' seharusnya 'always help me'"
+        },
+        {
+          "quote": "project manager organize",
+          "category": "grammar",
+          "reason": "Subject-verb agreement: subjek tunggal 'manager' seharusnya 'organizes'"
+        }
+      ]
+    }
+  },
+  {
+    "id": "en-06-prepositions-collocations",
+    "topicTitle": "Continuous Learning",
+    "questionText": "How do you keep up with new frontend trends and tools?",
+    "answerText": "I am interested for modern UI libraries. I depend of online documentation and listen at podcasts about web performance. It helps me to improve in coding.",
+    "expected": {
+      "minContentScore": 50,
+      "expectedClean": false,
+      "plantedErrors": [
+        {
+          "quote": "interested for",
+          "category": "vocabulary",
+          "reason": "Salah preposisi kolokasi: seharusnya 'interested in'"
+        },
+        {
+          "quote": "depend of",
+          "category": "vocabulary",
+          "reason": "Salah preposisi kolokasi: seharusnya 'depend on'"
+        },
+        {
+          "quote": "listen at podcasts",
+          "category": "vocabulary",
+          "reason": "Salah preposisi kolokasi: seharusnya 'listen to podcasts'"
+        }
+      ]
+    }
+  },
+  {
+    "id": "en-07-career-goals",
+    "topicTitle": "Career Goals",
+    "questionText": "Where do you see yourself in three years as a developer?",
+    "answerText": "In three years, I want to grow from a junior developer into a reliable software engineer who can mentor new interns. I aim to master cloud infrastructure and contribute directly to high-throughput backend services.",
+    "expected": {
+      "minContentScore": 70,
+      "minLanguageScore": 70,
+      "expectedClean": true,
+      "plantedErrors": []
+    }
+  }
+]

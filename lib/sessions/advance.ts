@@ -20,6 +20,7 @@ import {
   INTERVIEWER_SYSTEM,
 } from "@/lib/prompts/interviewer";
 import { runStructuredJson } from "@/lib/providers/llm/gateway";
+import { sanitizeIndonesianText } from "@/lib/llm/sanitize";
 import {
   findTurn,
   loadTurnsWithAnswers,
@@ -109,7 +110,7 @@ export async function generateQuestion(params: {
     return {
       questionText: generation.questionText.trim(),
       tone: normalizeTone(generation.tone),
-      decisionNote: generation.decisionNote.trim(),
+      decisionNote: sanitizeIndonesianText(generation.decisionNote),
       isFollowUp: generation.isFollowUp,
     };
   } catch (error) {
