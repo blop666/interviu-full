@@ -2978,3 +2978,56 @@ FE tidak mengubah satu pun bentuk DTO milik BE. Semua adaptasi terjadi di sisi F
 - `API-AUTH-007` (Google OAuth) masih terblokir kredensial.
 - Smoke test end-to-end alur pengguna (register → CV → profil → sesi → 6 giliran → laporan) belum dijalankan pada merge ini.
 - Entri berikutnya: **FE-EXEC-050**.
+
+---
+
+## FE-EXEC-050 (24 Des 2026) - Verifikasi Alur FE di Atas Backend Monorepo Setelah Perbaikan Regresi HTTP 500 `timestamptz`
+
+### 1. Ringkasan
+Entri ini **tidak mengubah satu baris kode FE**. Isinya adalah verifikasi sisi FE setelah backend diperbaiki pada `EXEC-016` (regresi HTTP 500 di seluruh route terotorisasi). Semua halaman FE yang memanggil API terotorisasi sebelumnya gagal; sekarang seluruh alur kembali hidup di atas satu aplikasi Next.js (monorepo).
+
+### 2. Dampak ke Sisi FE
+| Aspek | Sebelum | Sesudah |
+|---|---|---|
+| Halaman FE yang memanggil API terotorisasi | gagal dengan galat 500 dari server | normal |
+| `POST /api/job-postings` (alur lowongan tempel) | 500 | 201 |
+| Polling `GET /api/sessions/[id]/state` (menunggu giliran berikutnya) | tidak pernah sampai | 2 round-trip, ~330-470 ms per panggilan |
+| Bentuk DTO yang dipakai FE | tidak berubah | tidak berubah |
+| Skor, koreksi, laporan | tidak berubah | tidak berubah |
+
+FE **tidak** pernah membaca timestamp mentah dari API: seluruh timestamp yang tampil di UI sudah berupa string ISO dari DTO BE (`createdAt`, `expiresAt`, dst.). Jadi perbaikan ini tidak menyentuh layer FE sama sekali.
+
+### 3. Routing
+Tidak ada route FE yang berubah. Audit wiring tetap sama seperti `FE-EXEC-049`: 34 path FE -> 0 MISS terhadap 39 route BE.
+
+### 4. Files Changed
+- Tidak ada berkas FE yang berubah pada entri ini. Yang ditambahkan: `docs/EXECUTION_LOG.md` (`EXEC-016`) sebagai log BE - kedua log tetap terpisah.
+
+### 5. UI Library yang Dipakai
+Tidak ada perubahan UI. Tidak ada komponen baru.
+
+### 6. Acceptance Evidence
+- Halaman FE di dev server (`http://localhost:3100`): `/` 200, `/login` 200, `/register` 200, `/contoh` 200, `/practice` 200. (`/room/[sessionId]` 400/404 tanpa id - sesuai kontrak rute dinamis.)
+- Alur terautentikasi terverifikasi lewat gate yang memanggil endpoint BE yang sama dengan yang dipakai FE: `POST /api/auth/register` 201, `POST /api/job-postings` 201, `POST /api/sessions` 201, `POST /api/sessions/[id]/plan` 200, `GET /api/sessions/[id]/briefing` 200, `POST /api/sessions/[id]/start` 200, `POST .../turns/[n]/answer` 201 untuk 6 giliran, `GET /api/sessions/[id]/report` 200.
+- `npm run gate:batch2 -- --api-only` -> **25/25 hijau**, termasuk **GATE 9** (`6 giliran, 1:3346ms 2:1756ms 3:1330ms 4:1383ms 5:1310ms 6:1361ms`). Batas polling FE adalah 60 percobaan x 1-2 detik (~72 detik) dan itu jauh di atas latensi per giliran yang terukur, jadi tidak ada risiko polling kehabisan waktu.
+- Halaman statis FE tetap ter-*prerender* saat build (`npm run build` exit 0, 16 halaman statis + 39 route BE).
+
+### 7. Verification
+- `npm run typecheck` -> 0 error (termasuk berkas FE).
+- `npm run lint` -> 0 error, 0 warning.
+- `npm run test` -> 232/232 hijau (28 berkas, termasuk 2 berkas FE).
+- `npm run build` -> passed, exit 0.
+
+### 8. Skills dan Docs yang Dibaca
+- `docs/EXECUTION_LOG.md` (`EXEC-015`, `EXEC-016`) - keputusan monorepo dan perbaikan backend.
+- `docs/00_CODEBASE.md` §11 - jebakan driver `postgres` v4 (menambah jebakan ke-3).
+- `AGENTS.md` - aturan pemisahan log FE dan BE.
+
+### 9. Dampak ke Sisi Lain (kontrak/wiring)
+Kontrak API tidak berubah sama sekali. Klien FE, klien uji gate, dan klien lain (mis. skrip `tes-api/` lokal) memakai bentuk DTO yang sama seperti sebelumnya `EXEC-016`.
+
+### 10. Known Issues / Next Step
+- **Smoke test manual di browser pada domain Vercel** masih belum dijalankan: harus dilakukan setelah deploy (daftar -> unggah CV -> profil -> lowongan -> sesi -> plan -> briefing -> 6 giliran -> laporan), memakai domain yang sama karena cookie `interviu_session` bersifat host-only.
+- **Deploy Vercel belum dijalankan**: butuh project Vercel + env var wajib (`docs/03_RUNBOOK.md` §9).
+- **`API-AUTH-007` (Google OAuth)** masih terblokir kredensial; tombol Google belum ada di FE.
+- Entri berikutnya: **FE-EXEC-051**.

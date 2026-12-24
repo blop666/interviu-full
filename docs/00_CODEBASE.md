@@ -357,7 +357,8 @@ Status implementasi Batch 3 (`EXEC-010`):
 
 ### Jebakan driver `postgres` (postgres.js) v4
 
-Dua jebakan ini sudah terbukti merusak logika kuota dan rate limit di Batch 1. Keduanya wajib diingat setiap menulis SQL mentah.
+Tiga jebakan ini sudah terbukti merusak logika kuota, rate limit, dan seluruh
+route terotorisasi. Semuanya wajib diingat setiap menulis SQL mentah.
 
 1. **Objek `Date` mentah ditolak sebagai parameter.** `postgres` v4 hanya menerima `string`, `Buffer`, atau `ArrayBuffer`; mengirim `new Date()` menghasilkan `TypeError [ERR_INVALID_ARG_TYPE]`. Solusi: kirim `.toISOString()` dan tambahkan cast `::timestamptz` pada kolom target.
 2. **Parameter numerik bersifat *untyped* (OID 0).** PostgreSQL menyelesaikan perbandingan dua parameter untyped sebagai perbandingan **teks**, bukan numerik. `WHERE $1 <= $2` dengan `11` dan `10000000` menghasilkan `false` (karena `"11" > "10000000"` secara leksikografis). Setiap parameter numerik wajib diberi cast eksplisit: `$1::int <= $2::int`.
@@ -368,6 +369,20 @@ SELECT $1::int <= $2::int -- -> true
 ```
 
 Aturan praktis: **tidak ada perbandingan numerik antar-parameter tanpa cast `::int`**. Regresinya dijaga `tests/quota-sql.test.ts`.
+
+3. **Drizzle menimpa parser timestamp milik client `postgres`.** `drizzle-orm/postgres-js/driver.js` (fungsi `construct`) menulis parser transparan `(val) => val` ke `client.options.parsers` untuk OID `1184, 1082, 1083, 1114, 1182, 1185, 1115, 1231`. `client.options.parsers` adalah Proxy **tanpa trap `set`** (`postgres/src/index.js` -> `view(types.parsers, types.parser)`), jadi penulisan itu menerobos ke map parser milik client itu juga - bukan ke salinan lokal.
+
+   Akibatnya query yang **tidak** lewat mapper kolom Drizzle (mis. `sql.unsafe(...)`) mengembalikan kolom `timestamptz` sebagai string PostgreSQL (`2027-01-23 11:14:50.557123+00`), bukan objek `Date`. Kode hilir memakai `.getTime()` / `.toISOString()` -> `TypeError` -> **HTTP 500 di seluruh route terotorisasi** (EXEC-016).
+
+   Solusi yang dipakai: `lib/db/index.ts` menyimpan salinan parser asli **sebelum** `drizzle()` dipanggil dan memasangnya kembali **sesudah** itu (`createDrizzleClient`). Mapper kolom Drizzle menerima `Date` maupun string (`PgTimestamp.mapFromDriverValue`), jadi jalur Drizzle tetap aman dan tidak perlu dipisah ke koneksi kedua (hemat kuota koneksi Supabase Free).
+
+   ```ts
+   const snapshot = snapshotDateParsers(client);
+   const database = drizzle(client, { schema });
+   restoreDateParsers(client, snapshot); // <- wajib
+   ```
+
+   Selain itu, setiap baris hasil SQL mentah dinormalkan lewat `toTimestamp()` (`lib/db/timestamp.ts`) supaya bentuknya `Date` apa pun bentuk balikan driver. Regresinya dijaga `tests/db-parser.test.ts`.
 
 ### Keluaran model bahasa
 

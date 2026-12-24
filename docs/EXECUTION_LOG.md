@@ -1686,3 +1686,77 @@ Detail kontrak:
 6. Smoke test end-to-end (register → upload CV → profil → lowongan → sesi → plan → briefing → 6 giliran → report) belum dijalankan pada merge ini.
 7. Entri berikutnya: **EXEC-016**.
 
+---
+
+## EXEC-016 (24 Des 2026) - Optimasi Round-Trip DB, Perbaikan Regresi HTTP 500 `timestamptz`, dan Gate Batch 2 25/25
+
+### Status / Kondisi
+- **Pekerjaan:**
+  1. **Diagnosis bottleneck `POST /api/sessions/[id]/turns/[n]/answer`**: jalur kirim jawaban memakai **8 round-trip berurutan** ke Supabase Pooler (PgBouncer). Probe live pada sesi merged: `201` dalam **6.209 ms** dengan batas gate 5.000 ms -> gate merah. Latensi terukur: koneksi dingin ke Supavisor ~1.600-1.900 ms (handshake), query hangat ~430-470 ms, 2 query paralel ~ sama dengan 1 query.
+  2. **Optimasi SQL (8 -> 3 round-trip)**:
+     - `lib/auth/session.ts` - `getSessionUser()` gabung auth + consent jadi **1 query** (subselect consent terbaru).
+     - `lib/sessions/service.ts` - `loadOwnedSessionWithTurn` (sesi + giliran via LEFT JOIN) **parallel** dengan `loadExistingAnswers` (jawaban by-key / by-turn via subselect) -> 2 query dalam 1 round-trip.
+     - `lib/sessions/service.ts` - `insertAnswerAndTouchSession` menyisipkan jawaban **dan** menyentuh sesi dalam **1 statement** (CTE `ins` + `touched`, `on conflict do nothing`, `exists (select 1 from ins)`).
+     - `lib/sessions/service.ts` - `loadTurnsWithAnswers` menggabungkan graf giliran + jawaban + evaluasi jadi **1 query** (LEFT JOIN `turns` -> `answers` -> `evaluations`).
+     - `lib/sessions/service.ts` - `maintainOwnedSession` (lazy check `abandoned` + touch + baca sesi) jadi **1 statement** `UPDATE ... RETURNING`.
+     - `app/api/sessions/[sessionId]/state/route.ts` - `GET /state` turun dari 4+ query jadi **2 round-trip** (`maintainOwnedSession` + `loadTurnsWithAnswers`).
+     - `lib/db/index.ts` - `idle_timeout` dinaikkan **20 s -> 300 s**. Terbukti: query setelah gap idle 25 s = **1.602 ms** (timeout 20 s) vs **329 ms** (timeout 300 s). `max: 5` **tidak** dinaikkan demi kuota Supabase Free.
+     - `updated_at` **sengaja tidak** disentuh saat touch di `/state` - nilainya dipakai `ensureSessionProgress` sebagai grace 90 detik untuk menandai pekerjaan latar masih berjalan.
+  3. **PERBAIKAN REGRESI HTTP 500 DI SELURUH ROUTE TEROTORISASI** (`row.expires_at.getTime is not a function`):
+     - **Akar masalah (dibuktikan dari source driver, bukan dari dugaan):** `drizzle-orm/postgres-js/driver.js` (fungsi `construct`, L15-22) menulis parser transparan `(val) => val` ke `client.options.parsers` untuk OID `1184, 1082, 1083, 1114, 1182, 1185, 1115, 1231`. `client.options.parsers` adalah Proxy **tanpa trap `set`** (`postgres/src/index.js` L59 `options.parsers = view(types.parsers, types.parser)`; L781-785 `view()` hanya punya trap `get`), jadi penulisan itu **menerobos** ke map parser milik client itu sendiri - bukan ke salinan lokal. Parser asli ada di `postgres/src/types.js` L48 (`dates = { 1082: parseDate, 1114: parseTimestamp, 1184: parseTimestamptz }`, dipasang lewat `Object.assign(parsers, dates)` L207).
+     - **Dampak:** `lib/db/index.ts` memakai **satu** client postgres untuk Drizzle **dan** `sql.unsafe(...)`. Query Drizzle tetap aman (mapper kolom Drizzle menerima `Date` maupun string - `PgTimestamp.mapFromDriverValue`), tetapi query **raw** mengembalikan kolom `timestamptz` sebagai **string** PostgreSQL (`2027-01-23 11:14:50.557123+00`). Kode hilir memakai `.getTime()` / `.toISOString()` -> `TypeError` -> **500 di setiap route terotorisasi** (auth, profil, lowongan, sesi, laporan, ...).
+     - **Bukti empiris (probe langsung ke DB produksi, `.tmp-parser-probe.ts`):**
+
+       | Tahap | `now()` | `'2027-01-23 11:14:50.557123+00'::timestamptz` |
+       |---|---|---|
+       | sebelum `drizzle()` | `Date` | `Date` = `2027-01-23T11:14:50.557Z` |
+       | sesudah `drizzle()` | `string` | `string` |
+       | sesudah restore parser | `Date` | `Date` = `2027-01-23T11:14:50.557Z` (persis) |
+
+     - **Fix yang dipakai** (`lib/db/index.ts`): `createDrizzleClient(client)` menyimpan salinan parser asli **sebelum** `drizzle()` dipanggil, lalu memasangkannya kembali **sesudah** itu. Mapper kolom Drizzle menerima `Date` maupun string, jadi jalur Drizzle tetap aman **tanpa** perlu koneksi kedua (hemat kuota koneksi Supabase Free). Alternatif yang ditolak: memisahkan client Drizzle (menggandakan koneksi ke `max: 10`) atau memcasting expiry lewat SQL per-pemanggilan (menyebar ke banyak berkas).
+     - **Lapisan kedua (pertahanan):** `lib/db/timestamp.ts` (baru) menyediakan `toTimestamp()` untuk menormalkan timestamp yang datang dari SQL mentah apa pun bentuk balasannya. Dipakai di `lib/auth/session.ts` (`row.expires_at`) dan di seluruh mapper di `lib/sessions/service.ts` (`toSessionRow`, `toTurnRow`, `toAnswerRow`, `loadTurnsWithAnswers`). `lib/sessions/advance.ts` L332 (`session.updatedAt.getTime()`) otomatis aman karena `updatedAt` kini selalu `Date`.
+     - **Self-heal:** `isParserPoisoned()` mendeteksi client warisan yang parser-nya sudah ditimpa tanpa pernah dipulihkan (dev server yang masih berjalan saat upgrade) dan membuat client baru, sehingga tidak ada keadaan setengah rusak yang menggantung.
+     - **Regresi dijaga test:** `tests/db-parser.test.ts` (baru, 5 test) memverifikasi parser dipulihkan setelah `drizzle()` menimpanya, dan `toTimestamp()` mengurai string PostgreSQL dengan benar.
+  4. **Pembersihan instrumentation:** seluruh blok `console.log("[dbg] ...")` di `lib/auth/session.ts` (L101-168) dihapus; berkas sementara `.dbg.ts`, `.probe.mjs`, `.tmp-parser-probe.ts` dihapus.
+- **Dampak:**
+  - `POST /api/job-postings` (sebelumnya 500) kini **201**; register **201**.
+  - GATE 13 (`GET .../report`) sebelumnya **409** dan GATE 14 (laporan idempotent) sebelumnya **404** - keduanya efek samping GATE 9 - kini **200**.
+  - GATE 20 (mode latihan: hint memakai fakta profil) sebelumnya **404** - kini **200** dengan 4 bullet, 0 fakta di luar profil.
+  - Bentuk DTO, kontrak API, dan skor **tidak berubah** sama sekali. Tidak ada perubahan breaking untuk klien.
+
+### Files Changed
+- `lib/db/index.ts` (DIUBAH) - `createDrizzleClient()` snapshot + restore parser tanggal/waktu, `isParserPoisoned()` self-heal, `idle_timeout` 20 -> 300 s, `buildConnectionOptions()` tetap `max: 5` / `prepare: false`.
+- `lib/db/timestamp.ts` (BARU) - `toTimestamp()` menormalkan timestamp dari SQL mentah (`Date` | string PostgreSQL | epoch).
+- `lib/auth/session.ts` (DIUBAH) - `getSessionUser()` jadi 1 query (auth + consent via subselect), `expires_at` lewat `toTimestamp()`, instrumentation `[dbg]` dihapus.
+- `lib/sessions/service.ts` (DIUBAH) - SQL gabungan (`SQL_SESSION_TURN`, `SQL_EXISTING_ANSWERS`, `SQL_INSERT_ANSWER`, `SQL_INTERVIEW_GRAPH`, `SQL_MAINTAIN_SESSION`), loader baru (`loadOwnedSessionWithTurn`, `loadExistingAnswers`, `insertAnswerAndTouchSession`, `maintainOwnedSession`), mapper timestamp dinormalkan.
+- `lib/sessions/advance.ts` (TIDAK BERUBAH) - `ensureSessionProgress` L332 memakai `session.updatedAt.getTime()`; otomatis aman karena `updatedAt` kini selalu `Date` setelah mapper `toSessionRow` dinormalkan.
+- `app/api/sessions/[sessionId]/turns/[turnNo]/answer/route.ts` (DIUBAH) - 3 round-trip (auth+consent -> 2 query paralel -> CTE insert+touch).
+- `app/api/sessions/[sessionId]/state/route.ts` (DIUBAH) - 2 round-trip (`maintainOwnedSession` + `loadTurnsWithAnswers`), tanpa `markAbandonedSession` terpisah.
+- `tests/db-parser.test.ts` (BARU) - 5 test: pemulihan parser Drizzle + normalisasi timestamp.
+- `docs/00_CODEBASE.md` (DIUBAH) - §11 jebakan driver `postgres` v4 ditambah jebakan ke-3 (Drizzle menimpa parser timestamp).
+
+### Acceptance Evidence
+- `npm run gate:batch2 -- --api-only` -> **25/25 gate hijau** (sebelumnya GATE 9, 13, 14, dan 20 merah karena regresi 500).
+- **GATE 9** (jalur kirim jawaban): `6 giliran, 1:3346ms 2:1756ms 3:1330ms 4:1383ms 5:1310ms 6:1361ms` - semua di bawah batas 5.000 ms (sebelumnya 6.209 ms untuk satu giliran).
+- **GATE 13** `GET /api/sessions/[id]/report` -> `HTTP 200 isi=41 bahasa=81 turns=6 prioritas=3`.
+- **GATE 14** laporan idempotent -> `HTTP 200 3579ms summaryId ada=true pemanggilan-LLM=8->8` (LLM tidak dipanggil ulang).
+- **GATE 15** idempotensi jawaban -> `first=201 second=200 answerId sama=true baris-db=1`.
+- **GATE 20** hint mode latihan -> `HTTP 200 bullets=4 facts=8 di luar profil=0`.
+- **GATE 23** isolasi tenant -> `HTTP 404 code=NOT_FOUND` (bukan 403).
+- **GATE 25** `ai_runs` metadata-only -> `kolom-teks=tidak ada`.
+- `npm run typecheck` -> **0 error**.
+- `npm run lint` -> **0 error, 0 warning**.
+- `npm run test` -> **232/232 hijau** (28 berkas; naik dari 227/27 karena test regresi baru).
+- `npm run build` -> **passed, exit 0**; 16 halaman statis + 39 route BE ter-register.
+- Probe manual ke dev server: `POST /api/auth/register` -> **201**, `POST /api/job-postings` -> **201** (sebelumnya **500**).
+- Halaman FE di dev server: `/`, `/login`, `/register`, `/contoh`, `/practice` -> **200**.
+
+### Known Issues / Next Step
+1. **Deploy Vercel belum dijalankan**: butuh project Vercel + seluruh env var wajib (`DATABASE_URL`, `AUTH_SECRET`, `LLM_*`, `GROQ_API_KEY`, `AZURE_SPEECH_*`, `QUOTA_*`, `DEMO_JUDGE_*`, `NEXT_PUBLIC_USE_STUB_BE=false`). `vercel` CLI tidak terpasang dan `VERCEL_TOKEN` tidak tersedia di environment.
+2. **Smoke test end-to-end di domain Vercel** masih harus dijalankan setelah deploy (register -> CV -> profil -> lowongan -> sesi -> plan -> briefing -> 6 giliran -> report), memakai domain yang sama karena cookie `interviu_session` bersifat host-only.
+3. **`API-AUTH-007` (Google OAuth)** tetap terblokir: butuh `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET` dari pemilik repo; BE belum punya route `POST/GET /api/auth/google` dan FE belum punya tombol Google.
+4. **Fitur lowongan live diparkir** dari MVP (butuh sumber data lowongan yang andal).
+5. `lib/db/index.ts` masih memakai **satu** client postgres untuk Drizzle dan SQL mentah. Ini aman selama `createDrizzleClient()` selalu dipakai (parser dipulihkan). Bila suatu saat Drizzle dan raw SQL dipisah ke client berbeda, kuota koneksi Supabase Free (`max: 5`) harus ditinjau ulang.
+6. **Kualitas rencana LLM sesekali turun ke rencana cadangan**: log dev server menunjukkan `skema JSON tidak cocok - decisionTrace.rationaleId: Too big: expected string to have <=800 characters`, lalu `panggilan LLM gagal - Tidak dapat menghubungi penyedia LLM` sampai `budget waktu LLM habis (elapsed ~50.500, budget 50.000)`, dan akhirnya `rencana LLM gagal, pakai rencana cadangan`. Gate tetap hijau karena jalur cadangan memang dirancang (`planSource` = `fallback`), tetapi batas 800 karakter untuk `rationaleId` perlu ditinjau (prompt atau skema) supaya rencana LLM lebih sering dipakai.
+7. Entri berikutnya: **EXEC-017**.
+

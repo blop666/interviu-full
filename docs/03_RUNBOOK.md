@@ -333,3 +333,115 @@ dengan "Konfigurasi environment tidak valid".
 | 15 Des 2026 | Dibuat pada `EXEC-009` - penutupan dokumentasi Batch 1-2: status batch, perintah harian, gate, gotcha DB/LLM/script/Windows, alur menambah fitur, tabel diagnosis |
 | 15 Des 2026 | Ditambah pada `EXEC-010` - Batch 3: status batch 3, `npm run speech:smoke`, `npm run gate:batch3`, gotcha suara (token Edge, format audio, confidence Groq, kuota per user), diagnosis suara |
 | 15 Des 2026 | Ditambah pada `EXEC-011` - Batch 4: status batch 4, `npm run gate:batch4`, gotcha privasi (rate limit pendaftaran, cursor pagination, cascade vs aset, pencabutan consent, hard delete, filter fakta karier, konfirmasi `HAPUS`), diagnosis retensi/privasi |
+| 24 Des 2026 | Ditambah pada `EXEC-015` - monorepo FE+BE (K-MONO-01): remote aktif `origin` = `blop666/interviu-full`, `upstream` = repo lama (read-only), bagian 9 "Deploy ke Vercel" (satu project, env var wajib, migrasi DB, smoke test pascadeploy) |
+
+---
+
+## 9. Deploy ke Vercel (satu project)
+
+FE dan BE sudah jadi **satu aplikasi Next.js** di root repo (K-MONO-01), jadi
+hanya **satu project Vercel** yang perlu dibuat - bukan dua.
+
+### 9.1 Yang perlu disiapkan
+
+| Kebutuhan | Nilai | Sumber |
+|---|---|---|
+| Repository | `https://github.com/blop666/interviu-full.git` | branch `main` |
+| Framework preset | Next.js | autodeteksi dari `package.json` |
+| Build command | `npm run build` | default |
+| Output directory | `.next` | default (`distDir` = `NEXT_DIST_DIR` ?? `.next`) |
+| Node | 20.9+ | `engines.node` di `package.json` |
+
+### 9.2 Environment variable Wajib (project Vercel)
+
+Semua dibaca di server. Salin dari `.env.local` yang sudah berisi nilai asli.
+
+```text
+DATABASE_URL                 # WAJIB pooler Supavisor (transaction), port 6543
+AUTH_SECRET                  # >= 32 karakter
+AUTH_SESSION_TTL_DAYS=30
+
+LLM_BASE_URL=https://cgapi.aerolink.lat/v1
+LLM_API_KEY
+LLM_MODEL_PRIMARY=gpt-6-luna
+LLM_MODEL_FALLBACK=gpt-6.1-terra
+LLM_PROVIDER_MODE=live
+LLM_TIMEOUT_MS=45000
+LLM_TOTAL_TIMEOUT_MS=50000
+LLM_REASONING_EFFORT=low
+
+GROQ_API_KEY
+AZURE_SPEECH_KEY
+AZURE_SPEECH_REGION
+SPEECH_ENABLED=true
+PRONUNCIATION_ENABLED=false
+
+QUOTA_SESSIONS_PER_DAY=3
+QUOTA_AI_CALLS_PER_DAY=40
+QUOTA_GLOBAL_TOKENS_PER_DAY=10000000
+QUOTA_GLOBAL_SPEECH_SECONDS_PER_DAY=28800
+QUOTA_SPEECH_SECONDS_PER_MONTH=18000
+QUOTA_USER_SPEECH_SECONDS_PER_DAY=900
+
+DEMO_ONLY=false
+DEMO_JUDGE_ENABLED=false
+DEMO_JUDGE_EMAIL=demo@interviu.local
+DEMO_JUDGE_PASSWORD=<rahasia>
+RATE_LIMIT_ENABLED=true
+
+NEXT_PUBLIC_USE_STUB_BE=false   # WAJIB false di produksi
+```
+
+> `NEXT_PUBLIC_USE_STUB_BE=true` membuat juri melihat data contoh, bukan data
+> asli. Jangan pernah aktifkan di domain produksi.
+
+### 9.3 Migrasi database (SEBELUM deploy pertama)
+
+```bash
+npm run db:migrate          # drizzle-kit migrate -> 4 migrasi di drizzle/
+```
+
+Jalankan **sekali** terhadap database produksi (Supabase) sebelum domain dipakai.
+`DATABASE_URL` harus menunjuk database yang sama dengan yang dipakai Vercel.
+
+### 9.4 Deploy manual via CLI
+
+```bash
+npm i -g vercel
+vercel login
+vercel link                # pilih project yang sudah dibuat di dashboard
+vercel env pull .env.production.local   # ambil env dari dashboard
+vercel --prod
+```
+
+Atau lewat dashboard: **Import Project** -> pilih repo `blop666/interviu-full`
+-> isi env var di tab **Environment Variables** -> **Deploy**.
+
+### 9.5 Smoke test pascadeploy
+
+```bash
+curl https://<domain>.vercel.app/api/health
+# {"data":{"status":"ok","database":"up",...}}
+
+curl -i https://<domain>.vercel.app/api/auth/me
+# 401 UNAUTHENTICATED  (guard bekerja bila cookie tidak terkirim)
+```
+
+Setelah itu cek manual di browser: daftar -> upload CV -> isi profil -> buat sesi
+-> 6 giliran -> laporan. Semua langkah harus memakai domain yang sama (bukan
+`localhost`), karena cookie sesi `interviu_session` bersifat host-only.
+
+### 9.6 Batas serverless yang perlu diingat
+
+| Batas | Nilai | Sumber |
+|---|---|---|
+| Durasi fungsi | 60 detik | `maxDuration` route BE |
+| Durasi polling state | 30 detik | `GET /api/sessions/[id]/state` |
+| Durasi transkripsi | 40 detik | `POST /api/speech/transcribe` |
+| Ukuran body request | 4,5 MB | batas Vercel -> audio <= 4 MB |
+| Cron Hobby | 2x per hari | pekerjaan latar pakai lazy check + reaper |
+| Koneksi DB per instance | 5 | `lib/db/index.ts` `max: 5` |
+
+> `GET /api/sessions/[id]/state` punya `maxDuration` 30 detik, sementara
+> `POST .../turns/[n]/answer` 60 detik. Jalankan `npm run db:migrate` lebih dulu
+> sebelum domain aktif - bukan sesudahnya.

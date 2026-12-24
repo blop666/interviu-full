@@ -2,8 +2,9 @@ import { createHash, randomBytes } from "node:crypto";
 import { desc, eq, lt } from "drizzle-orm";
 import { cookies } from "next/headers";
 
-import { db } from "@/lib/db";
-import { authSessions, consents, users, type UserRole } from "@/lib/db/schema";
+import { db, sql } from "@/lib/db";
+import { authSessions, consents, type UserRole } from "@/lib/db/schema";
+import { toTimestamp } from "@/lib/db/timestamp";
 import { env } from "@/lib/env";
 import { HttpError } from "@/lib/http";
 import type { AuthUser } from "@/types/auth";
@@ -65,29 +66,44 @@ export async function hasConsent(userId: string): Promise<boolean> {
   return rows[0]?.status === "granted";
 }
 
+/**
+ * User sesi + status persetujuan dalam SATU query.
+ *
+ * Sebelumnya dua query berurutan (join auth_sessions+users, lalu
+ * `hasConsent`). Setiap round-trip tambahan ke Supabase Pooler mahal,
+ * jadi keduanya digabung jadi satu statement (EXEC-016).
+ */
+const SQL_SESSION_USER = `
+  select
+    u.id, u.name, u.email, u.role, s.expires_at,
+    (select c.status from consents c where c.user_id = u.id order by c.created_at desc limit 1) as consent_status
+  from auth_sessions s
+  join users u on u.id = s.user_id
+  where s.token_hash = $1
+  limit 1
+`;
+
+type RawSessionUser = {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  expires_at: Date | string;
+  consent_status: string | null;
+};
+
 export async function getSessionUser(): Promise<AuthUser | null> {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return null;
 
   const tokenHash = hashSessionToken(token);
-  const rows = await db
-    .select({
-      id: users.id,
-      name: users.name,
-      email: users.email,
-      role: users.role,
-      expiresAt: authSessions.expiresAt,
-    })
-    .from(authSessions)
-    .innerJoin(users, eq(users.id, authSessions.userId))
-    .where(eq(authSessions.tokenHash, tokenHash))
-    .limit(1);
+  const rows = await sql.unsafe<RawSessionUser[]>(SQL_SESSION_USER, [tokenHash]);
 
   const row = rows[0];
   if (!row) return null;
 
-  if (row.expiresAt.getTime() <= Date.now()) {
+  if (toTimestamp(row.expires_at).getTime() <= Date.now()) {
     await db.delete(authSessions).where(eq(authSessions.tokenHash, tokenHash));
     return null;
   }
@@ -97,7 +113,7 @@ export async function getSessionUser(): Promise<AuthUser | null> {
     name: row.name,
     email: row.email,
     role: row.role as UserRole,
-    consentGranted: await hasConsent(row.id),
+    consentGranted: row.consent_status === "granted",
   };
 }
 

@@ -1,10 +1,6 @@
 import { after } from "next/server";
 
-import { and, eq } from "drizzle-orm";
-
 import { requireAuth } from "@/lib/auth/session";
-import { db } from "@/lib/db";
-import { answers, sessions } from "@/lib/db/schema";
 import {
   submitAnswerSchema,
   turnNumberSchema,
@@ -14,11 +10,10 @@ import { fail, handleError, newRequestId, ok, parseJsonBody } from "@/lib/http";
 import { advanceSession } from "@/lib/sessions/advance";
 import { linkPronunciationToAnswer } from "@/lib/speech/pronunciation";
 import {
-  findAnswerByIdempotencyKey,
-  findAnswerByTurn,
   findEvaluationStatusByAnswer,
-  findTurn,
-  getOwnedSession,
+  insertAnswerAndTouchSession,
+  loadExistingAnswers,
+  loadOwnedSessionWithTurn,
 } from "@/lib/sessions/service";
 import type { SubmitAnswerResponse } from "@/types/interview";
 
@@ -38,12 +33,17 @@ export async function POST(
     const turnNo = turnNumberSchema.parse(rawTurnNo);
     const body = await parseJsonBody(request, submitAnswerSchema);
 
-    const session = await getOwnedSession(sessionId, user.id);
-    if (!session) {
+    // Dua query SEJAJAR (satu round-trip): sesi + giliran, dan jawaban lama.
+    const [owned, existing] = await Promise.all([
+      loadOwnedSessionWithTurn(sessionId, user.id, turnNo),
+      loadExistingAnswers(user.id, sessionId, turnNo, body.idempotencyKey),
+    ]);
+
+    if (!owned) {
       return fail("NOT_FOUND", "Sesi tidak ditemukan.", { requestId });
     }
 
-    const turn = await findTurn(sessionId, turnNo);
+    const { session, turn } = owned;
     if (!turn) {
       return fail("NOT_FOUND", "Giliran tidak ditemukan.", { requestId });
     }
@@ -54,14 +54,7 @@ export async function POST(
     // Pemeriksaan ini HARUS lebih dulu daripada pemeriksaan status sesi:
     // retry dari klien yang sama setelah sesi selesai tetap harus
     // menerima jawaban yang sama, bukan 409 (FR-INT-005).
-    //
-    // Dua pencarian dijalankan bersamaan supaya jalur request tidak
-    // menambah satu putaran bolak-balik ke database.
-    const [previousByKey, existingAnswer] = await Promise.all([
-      findAnswerByIdempotencyKey(user.id, body.idempotencyKey),
-      findAnswerByTurn(sessionId, turn.id),
-    ]);
-
+    const previousByKey = existing.byKey;
     if (previousByKey) {
       if (previousByKey.turnId !== turn.id) {
         return fail(
@@ -99,11 +92,11 @@ export async function POST(
       );
     }
 
-    if (existingAnswer) {
+    if (existing.byTurn) {
       const response: SubmitAnswerResponse = {
-        answerId: existingAnswer.id,
+        answerId: existing.byTurn.id,
         turnNumber: turn.turnNumber,
-        evaluationStatus: await findEvaluationStatusByAnswer(existingAnswer.id),
+        evaluationStatus: await findEvaluationStatusByAnswer(existing.byTurn.id),
         nextTurn: null,
         nextTurnPending: false,
         sessionStatus: session.status as SubmitAnswerResponse["sessionStatus"],
@@ -113,37 +106,36 @@ export async function POST(
 
     const answerText = body.answerText.trim();
 
-    // `onConflictDoNothing` + baca ulang: dua permintaan bersamaan dengan
+    // Simpan jawaban + sentuh sesi dalam SATU round-trip (CTE).
+    // `on conflict do nothing` menjaga agar dua permintaan bersamaan dengan
     // `idempotencyKey` sama (double-click / retry paralel) tidak boleh
     // menghasilkan baris ganda maupun melempar error unique. Unique index
     // `(user_id, idempotency_key)` dan `(session_id, turn_id)` keduanya
     // ditangani di sini.
-    const inserted = await db
-      .insert(answers)
-      .values({
-        sessionId,
-        turnId: turn.id,
-        userId: user.id,
-        answerText,
-        charCount: answerText.length,
-        inputMode: body.inputMode,
-        idempotencyKey: body.idempotencyKey,
-      })
-      .onConflictDoNothing()
-      .returning();
-
-    const answer =
-      inserted[0] ??
-      (await findAnswerByIdempotencyKey(user.id, body.idempotencyKey)) ??
-      (await findAnswerByTurn(sessionId, turn.id));
-
-    if (!answer) {
-      throw new Error("Gagal menyimpan jawaban.");
-    }
+    const inserted = await insertAnswerAndTouchSession({
+      sessionId,
+      turnId: turn.id,
+      userId: user.id,
+      answerText,
+      inputMode: body.inputMode,
+      idempotencyKey: body.idempotencyKey,
+    });
 
     // Baris yang sudah ada (conflict) berarti permintaan kembar yang lain
     // sudah menangani giliran ini - jangan jalankan evaluasi dua kali.
-    if (!inserted[0]) {
+    if (!inserted.answer) {
+      const fallback = await loadExistingAnswers(
+        user.id,
+        sessionId,
+        turnNo,
+        body.idempotencyKey,
+      );
+      const answer = fallback.byKey ?? fallback.byTurn;
+
+      if (!answer) {
+        throw new Error("Gagal menyimpan jawaban.");
+      }
+
       const evaluationStatus = await findEvaluationStatusByAnswer(answer.id);
       const response: SubmitAnswerResponse = {
         answerId: answer.id,
@@ -157,13 +149,7 @@ export async function POST(
       return ok(response, { requestId });
     }
 
-    // Tandai sesi sebagai "baru saja berubah". `ensureSessionProgress`
-    // memakai tanda ini untuk tidak membuat giliran yang sama dua kali
-    // selagi pekerjaan latar masih berjalan (BR-EVAL-007).
-    await db
-      .update(sessions)
-      .set({ lastActivityAt: new Date(), updatedAt: new Date() })
-      .where(and(eq(sessions.id, sessionId), eq(sessions.userId, user.id)));
+    const answer = inserted.answer;
 
     // Evaluasi + pembuatan giliran berikutnya berjalan DI LUAR jalur request
     // (BR-EVAL-007). Respons 201 terkirim lebih dulu.

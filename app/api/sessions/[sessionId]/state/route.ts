@@ -1,14 +1,10 @@
-import { and, eq } from "drizzle-orm";
-
 import { requireAuth } from "@/lib/auth/session";
-import { db } from "@/lib/db";
-import { sessions } from "@/lib/db/schema";
 import { fail, handleError, newRequestId, ok } from "@/lib/http";
 import { ensureSessionProgress } from "@/lib/sessions/advance";
-import { markAbandonedSession } from "@/lib/sessions/abandon";
 import {
-  buildInterviewState,
-  getOwnedSession,
+  loadTurnsWithAnswers,
+  maintainOwnedSession,
+  toInterviewState,
 } from "@/lib/sessions/service";
 
 export const dynamic = "force-dynamic";
@@ -25,10 +21,10 @@ export async function GET(
     const user = await requireAuth();
     const { sessionId } = await context.params;
 
-    // Lazy check untuk satu sesi: sesi idle > 2 jam menjadi `abandoned`.
-    await markAbandonedSession(sessionId, user.id);
-
-    const session = await getOwnedSession(sessionId, user.id);
+    // Lazy check `abandoned` (sesi idle > 2 jam) + touch `last_activity_at`
+    // + baca sesi, semuanya dalam SATU query. Endpoint ini dipanggil FE
+    // tiap 1-2 detik sambil menunggu giliran berikutnya (EXEC-016).
+    const session = await maintainOwnedSession(sessionId, user.id);
     if (!session) {
       return fail("NOT_FOUND", "Sesi tidak ditemukan.", { requestId });
     }
@@ -37,19 +33,10 @@ export async function GET(
     // berikutnya, susun sekarang (hanya saat memang dibutuhkan).
     const repaired = await ensureSessionProgress(session);
 
-    if (repaired.status === "in_progress") {
-      await db
-        .update(sessions)
-        .set({ lastActivityAt: new Date() })
-        .where(and(eq(sessions.id, sessionId), eq(sessions.userId, user.id)));
-    }
+    // Grafik giliran + jawaban + status evaluasi dalam SATU query.
+    const items = await loadTurnsWithAnswers(sessionId);
 
-    const state = await buildInterviewState(sessionId, user.id);
-    if (!state) {
-      return fail("NOT_FOUND", "Sesi tidak ditemukan.", { requestId });
-    }
-
-    return ok(state, { requestId });
+    return ok(toInterviewState(repaired, items), { requestId });
   } catch (error) {
     return handleError(error, requestId);
   }
