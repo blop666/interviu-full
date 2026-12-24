@@ -3081,3 +3081,66 @@ Kontrak API tidak berubah. Bentuk DTO, kode status, dan bentuk error semuanya sa
 - **Deploy Vercel belum dijalankan**: butuh project Vercel + env var wajib (`docs/03_RUNBOOK.md` §9). Prasyarat lain sudah terpenuhi semua.
 - **`API-AUTH-007` (Google OAuth)** masih terblokir kredensial.
 - Entri berikutnya: **FE-EXEC-052**.
+
+---
+
+## FE-EXEC-052 (25 Des 2026) - Perbaikan Alur "Mulai Wawancara", Penyusun Rencana pada Sesi Baru, dan Ruang Wawancara yang Tidak Pernah Berjalan
+
+### 1. Ringkasan
+Dua laporan user di deploy Vercel: (1) tombol **"Mulai Wawancara"** di `/practice` sangat lama dan muncul galat **HTTP 500** di tab Inspect; (2) **"rancang profil"** terasa lambat sekali. Entri ini mencatat perbaikan sisi FE atas keduanya. Sisi BE (penjaga id sesi, pemotongan retry LLM, skema keluaran toleran) dicatat terpisah di `docs/EXECUTION_LOG.md` (`EXEC-018`).
+
+Tiga akar masalah FE yang ditemukan (bukan dugaan - dibuktikan dengan menelusuri jalur kode dan mereproduksi ke server lokal):
+
+| # | Akar masalah | Lokasi | Akibat ke pengguna |
+|---|---|---|---|
+| FE-1 | Fallback id sesi dummy `stub-session-001` saat tidak ada sesi aktif | `app/(app)/practice/page.tsx` (lama baris 154) | Permintaan ke `/api/sessions/stub-session-001/*` -> id bukan uuid -> PostgreSQL menolak -> **HTTP 500** |
+| FE-2 | `POST /api/sessions/[id]/start` **tidak pernah dipanggil** oleh FE mana pun | `hooks/use-interview.ts` `useStartInterview` = kode mati | Sesi `draft` -> `turns` kosong -> `activeTurn === null` -> ruang menampilkan **skeleton selamanya** |
+| FE-3 | Id sesi baru hasil `createSession` tidak ikut ke permintaan rencana | `components/plan/SessionPlanBuilder.tsx` (lama baris 53-55 & 77) | `useGeneratePlan` mengikat URL ke id awal (`stub-session-001`) -> `POST /api/sessions/stub-session-001/plan` -> **500** -> "Gagal menyusun rencana wawancara." |
+
+### 2. Perbaikan FE
+1. **`app/(app)/practice/page.tsx`** - id dummy dihapus. "Mulai Wawancara" sekarang: (a) ada sesi aktif -> lanjutkan sesi itu; (b) tidak ada -> buat sesi baru (`POST /api/sessions`) lalu masuk ke ruang interviewer. Tombol menampilkan status **"Menyiapkan Sesi..."** selama proses dan menampilkan alert galat + tombol "Buka Setup" bila profil belum ada. Kuota sesi harian (3/hari) tetap dihormati karena sesi aktif selalu dilanjutkan, bukan digandakan.
+2. **`hooks/use-plan.ts`** - `useGeneratePlan(sessionId)` kini menerima `sessionId` **di dalam variabel mutasi** (`{ sessionId?, targetLang, level, mode }`), dengan fallback ke id yang terikat hook. Ini menutup celah "id baru dibuat setelah hook dipanggil".
+3. **`components/plan/SessionPlanBuilder.tsx`** - state `activeSessionId` bernilai **kosong** (bukan `stub-session-001`) saat sesi belum ada; `handleGenerate` mengirim `sessionId` sesi yang baru dibuat ke mutasi rencana.
+4. **`app/(app)/room/[sessionId]/page.tsx`** - ruang sekarang **menyiapkan sesi sendiri**: kalau `status = draft` dan belum ada giliran, FE menyusun rencana bila belum ada (`POST /api/sessions/[id]/plan`) lalu memulai sesi (`POST /api/sessions/[id]/start`). Selama itu FE menampilkan kartu "Menyiapkan sesi wawancara..." (bukan skeleton tanpa ujung). Bila gagal, tampilkan pesan galat + tombol **"Coba Lagi"** + tautan "Susun Rencana Manual". Sesi yang tidak ada (404) menampilkan "Sesi tidak ditemukan" + tombol kembali ke `/practice` (sebelumnya skeleton selamanya).
+5. Alur lama (`/setup` -> `/understand/[sessionId]` -> `/briefing/[sessionId]` -> `/room/[sessionId]`) **tetap utuh** dan tidak diubah bentuknya.
+
+### 3. Routing
+Tidak ada route FE yang berubah (tidak ada berkas route FE yang ditambah/diubah). Audit wiring tetap sama seperti `FE-EXEC-051`.
+
+### 4. Files Changed
+- `app/(app)/practice/page.tsx` (DIUBAH) - hapus `?? "stub-session-001"`; `handleStartInterview` jadi async (lanjutkan / buat sesi baru); state `isStarting` + `startError`; tombol "Mulai Wawancara" dan "Mulai Rekomendasi" menampilkan "Menyiapkan Sesi..."; alert galat dengan tautan ke `/setup`; `useProfile` + `useCreateSession` dipakai.
+- `hooks/use-plan.ts` (DIUBAH) - `useGeneratePlan` menerima `sessionId` opsional di variabel mutasi dan memakainya untuk URL + `queryKeys.session`.
+- `components/plan/SessionPlanBuilder.tsx` (DIUBAH) - hapus fallback `stub-session-001`; kirim `sessionId` saat mutate.
+- `app/(app)/room/[sessionId]/page.tsx` (DIUBAH) - persiapan sesi otomatis (rencana bila perlu -> `/start`); kartu "Menyiapkan sesi"; galat + "Coba Lagi"; kartu "Sesi tidak ditemukan" untuk 404.
+
+### 5. UI Library yang Dipakai
+Tidak ada komponen baru dari pustaka. Tetap memakai HeroUI (`Button`, `Card`, `Skeleton`, `AlertDialog`) dan `iconoir-react` (`WarningTriangle` ditambahkan di halaman `/practice`). Ikon baru yang dipakai adalah ikon yang sudah ada di pustaka yang sama.
+
+### 6. Acceptance Evidence
+- `npm run typecheck` -> **0 error** (termasuk berkas FE).
+- `npm run lint` -> **0 error, 0 warning**.
+- `npm run test` -> **253/253 hijau** (31 berkas, termasuk 3 berkas test baru; yang_FE-relevant: penjaga id sesi + skema keluaran LLM toleran).
+- `npm run build` -> **exit 0**; 16 halaman statis + 39 route BE ter-register; `/room/[sessionId]` dan `/understand/[sessionId]` tetap `ƒ` (dynamic).
+- Halaman FE di server produksi lokal (`next start`, port 3100): `/` 200, `/login` 200, `/register` 200, `/contoh` 200, **`/practice` 200**, **`/understand/new` 200**, **`/room/stub-session-001` 200** (halaman tampil dengan pesan "Sesi tidak ditemukan", bukan layar kosong).
+- `npm run gate:batch2 -- --api-only` -> **25/25 hijau**. Alur yang dipakai FE terverifikasi ujung ke ujung lewat endpoint yang sama: register 201 -> dokumen 201 -> ekstraksi profil 200 -> sesi 201 -> rencana 200 -> briefing 200 -> start 200 -> 6 giliran 201 -> laporan 200.
+- Probe manual ke server (sesi autentik): `POST /api/sessions/stub-session-001/plan` -> **404 `NOT_FOUND`** (bukan 500). Semua route `sessions/[sessionId]/**` menjawab 404 untuk id non-uuid.
+
+### 7. Verification
+- Tidak ada skor yang berasal dari LLM di FE; tidak ada koreksi yang dikirim tanpa verifikasi kutipan (verifikasi itu di BE, `lib/verification/quote.ts`).
+- Tidak ada `NEXT_PUBLIC_` baru; tidak ada rahasia di sisi klien.
+- Tidak ada perubahan bentuk DTO: `SessionSummaryDTO`, `SessionPlanDTO`, `InterviewStateDTO`, `BriefingDTO` tetap sama seperti `FE-EXEC-051`.
+
+### 8. Skills dan Docs yang Dibaca
+- `docs/EXECUTION_LOG.md` (`EXEC-017`, `EXEC-018`) - keputusan sisi BE.
+- `docs/03_RUNBOOK.md` A 9.2 dan A 9.6 - env var produksi + tabel batas serverless.
+- `AGENTS.md` - aturan pemisahan log FE dan BE.
+
+### 9. Dampak ke Sisi Lain (kontrak/wiring)
+Kontrak API tidak berubah. Yang berubah hanya **pemakaian** endpoint yang sudah ada: `POST /api/sessions/[id]/start` kini benar-benar dipanggil (sebelumnya tidak pernah), dan `POST /api/sessions/[id]/plan` dipanggil dengan id sesi yang benar.
+
+### 10. Known Issues / Next Step
+- **Env var Vercel harus disamakan**: `LLM_MODEL_PRIMARY=gpt-6.1-terra`, `LLM_MODEL_FALLBACK=gpt-6-luna`, `LLM_MAX_OUTPUT_TOKENS` kosong. Detail + bukti ada di `EXEC-018`.
+- **Smoke test manual di browser pada domain Vercel** masih harus dijalankan setelah deploy (daftar -> unggah CV -> rancang profil -> susun rencana -> 6 giliran -> laporan), memakai domain yang sama karena cookie `interviu_session` host-only.
+- **Deploy Vercel belum dijalankan** setelah commit ini.
+- **`API-AUTH-007` (Google OAuth)** masih terblokir kredensial; tombol Google belum ada di FE.
+- Entri berikutnya: **FE-EXEC-053**.

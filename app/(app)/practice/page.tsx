@@ -20,6 +20,7 @@ import {
   TextBox,
   Timer,
   Translate,
+  WarningTriangle,
 } from "iconoir-react";
 import { Mascot } from "@/components/mascot/Mascot";
 import {
@@ -38,6 +39,8 @@ import {
 import { useMe } from "@/hooks/use-auth";
 import { useDocuments } from "@/hooks/use-documents";
 import { useHomeSummary, useSessionsHistory } from "@/hooks/use-home";
+import { useProfile } from "@/hooks/use-profile";
+import { useCreateSession } from "@/hooks/use-plan";
 import {
   LANG_NAME,
   STATUS_LABELS,
@@ -101,6 +104,11 @@ export default function PracticeHubPage() {
   const { data: summary } = useHomeSummary(userId);
   const { data: historyData, isLoading } = useSessionsHistory(userId, {});
   const { data: docsData } = useDocuments(userId);
+  const { data: profile } = useProfile(userId);
+
+  const createSession = useCreateSession(userId);
+  const [isStarting, setIsStarting] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
 
   const docs = docsData?.items ?? [];
   const hasCv = docs.some((d) => d.kind === "cv");
@@ -151,12 +159,51 @@ export default function PracticeHubPage() {
       : undefined;
 
   const activeSession = summary?.activeSession ?? null;
-  const targetRoomId = activeSession?.id ?? "stub-session-001";
 
-  const handleStartInterview = () => {
-    router.push(
-      `/room/${targetRoomId}?autostart=1&lang=${selectedLang}&mode=${selectedMode}`,
-    );
+  /**
+   * "Mulai Wawancara" - dua kemungkinan:
+   *
+   * 1. Ada sesi aktif -> lanjutkan sesi itu (jangan buat sesi baru,
+   *    kuota sesi harian terbatas).
+   * 2. Belum ada sesi -> buat sesi baru lalu masuk ke ruang interviewer.
+   *
+   * Dulu dipakai id dummy `stub-session-001` kalau tidak ada sesi aktif.
+   * Id dummy itu bukan UUID, jadi permintaan ke `/api/sessions/stub-session-001/*`
+   * ditolak database dengan `22P02` dan muncul sebagai HTTP 500 di browser
+   * (FE-EXEC-052).
+   */
+  const handleStartInterview = async () => {
+    setStartError(null);
+
+    if (activeSession) {
+      router.push(`/room/${activeSession.id}?autostart=1`);
+      return;
+    }
+
+    if (!profile) {
+      setStartError(
+        "Profil karier belum tersedia. Isi profil di halaman Setup dulu.",
+      );
+      return;
+    }
+
+    setIsStarting(true);
+    try {
+      const created = await createSession.mutateAsync({
+        profileId: profile.id,
+        jobPostingId: null,
+        targetLang: selectedLang,
+        level: "intermediate",
+        mode: selectedMode,
+      });
+      router.push(`/room/${created.id}?autostart=1`);
+    } catch (err) {
+      setStartError(
+        err instanceof Error ? err.message : "Gagal memulai sesi wawancara.",
+      );
+    } finally {
+      setIsStarting(false);
+    }
   };
 
   const tableRows: ConversationRow[] = sessions.map((session) => {
@@ -334,13 +381,30 @@ export default function PracticeHubPage() {
             type="button"
             variant="primary"
             onPress={handleStartInterview}
+            isDisabled={isStarting}
             className="relative min-h-[46px] w-full rounded-full bg-white px-6 text-sm font-semibold text-[var(--color-primary)] shadow-sm hover:bg-[var(--color-surface-tint)]"
           >
             <Play className="h-4 w-4" aria-hidden="true" />
-            Mulai Wawancara
+            {isStarting ? "Menyiapkan Sesi..." : "Mulai Wawancara"}
           </Button>
         </div>
       </div>
+
+      {startError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700"
+        >
+          <WarningTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="flex-1">{startError}</span>
+          <Link
+            href="/setup"
+            className="rounded-full bg-red-700 px-3 py-1 font-semibold text-white"
+          >
+            Buka Setup
+          </Link>
+        </div>
+      )}
 
       {/* KPI Strip: 1 leader (Isi, lebar + sparkline) + 2 kartu ringkas (Bahasa, Sesi Selesai) */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-12">
@@ -498,9 +562,10 @@ export default function PracticeHubPage() {
           type="button"
           variant="outline"
           onPress={handleStartInterview}
+          isDisabled={isStarting}
           className="relative min-h-[40px] w-full shrink-0 rounded-full border-[var(--color-border)] bg-[var(--color-surface)] px-5 text-xs font-semibold text-[var(--color-on-surface)] hover:bg-[var(--color-surface-tint)] lg:w-auto"
         >
-          Mulai Rekomendasi
+          {isStarting ? "Menyiapkan Sesi..." : "Mulai Rekomendasi"}
         </Button>
       </div>
 

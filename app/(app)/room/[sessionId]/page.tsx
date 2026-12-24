@@ -23,6 +23,7 @@ import { TimerDisplay, TimerIcon, TimerRoot } from "@/components/ui/timer";
 import { Orb, type OrbLook } from "@/components/ui/thinking-orbs";
 import {
   useInterviewState,
+  useStartInterview,
   useStopSession,
   useSubmitAnswer,
   waitForNextTurn,
@@ -33,10 +34,11 @@ import {
   type LiveSegment,
   type LiveTurn,
 } from "@/hooks/use-live-call";
-import { useBriefing } from "@/hooks/use-plan";
+import { useBriefing, useGeneratePlan } from "@/hooks/use-plan";
 import { useMascotState, type MascotAppState } from "@/hooks/use-mascot-state";
 import { useTtsSpeaker } from "@/hooks/use-speech";
 import { cn } from "@/lib/utils";
+import { ApiClientError } from "@/types/api";
 import type { EtiquetteTipDTO } from "@/types/plan";
 import type { InterviewTurnDTO, SubmitAnswerResponse } from "@/types/interview";
 
@@ -52,6 +54,20 @@ const PHASE_TO_MASCOT: Record<LivePhase, MascotAppState> = {
 
 /** Level suara pengguna → look orb (bukan meter bar). */
 type VoiceBucket = "error" | "off" | "silent" | "soft" | "loud";
+
+/**
+ * Galat "sesi belum punya rencana".
+ *
+ * Backend menjawab `SESSION_STATE_INVALID` kalau `/start` dipanggil untuk
+ * sesi yang belum punya rencana. Kode ini memakai galat itu untuk menyusun
+ * rencana dulu, baru memulai sesi.
+ */
+function isMissingPlanError(error: unknown): boolean {
+  return (
+    error instanceof ApiClientError &&
+    error.code === "SESSION_STATE_INVALID"
+  );
+}
 
 const VOICE_ORB: Record<VoiceBucket, { look: OrbLook; speed: number; label: string }> = {
   error: { look: { state: "retrying" }, speed: 0.5, label: "Mikrofon tidak aktif" },
@@ -72,10 +88,82 @@ export default function InterviewRoomPage({
   const searchParams = useSearchParams();
   const autostart = searchParams.get("autostart") === "1";
 
-  const { data: state, isLoading } = useInterviewState(sessionId);
+  const {
+    data: state,
+    isLoading,
+    error: stateError,
+  } = useInterviewState(sessionId);
   const { data: briefing } = useBriefing(sessionId);
   const submitAnswer = useSubmitAnswer(sessionId);
   const stopSession = useStopSession(sessionId);
+  const startInterview = useStartInterview(sessionId);
+  const generatePlan = useGeneratePlan(sessionId);
+
+  /**
+   * Persiapan sesi sampai pertanyaan pertama siap.
+   *
+   * Dulu halaman ini HANYA membaca `GET /state`. Kalau sesinya masih
+   * `draft`, `turns` kosong, `activeTurn` null -> halaman menampilkan
+   * skeleton tanpa henti (tidak ada yang pernah memanggil
+   * `POST /api/sessions/[id]/start`). Sekarang halaman ini yang memulai
+   * sesi: susun rencana bila belum ada, lalu `/start` (FE-EXEC-052).
+   */
+  const prepareStartedRef = useRef(false);
+  const [isPreparing, setIsPreparing] = useState(false);
+  const [prepareError, setPrepareError] = useState<string | null>(null);
+  const [prepareAttempt, setPrepareAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!state) return;
+    if (state.status !== "draft") return;
+    if (state.turns.length > 0) return;
+    if (prepareStartedRef.current) return;
+
+    prepareStartedRef.current = true;
+    let cancelled = false;
+
+    const prepare = async () => {
+      setIsPreparing(true);
+      setPrepareError(null);
+
+      try {
+        try {
+          await startInterview.mutateAsync();
+        } catch (err) {
+          // Sesi belum punya rencana: susun dulu, lalu mulai lagi.
+          if (!isMissingPlanError(err)) throw err;
+
+          await generatePlan.mutateAsync({
+            sessionId,
+            targetLang: state.targetLang,
+            level: state.level,
+            mode: state.mode,
+          });
+
+          await startInterview.mutateAsync();
+        }
+      } catch (err) {
+        // Izinkan percobaan ulang lewat tombol "Coba lagi".
+        prepareStartedRef.current = false;
+        if (!cancelled) {
+          setPrepareError(
+            err instanceof Error
+              ? err.message
+              : "Gagal menyiapkan sesi wawancara.",
+          );
+        }
+      } finally {
+        if (!cancelled) setIsPreparing(false);
+      }
+    };
+
+    void prepare();
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, sessionId, prepareAttempt]);
 
   const [phase, setPhase] = useState<"brief" | "countdown" | "active">(() =>
     autostart ? "countdown" : "brief",
@@ -312,7 +400,7 @@ export default function InterviewRoomPage({
   };
 
   /* ── Loading ── */
-  if (isLoading || !state || !activeTurn) {
+  if (isLoading) {
     return (
       <div className="flex min-h-[calc(100dvh-4rem)] items-center justify-center">
         <div className="w-full max-w-2xl space-y-4 px-4">
@@ -320,6 +408,85 @@ export default function InterviewRoomPage({
           <Skeleton className="mx-auto h-40 w-40 rounded-full" />
           <Skeleton className="h-32 w-full rounded-2xl" />
           <Skeleton className="h-24 w-full rounded-2xl" />
+        </div>
+      </div>
+    );
+  }
+
+  /* ── Sesi tidak ada / bukan milik pengguna (404) ── */
+  if (stateError || !state) {
+    return (
+      <div className="flex min-h-[calc(100dvh-4rem)] items-center justify-center px-4">
+        <div className="card-glass w-full max-w-xl p-6 text-center sm:p-8">
+          <WarningTriangle
+            className="mx-auto h-10 w-10 text-amber-600"
+            aria-hidden="true"
+          />
+          <h2 className="mt-3 font-serif-display text-xl text-[var(--color-on-surface)]">
+            Sesi tidak ditemukan
+          </h2>
+          <p className="mt-1.5 text-sm text-[var(--color-secondary)]">
+            {stateError instanceof Error
+              ? stateError.message
+              : "Sesi ini tidak ada atau bukan milikmu."}
+          </p>
+          <Link
+            href="/practice"
+            className="mt-5 inline-flex min-h-[44px] items-center justify-center rounded-full bg-[var(--color-primary)] px-6 text-sm font-semibold text-white"
+          >
+            Kembali ke Latihan
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  /* ── Sesi belum punya pertanyaan: sedang disiapkan ── */
+  if (!activeTurn) {
+    return (
+      <div className="flex min-h-[calc(100dvh-4rem)] items-center justify-center px-4">
+        <div className="card-glass w-full max-w-xl p-6 text-center sm:p-8">
+          {prepareError ? (
+            <>
+              <WarningTriangle
+                className="mx-auto h-10 w-10 text-amber-600"
+                aria-hidden="true"
+              />
+              <h2 className="mt-3 font-serif-display text-xl text-[var(--color-on-surface)]">
+                Sesi belum siap dimulai
+              </h2>
+              <p className="mt-1.5 text-sm text-[var(--color-secondary)]">
+                {prepareError}
+              </p>
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+                <Button
+                  variant="primary"
+                  isDisabled={isPreparing}
+                  onPress={() => setPrepareAttempt((n) => n + 1)}
+                  className="min-h-[44px] rounded-full bg-[var(--color-primary)] px-6 text-sm font-semibold text-white"
+                >
+                  Coba Lagi
+                </Button>
+                <Link
+                  href={`/understand/${sessionId}`}
+                  className="text-xs font-medium text-[var(--color-secondary)] hover:text-[var(--color-primary)] hover:underline"
+                >
+                  Susun Rencana Manual
+                </Link>
+              </div>
+            </>
+          ) : (
+            <>
+              <Skeleton className="mx-auto size-24 rounded-full" />
+              <h2 className="mt-4 font-serif-display text-xl text-[var(--color-on-surface)]">
+                Menyiapkan sesi wawancara...
+              </h2>
+              <p className="mt-1.5 text-sm text-[var(--color-secondary)]">
+                Visi menyusun rencana interviewer lalu menyiapkan pertanyaan
+                pertama. Proses ini butuh 10-20 detik.
+              </p>
+            </>
+          )}
         </div>
       </div>
     );

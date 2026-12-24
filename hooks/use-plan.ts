@@ -118,21 +118,52 @@ export function useGeneratePlan(sessionId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: {
+      /**
+       * Id sesi tujuan.
+       *
+       * Boleh diisi saat pemanggilan (wajib, kalau sesi dibuat barusan).
+       * Kalau kosong, memakai id yang fungsi ini terima - dipakai kalau
+       * pemanggil sudah tahu id sesi sejak awal.
+       *
+       * Kenapa opsional: `useGeneratePlan(sessionId)` mengikat id pada
+       * saat hook dipanggil. Kalau sesi baru dibuat di dalam handler
+       * tombol, id itu belum ada saat hook dipanggil - sehingga
+       * permintaan dikirim ke id yang salah (bug: rencana gagal 500).
+       */
+      sessionId?: string;
       targetLang: TargetLang;
       level: PracticeLevel;
       mode: InterviewMode;
     }) => {
+      const targetSessionId = input.sessionId ?? sessionId;
+
       if (USE_STUB_BE) {
-        stubPlan = { ...stubPlan, ...input, sessionId };
+        stubPlan = {
+          ...stubPlan,
+          targetLang: input.targetLang,
+          level: input.level,
+          mode: input.mode,
+          sessionId: targetSessionId,
+        };
         return stubPlan;
       }
-      return apiRequest<SessionPlanDTO>(`/api/sessions/${sessionId}/plan`, {
-        method: "POST",
-        body: JSON.stringify(input),
-      });
+      return apiRequest<SessionPlanDTO>(
+        `/api/sessions/${targetSessionId}/plan`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            targetLang: input.targetLang,
+            level: input.level,
+            mode: input.mode,
+          }),
+        },
+      );
     },
-    onSuccess: (data) => {
-      queryClient.setQueryData(queryKeys.session(sessionId), data);
+    onSuccess: (data, variables) => {
+      queryClient.setQueryData(
+        queryKeys.session(variables.sessionId ?? sessionId),
+        data,
+      );
     },
   });
 }

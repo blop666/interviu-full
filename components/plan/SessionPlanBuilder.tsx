@@ -50,8 +50,16 @@ export function SessionPlanBuilder({
   const [level, setLevel] = useState<PracticeLevel>("intermediate");
   const [mode, setMode] = useState<InterviewMode>("practice");
   const [plan, setPlan] = useState<SessionPlanDTO | null>(null);
+  /**
+   * Id sesi aktif.
+   *
+   * Kalau sesi belum ada (`initialSessionId === "new"`), nilai awal KOSONG -
+   * bukan id dummy. Id dummy pernah membuat permintaan rencana dikirim ke
+   * `/api/sessions/stub-session-001/plan` yang tidak ada, sehingga muncul
+   * "Gagal menyusun rencana wawancara" (FE-EXEC-052).
+   */
   const [activeSessionId, setActiveSessionId] = useState(
-    initialSessionId === "new" ? "stub-session-001" : initialSessionId
+    initialSessionId === "new" ? "" : initialSessionId,
   );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -74,7 +82,14 @@ export function SessionPlanBuilder({
         sid = created.id;
         setActiveSessionId(sid);
       }
-      const generated = await generatePlan.mutateAsync({ targetLang, level, mode });
+      // `sessionId` ikut dikirim di variabel mutasi: id sesi baru dibuat
+      // di atas belum dikenal saat hook dipanggil.
+      const generated = await generatePlan.mutateAsync({
+        sessionId: sid,
+        targetLang,
+        level,
+        mode,
+      });
       setPlan(generated);
     } catch (err) {
       setErrorMsg(
