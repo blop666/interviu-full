@@ -19,7 +19,13 @@ import type { SubmitAnswerResponse } from "@/types/interview";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-export const maxDuration = 60;
+/**
+ * 120 detik (batas Hobby Vercel = 300 detik).
+ *
+ * Jawaban ditulis dalam 3 round-trip (1,3-3,4 detik di dev), tapi routes
+ * sekelas ini juga dipakai saat penyedia LLM sedang lambat.
+ */
+export const maxDuration = 120;
 
 export async function POST(
   request: Request,

@@ -17,7 +17,13 @@ import type { InterviewLevel, TargetLang } from "@/types/plan";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-export const maxDuration = 60;
+/**
+ * 120 detik (batas Hobby Vercel = 300 detik).
+ *
+ * Pembuatan pertanyaan pertama memanggil LLM; jalur terukur 10-15 detik
+ * di dev, tapi bisa naik saat penyedia sedang lambat.
+ */
+export const maxDuration = 120;
 
 export async function POST(
   _request: Request,

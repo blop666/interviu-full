@@ -18,7 +18,14 @@ import type {
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-export const maxDuration = 60;
+/**
+ * 120 detik (batas Hobby Vercel = 300 detik).
+ *
+ * `LLM_TOTAL_TIMEOUT_MS` default 50.000 ms + overhead DB terukur 54 detik
+ * di dev. Batas lama 60 detik hanya menyisakan margin 6 detik, dan itu
+ * SEBELUM cold start + latency jaringan -> `504 FUNCTION_INVOCATION_TIMEOUT`.
+ */
+export const maxDuration = 120;
 
 export async function POST(
   request: Request,

@@ -3031,3 +3031,53 @@ Kontrak API tidak berubah sama sekali. Klien FE, klien uji gate, dan klien lain 
 - **Deploy Vercel belum dijalankan**: butuh project Vercel + env var wajib (`docs/03_RUNBOOK.md` §9).
 - **`API-AUTH-007` (Google OAuth)** masih terblokir kredensial; tombol Google belum ada di FE.
 - Entri berikutnya: **FE-EXEC-051**.
+
+---
+
+## FE-EXEC-051 (24 Des 2026) - Verifikasi Batas Durasi Server-side terhadap Perilaku FE
+
+### 1. Ringkasan
+Entri ini **tidak mengubah satu baris kode FE**. Server menaikkan `maxDuration` route yang memanggil LLM dari 60 -> 120 detik (`EXEC-017`). Entri ini mencatat hasil pemeriksaan apakah perubahan itu aman untuk FE.
+
+### 2. Pemeriksaan
+| Aspek | Hasil |
+|---|---|
+| `lib/api-client.ts` (`apiRequest`) memasang `AbortSignal` / timeout sendiri? | **Tidak** - `fetch` dipanggil tanpa `signal`. Jadi `maxDuration = 120` di server **tidak** menimbulkan timeout di sisi browser; permintaan FE menunggu balasan server apa adanya. |
+| `lib/async.ts` (`withTimeout`) terpakai di jalur yang berubah? | **Tidak** - hanya di `GET /api/health` (ping DB) dan `POST /api/profile/extract`. Keduanya di luar 4 route yang diubah. |
+| Polling giliran berikutnya (`waitForNextTurn`) | **Tidak berubah** - polling `GET /api/sessions/[id]/state` tiap 1,2 s, maks 60 percobaan (~72 detik). Route `state` tetap `maxDuration = 30` dan terukur 1,3-1,6 detik, jadi masih jauh di bawah batas polling. |
+| Bentuk DTO / skor / koreksi | **Tidak berubah** sama sekali. |
+| Routing FE | **Tidak berubah** - 34 path FE -> 0 MISS terhadap 39 route BE (sama seperti `FE-EXEC-050`). |
+
+### 3. Dampak yang Terasa_User
+Tidak ada perubahan visual atau interaksi. Satu perbedaan perilaku: kalau penyedia LLM sedang lambat, FE **lebih lama menunggu** (sampai 120 detik) alih-alih menerima `504` lebih awal. Ini pengalaman yang lebih baik, bukan worse.
+
+### 4. Files Changed
+- Tidak ada berkas FE yang berubah pada entri ini. Yang ditambahkan: `docs/EXECUTION_LOG.md` (`EXEC-017`) sebagai log BE - kedua log tetap terpisah.
+
+### 5. UI Library yang Dipakai
+Tidak ada perubahan UI. Tidak ada komponen baru.
+
+### 6. Acceptance Evidence
+- `npm run typecheck` -> 0 error (termasuk berkas FE).
+- `npm run lint` -> 0 error, 0 warning.
+- `npm run test` -> 232/232 hijau (28 berkas).
+- `npm run build` -> exit 0; 16 halaman statis + 39 route BE.
+- Grep `app/api/sessions`: `plan` / `report` / `start` / `answer` = **120**, `state` = 30, `hint` = 30.
+
+### 7. Verification
+- FE tidak punya abort/timeout sendiri pada lapisan HTTP, sehingga kenaikan batas durasi server tidak memunculkan galat baru di FE.
+- `use-interview.ts` (`waitForNextTurn`) dan `lib/api-client.ts` **tidak berubah** pada entri ini.
+
+### 8. Skills dan Docs yang Dibaca
+- `docs/EXECUTION_LOG.md` (`EXEC-017`) - keputusan hardening server.
+- `docs/03_RUNBOOK.md` §9.2 dan §9.6 - env var produksi + tabel batas serverless.
+- `AGENTS.md` - aturan pemisahan log FE dan BE.
+
+### 9. Dampak ke Sisi Lain (kontrak/wiring)
+Kontrak API tidak berubah. Bentuk DTO, kode status, dan bentuk error semuanya sama seperti `EXEC-016` dan `EXEC-017`.
+
+### 10. Known Issues / Next Step
+- **Smoke test manual di browser pada domain Vercel** masih belum dijalankan (register -> CV -> profil -> lowongan -> sesi -> plan -> briefing -> 6 giliran -> laporan), memakai domain yang sama karena cookie `interviu_session` host-only.
+- **Deploy Vercel belum dijalankan**: butuh project Vercel + env var wajib (`docs/03_RUNBOOK.md` §9). Prasyarat lain sudah terpenuhi semua.
+- **`API-AUTH-007` (Google OAuth)** masih terblokir kredensial.
+- Entri berikutnya: **FE-EXEC-052**.

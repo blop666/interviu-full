@@ -384,7 +384,7 @@ QUOTA_SPEECH_SECONDS_PER_MONTH=18000
 QUOTA_USER_SPEECH_SECONDS_PER_DAY=900
 
 DEMO_ONLY=false
-DEMO_JUDGE_ENABLED=false
+DEMO_JUDGE_ENABLED=true
 DEMO_JUDGE_EMAIL=demo@interviu.local
 DEMO_JUDGE_PASSWORD=<rahasia>
 RATE_LIMIT_ENABLED=true
@@ -394,6 +394,19 @@ NEXT_PUBLIC_USE_STUB_BE=false   # WAJIB false di produksi
 
 > `NEXT_PUBLIC_USE_STUB_BE=true` membuat juri melihat data contoh, bukan data
 > asli. Jangan pernah aktifkan di domain produksi.
+
+> **`DEMO_JUDGE_ENABLED=true`** menampilkan tombol "Coba Akun Demo Juri" di
+> halaman login. Endpoint `POST /api/auth/demo` **tidak** memeriksa
+> `DEMO_JUDGE_PASSWORD` - password itu hanya dipakai saat seeding akun.
+> Yang dilindungi: sandbox terisolasi (semua query dibatasi `user_id` akun
+> demo, `POST /api/demo/reset` hanya menghapus data akun demo) plus rate limit
+> 5 permintaan per 15 menit per IP. Aktifkan untuk domain lomba agar juri
+> bisa masuk tanpa daftar; matikan (`false`) untuk domain pribadi.
+
+> **`LLM_TOTAL_TIMEOUT_MS`** (default kode 50.000) dan
+> **`QUOTA_USER_SPEECH_SECONDS_PER_DAY`** (default kode 900) sengaja ditulis
+> eksplisit di sini. Nilai default kodenya sama persis, tapi env var eksplisit
+> lebih mudah diverifikasi di dashboard Vercel.
 
 ### 9.3 Migrasi database (SEBELUM deploy pertama)
 
@@ -435,13 +448,20 @@ Setelah itu cek manual di browser: daftar -> upload CV -> isi profil -> buat ses
 
 | Batas | Nilai | Sumber |
 |---|---|---|
-| Durasi fungsi | 60 detik | `maxDuration` route BE |
+| Durasi fungsi | 120 detik | `maxDuration` route BE (LLM: plan/report/start/answer) |
 | Durasi polling state | 30 detik | `GET /api/sessions/[id]/state` |
 | Durasi transkripsi | 40 detik | `POST /api/speech/transcribe` |
 | Ukuran body request | 4,5 MB | batas Vercel -> audio <= 4 MB |
 | Cron Hobby | 2x per hari | pekerjaan latar pakai lazy check + reaper |
 | Koneksi DB per instance | 5 | `lib/db/index.ts` `max: 5` |
 
-> `GET /api/sessions/[id]/state` punya `maxDuration` 30 detik, sementara
-> `POST .../turns/[n]/answer` 60 detik. Jalankan `npm run db:migrate` lebih dulu
-> sebelum domain aktif - bukan sesudahnya.
+> `GET /api/sessions/[id]/state` punya `maxDuration` 30 detik (polling tiap
+> 1-2 detik), sementara route yang memanggil LLM (`plan`, `report`, `start`,
+> `answer`) memakai **120 detik**. Alasannya: `LLM_TOTAL_TIMEOUT_MS` default
+> 50.000 ms + overhead DB terukur **54 detik** di dev; batas lama 60 detik
+> hanya menyisakan margin 6 detik sebelum cold start + latency jaringan, dan
+> itu berisiko `504 FUNCTION_INVOCATION_TIMEOUT`. Batas maksimum Hobby Vercel
+> adalah 300 detik, jadi 120 masih aman.
+>
+> Jalankan `npm run db:migrate` lebih dulu sebelum domain aktif - bukan
+> sesudahnya.

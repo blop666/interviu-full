@@ -1760,3 +1760,50 @@ Detail kontrak:
 6. **Kualitas rencana LLM sesekali turun ke rencana cadangan**: log dev server menunjukkan `skema JSON tidak cocok - decisionTrace.rationaleId: Too big: expected string to have <=800 characters`, lalu `panggilan LLM gagal - Tidak dapat menghubungi penyedia LLM` sampai `budget waktu LLM habis (elapsed ~50.500, budget 50.000)`, dan akhirnya `rencana LLM gagal, pakai rencana cadangan`. Gate tetap hijau karena jalur cadangan memang dirancang (`planSource` = `fallback`), tetapi batas 800 karakter untuk `rationaleId` perlu ditinjau (prompt atau skema) supaya rencana LLM lebih sering dipakai.
 7. Entri berikutnya: **EXEC-017**.
 
+---
+
+## EXEC-017 (24 Des 2026) - Hardening Batas Durasi Fungsi untuk Deploy Vercel
+
+### Status / Kondisi
+- **Pekerjaan:** penyesuaian pra-deploy agar aplikasi aman dijalankan di Vercel (Hobby) tanpa `504 FUNCTION_INVOCATION_TIMEOUT` pada route yang memanggil LLM.
+- **Akar risiko (terukur, bukan dugaan):** `LLM_TOTAL_TIMEOUT_MS` default **50.000 ms**. Di dev server, `POST /api/sessions/[id]/plan` terukur **25,5 detik** pada jalur normal dan **54 detik** pada jalur LLM gagal (budget habis -> rencana cadangan). Route `/plan` dan `/report` declare `maxDuration = 60`, sehingga margin hanya **6 detik** - dan itu **sebelum** cold start Vercel plus latency jaringan ke Supabase. Batas lama berisiko `504 FUNCTION_INVOCATION_TIMEOUT` tepat saat demo.
+- **Perbaikan:**
+  1. `maxDuration` **60 -> 120** pada 4 route yang memanggil LLM: `app/api/sessions/[sessionId]/plan/route.ts`, `.../report/route.ts`, `.../start/route.ts`, `.../turns/[turnNo]/answer/route.ts`. Batas maksimum Hobby Vercel adalah **300 detik** (Fluid compute), jadi 120 masih jauh di bawah plafon.
+  2. `docs/03_RUNBOOK.md` §9.2 disamakan dengan `.env.local`: `DEMO_JUDGE_ENABLED` **false -> true** (tombol "Coba Akun Demo Juri" di halaman login memang dibutuhkan juri), plus catatan bahwa `POST /api/auth/demo` **tidak** memeriksa `DEMO_JUDGE_PASSWORD` (password hanya dipakai saat seeding) dan apa yang sebenarnya melindunginya (sandbox terisolasi per `user_id` + rate limit 5/15 menit per IP).
+  3. `docs/03_RUNBOOK.md` §9.2 didokumentasikan eksplisit untuk `LLM_TOTAL_TIMEOUT_MS=50000` dan `QUOTA_USER_SPEECH_SECONDS_PER_DAY=900` (nilai default kodenya identik; ditulis eksplisit agar mudah diverifikasi di dashboard Vercel).
+  4. Tabel "Batas serverless" (§9.6) diperbarui: durasi fungsi 60 -> 120 detik, plus penjelasan kenapa polling state tetap 30 detik.
+- **Dampak:** tidak ada perubahan kontrak API, DTO, skor, atau bentuk respons. Tidak ada perubahan breaking untuk klien. Yang berubah hanya batas waktu eksekusi fungsi server.
+- **Pemeriksaan kompatibilitas FE:** `lib/api-client.ts` (`apiRequest`) tidak memasang `AbortSignal` atau timeout sendiri, jadi `maxDuration = 120` tidak menimbulkan timeout di sisi browser. `lib/async.ts` (`withTimeout`) hanya dipakai di `GET /api/health` (ping DB) dan `POST /api/profile/extract` - keduanya di luar jalur yang diubah.
+
+### Files Changed
+- `app/api/sessions/[sessionId]/plan/route.ts` (DIUBAH) - `maxDuration` 60 -> 120 + komentar alasannya.
+- `app/api/sessions/[sessionId]/report/route.ts` (DIUBAH) - `maxDuration` 60 -> 120 + komentar alasannya.
+- `app/api/sessions/[sessionId]/start/route.ts` (DIUBAH) - `maxDuration` 60 -> 120 + komentar alasannya.
+- `app/api/sessions/[sessionId]/turns/[turnNo]/answer/route.ts` (DIUBAH) - `maxDuration` 60 -> 120 + komentar alasannya.
+- `docs/03_RUNBOOK.md` (DIUBAH) - §9.2 env var sinkron dengan `.env.local` + catatan demo juri; §9.6 tabel batas serverless diperbarui.
+
+### Acceptance Evidence
+- `npm run typecheck` -> **0 error**.
+- `npm run lint` -> **0 error, 0 warning**.
+- `npm run test` -> **232/232 hijau** (28 berkas).
+- `npm run build` -> **exit 0**; 16 halaman statis + 39 route BE ter-register; keempat route yang diubah terdaftar sebagai `ƒ` (dynamic).
+- Grep seluruh `app/api/sessions`: `plan` / `report` / `start` / `answer` = **120**, `state` = 30, `hint` = 30 (tidak berubah).
+- Verifikasi pra-deploy (semua terukur, bukan asumsi):
+  - `npm run build` **tanpa `.env.local`** -> **LOLOS**. `lib/env.ts` validasi lazy, jadi build di Vercel tidak gagal walaupun env var belum diset.
+  - `package-lock.json` **ter-track** -> Vercel memakai `npm ci` -> `postgres@4.3.0` + `drizzle-orm@0.45.4` **identik dengan lokal**, sehingga regresi parser `timestamptz` (`EXEC-016`) tidak dapat muncul kembali akibat pergeseran versi driver.
+  - `.env.local` / `.env` -> **0 file ter-track**, keduanya di-ignore (`git check-ignore`).
+  - `DATABASE_URL` terverifikasi live: `aws-0-ap-southeast-2.pooler.supabase.com:6543` = **shared pooler transaction mode**, cocok dengan `prepare: false` + `ssl: require` + `max: 5`.
+  - Migrasi DB produksi: **4/4 terpasang**, 18 tabel, `max_connections` 60 - `npm run db:migrate` tidak perlu dijalankan ulang.
+  - TTS tetap berfungsi tanpa `AZURE_SPEECH_KEY`: rantai `Azure -> Edge TTS` pada `lib/providers/tts/index.ts`, dan `edgeTtsProvider.isConfigured()` selalu `true` (tanpa API key).
+  - `NEXT_PUBLIC_USE_STUB_BE` default-nya **mati** (`process.env.NEXT_PUBLIC_USE_STUB_BE === "true"`; kosong -> `undefined` -> `false`).
+  - Cookie sesi: `secure` aktif otomatis saat `NODE_ENV === "production"`, `sameSite: "lax"`.
+  - Rate limit disimpan di tabel PostgreSQL (`rate_limit_buckets`), bukan in-memory - konsisten antar instance Vercel.
+  - Reset kuota harian memakai `Intl.DateTimeFormat` dengan `timeZone: "Asia/Jakarta"` eksplisit, jadi tidak terpengaruh timezone UTC server Vercel.
+
+### Known Issues / Next Step
+1. **Deploy Vercel belum dijalankan** - menunggu autentikasi Vercel dari pemilik repo. Semua prasyarat sudah terpenuhi (build tanpa env LOLOS, lockfile ter-track, migrasi DB terpasang, env var siap di `.env.local`).
+2. **Kualitas rencana LLM sesekali turun ke rencana cadangan** (lihat Known Issues `EXEC-016` butir 6) - bukan bug, gate tetap hijau.
+3. **Batas koneksi DB saat trafik tinggi:** `max: 5` per instance + `idle_timeout: 300`. Batas shared pooler Free adalah 200 client connections, jadi 40 instance concurrent sudah menyentuh plafon. Aman untuk trafik demo, tapi **jangan** menaikkan `max` di atas 5.
+4. **`API-AUTH-007` (Google OAuth)** tetap terblokir kredensial.
+5. Entri berikutnya: **EXEC-018**.
+

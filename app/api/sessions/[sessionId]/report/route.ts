@@ -4,7 +4,13 @@ import { buildReport } from "@/lib/report/builder";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-export const maxDuration = 60;
+/**
+ * 120 detik (batas Hobby Vercel = 300 detik).
+ *
+ * Ringkasan laporan memanggil LLM; jalur terukur 26 detik di dev dan bisa
+ * naik mendekati batas lama 60 detik saat LLM lambat.
+ */
+export const maxDuration = 120;
 
 export async function GET(
   _request: Request,
