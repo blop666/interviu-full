@@ -1,0 +1,716 @@
+"use client";
+
+import { use, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { AlertDialog, Button, Skeleton } from "@heroui/react";
+import {
+  ChatLines,
+  Home,
+  Microphone,
+  MicrophoneMute,
+  MicrophoneSpeaking,
+  MoreHoriz,
+  Phone,
+  SoundHigh,
+  SoundOff,
+  WarningTriangle,
+  Xmark,
+} from "iconoir-react";
+import { RoomChatPanel } from "@/components/interview/RoomChatPanel";
+import { VisiMascot } from "@/components/mascot/VisiMascot";
+import { TimerDisplay, TimerIcon, TimerRoot } from "@/components/ui/timer";
+import { Orb, type OrbLook } from "@/components/ui/thinking-orbs";
+import {
+  useInterviewState,
+  useStopSession,
+  useSubmitAnswer,
+  waitForNextTurn,
+} from "@/hooks/use-interview";
+import {
+  useLiveCall,
+  type LivePhase,
+  type LiveSegment,
+  type LiveTurn,
+} from "@/hooks/use-live-call";
+import { useBriefing } from "@/hooks/use-plan";
+import { useMascotState, type MascotAppState } from "@/hooks/use-mascot-state";
+import { useTtsSpeaker } from "@/hooks/use-speech";
+import { cn } from "@/lib/utils";
+import type { EtiquetteTipDTO } from "@/types/plan";
+import type { InterviewTurnDTO, SubmitAnswerResponse } from "@/types/interview";
+
+/** Fase panggilan → status maskot. */
+const PHASE_TO_MASCOT: Record<LivePhase, MascotAppState> = {
+  idle: "idle",
+  requesting: "thinking",
+  speaking: "speaking",
+  listening: "listening",
+  processing: "thinking",
+  error: "error",
+};
+
+/** Level suara pengguna → look orb (bukan meter bar). */
+type VoiceBucket = "error" | "off" | "silent" | "soft" | "loud";
+
+const VOICE_ORB: Record<VoiceBucket, { look: OrbLook; speed: number; label: string }> = {
+  error: { look: { state: "retrying" }, speed: 0.5, label: "Mikrofon tidak aktif" },
+  off: { look: { state: "base" }, speed: 0.5, label: "Mikrofon dimatikan" },
+  silent: { look: { state: "waiting" }, speed: 0.7, label: "Indikator suara mikrofon" },
+  soft: { look: { state: "working" }, speed: 1, label: "Anda berbicara" },
+  loud: { look: { state: "working", variant: "gyro" }, speed: 1.6, label: "Anda berbicara" },
+};
+
+/* ─── Page ───────────────────────────────────────────────────── */
+export default function InterviewRoomPage({
+  params,
+}: {
+  params: Promise<{ sessionId: string }>;
+}) {
+  const { sessionId } = use(params);
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const autostart = searchParams.get("autostart") === "1";
+
+  const { data: state, isLoading } = useInterviewState(sessionId);
+  const { data: briefing } = useBriefing(sessionId);
+  const submitAnswer = useSubmitAnswer(sessionId);
+  const stopSession = useStopSession(sessionId);
+
+  const [phase, setPhase] = useState<"brief" | "countdown" | "active">(() =>
+    autostart ? "countdown" : "brief",
+  );
+  const [countdown, setCountdown] = useState<number>(3);
+
+  useEffect(() => {
+    if (phase !== "countdown") return;
+    const timer = window.setTimeout(() => {
+      if (countdown <= 1) setPhase("active");
+      else setCountdown((prev) => prev - 1);
+    }, 850);
+    return () => window.clearTimeout(timer);
+  }, [phase, countdown]);
+
+  const startCountdown = () => {
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      setPhase("active");
+      return;
+    }
+    setCountdown(3);
+    setPhase("countdown");
+  };
+
+  const [stopDialogOpen, setStopDialogOpen] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [muted, setMuted] = useState(false);
+  const [speakerOn, setSpeakerOn] = useState(true);
+  const [manualSpeaking, setManualSpeaking] = useState(false);
+  const [lastSegment, setLastSegment] = useState<LiveSegment | null>(null);
+  /** Panel obrolan di kanan bawah: pertanyaan, jawaban, pengucapan. */
+  const [chatOpen, setChatOpen] = useState(false);
+  const [textAnswer, setTextAnswer] = useState("");
+  const [answerSeconds, setAnswerSeconds] = useState(0);
+  const [prevLivePhase, setPrevLivePhase] = useState<LivePhase>("idle");
+  /** Pertanyaan saat ini; dipakai saat mikrofon mati dan giliran maju lewat teks. */
+  const [displayQuestion, setDisplayQuestion] = useState<string | null>(null);
+
+  const { mascotState, setMascotState } = useMascotState("listening");
+  const { speak } = useTtsSpeaker();
+
+  /* ── Visi memandangi kursor, hanya di atas panggung interviewer ── */
+  const stageRef = useRef<HTMLElement>(null);
+  const trackerRef = useRef<HTMLSpanElement>(null);
+  const trackingRef = useRef(false);
+  const [tracking, setTracking] = useState(false);
+
+  const handleStagePointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    const tracker = trackerRef.current;
+    const stage = stageRef.current;
+    if (!tracker || !stage) return;
+    const box = stage.getBoundingClientRect();
+    // Penanda ikut kursor; Visi menghitung arah towards elemen ini.
+    tracker.style.transform = `translate(${e.clientX - box.left}px, ${e.clientY - box.top}px)`;
+    if (!trackingRef.current) {
+      trackingRef.current = true;
+      setTracking(true);
+    }
+  };
+
+  const handleStagePointerLeave = () => {
+    if (!trackingRef.current) return;
+    trackingRef.current = false;
+    setTracking(false);
+  };
+
+  const activeTurn = state?.turns[state.turns.length - 1] ?? null;
+  const turnNumber = activeTurn?.turnNumber ?? 0;
+
+  /**
+   * Tentukan giliran berikutnya setelah jawaban terkirim.
+   *
+   * Backend membuat pertanyaan berikutnya di pekerjaan latar (BR-EVAL-007),
+   * jadi ketika `nextTurnPending` true FE polling
+   * `GET /api/sessions/[id]/state` sampai giliran baru siap.
+   */
+  const resolveNextTurn = async (
+    res: SubmitAnswerResponse,
+  ): Promise<InterviewTurnDTO | null> => {
+    if (res.nextTurn) return res.nextTurn;
+    if (!res.nextTurnPending) return null;
+
+    const nextTurnNumber = res.turnNumber + 1;
+    const nextState = await waitForNextTurn(sessionId, nextTurnNumber);
+
+    if (
+      nextState?.status === "completed" ||
+      nextState?.status === "partial" ||
+      nextState?.status === "abandoned"
+    ) {
+      return null;
+    }
+
+    return (
+      nextState?.turns.find((t) => t.turnNumber === nextTurnNumber) ?? null
+    );
+  };
+
+  /* ── Mode panggilan: jawaban terkirim otomatis, tanpa tombol kirim ── */
+  const handleSegment = async (segment: LiveSegment): Promise<LiveTurn | null> => {
+    setLastSegment(segment);
+    try {
+      const res = await submitAnswer.mutateAsync({
+        turnNo: segment.turnNo,
+        body: {
+          answerText: segment.transcript,
+          inputMode: "voice",
+          idempotencyKey: crypto.randomUUID(),
+        },
+      });
+      if (res.sessionStatus === "completed") {
+        setMascotState("happy");
+        router.push(`/report/${sessionId}`);
+        return null;
+      }
+      const nextTurn = await resolveNextTurn(res);
+      if (!nextTurn) {
+        if (res.nextTurnPending) {
+          setErrorMsg(
+            "Giliran berikutnya belum siap. Tunggu sebentar lalu coba kirim lagi.",
+          );
+        }
+        return null;
+      }
+      return { turnNo: nextTurn.turnNumber, question: nextTurn.questionText };
+    } catch (err) {
+      setMascotState("error");
+      setErrorMsg(
+        err instanceof Error ? err.message : "Gagal mengirim jawaban Anda.",
+      );
+      return null;
+    }
+  };
+
+  const live = useLiveCall({
+    enabled: phase === "active",
+    muted,
+    speakerEnabled: speakerOn,
+    sessionId,
+    targetLang: state?.targetLang ?? "en-US",
+    question: activeTurn?.questionText ?? "",
+    turnNo: turnNumber,
+    onSegment: handleSegment,
+    onError: setErrorMsg,
+  });
+
+  /* ── Panel obrolan mengikuti fase panggilan: terbuka saat Visi bicara
+        dan saat mikrofon gagal. ── */
+  if (prevLivePhase !== live.phase) {
+    setPrevLivePhase(live.phase);
+    if (live.phase === "speaking") {
+      setChatOpen(true);
+      setAnswerSeconds(0);
+    } else if (live.phase === "error") {
+      setChatOpen(true);
+    }
+  }
+
+  /* ── Status maskot mengikuti fase panggilan ── */
+  const mascotAppState = manualSpeaking
+    ? ("speaking" as MascotAppState)
+    : PHASE_TO_MASCOT[live.phase];
+  useEffect(() => {
+    setMascotState(mascotAppState);
+  }, [mascotAppState, setMascotState]);
+
+  /* ── Timer jawaban berjalan saat giliran aktif ── */
+  useEffect(() => {
+    if (live.phase !== "listening") return;
+    const timer = window.setInterval(
+      () => setAnswerSeconds((prev) => prev + 1),
+      1000,
+    );
+    return () => window.clearInterval(timer);
+  }, [live.phase]);
+
+  const handleStop = async () => {
+    const res = await stopSession.mutateAsync();
+    setStopDialogOpen(false);
+    router.push(
+      res.status === "completed" || res.status === "partial"
+        ? `/report/${sessionId}`
+        : "/home",
+    );
+  };
+
+  const handleTextSubmit = async () => {
+    const trimmed = textAnswer.trim();
+    if (!activeTurn || trimmed.length === 0) return;
+    setErrorMsg(null);
+    try {
+      const res = await submitAnswer.mutateAsync({
+        turnNo: activeTurn.turnNumber,
+        body: {
+          answerText: trimmed,
+          inputMode: "text",
+          idempotencyKey: crypto.randomUUID(),
+        },
+      });
+      setTextAnswer("");
+      if (res.sessionStatus === "completed") {
+        setMascotState("happy");
+        router.push(`/report/${sessionId}`);
+        return;
+      }
+      const nextTurn = await resolveNextTurn(res);
+      if (!nextTurn) {
+        if (res.nextTurnPending) {
+          setErrorMsg(
+            "Giliran berikutnya belum siap. Tunggu sebentar lalu coba kirim lagi.",
+          );
+        }
+        return;
+      }
+      // Mikrofon tidak aktif: giliran berikutnya dibacakan manual.
+      setDisplayQuestion(nextTurn.questionText);
+      setChatOpen(true);
+      if (speakerOn) {
+        await speak(
+          nextTurn.questionText,
+          state?.targetLang ?? "en-US",
+          "question",
+        );
+      }
+    } catch (err) {
+      setMascotState("error");
+      setErrorMsg(
+        err instanceof Error ? err.message : "Gagal mengirim jawaban Anda.",
+      );
+    }
+  };
+
+  /* ── Loading ── */
+  if (isLoading || !state || !activeTurn) {
+    return (
+      <div className="flex min-h-[calc(100dvh-4rem)] items-center justify-center">
+        <div className="w-full max-w-2xl space-y-4 px-4">
+          <Skeleton className="h-12 w-full rounded-full" />
+          <Skeleton className="mx-auto h-40 w-40 rounded-full" />
+          <Skeleton className="h-32 w-full rounded-2xl" />
+          <Skeleton className="h-24 w-full rounded-2xl" />
+        </div>
+      </div>
+    );
+  }
+
+  /* ── Brief phase ── */
+  if (phase === "brief") {
+    const tips: EtiquetteTipDTO[] = briefing?.etiquetteTips ?? [
+      {
+        id: "fallback-sar",
+        title: "Struktur jawaban",
+        body: "Jawab secara ringkas dengan struktur Situasi, Aksi, dan Hasil.",
+      },
+      {
+        id: "fallback-visi",
+        title: "Jawab tanpa ragu",
+        body: "Berbicara seperti pada panggilan biasa — Visi mengirim jawaban Anda otomatis.",
+      },
+    ];
+
+    return (
+      <div className="flex min-h-[calc(100dvh-6rem)] items-center justify-center py-4">
+        <div className="card-glass w-full max-w-xl p-6 sm:p-8">
+          <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center">
+            <div className="flex size-16 shrink-0 items-center justify-center rounded-[22px] bg-[var(--color-surface-tint)]">
+              <VisiMascot state="idle" size="sm" className="scale-90" showLabel={false} />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-[var(--color-surface-tint)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-primary)]">
+                  {state.targetLang}
+                </span>
+                <span className="rounded-full bg-[var(--color-surface-mist)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--color-secondary)]">
+                  {state.mode === "practice" ? "Mode Latihan" : "Mode Simulasi"}
+                </span>
+                <span className="rounded-full bg-[var(--color-surface-mist)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--color-secondary)] tabular-nums">
+                  {state.totalTurns} Pertanyaan
+                </span>
+              </div>
+              <h1 className="mt-2 font-serif-display text-2xl text-[var(--color-on-surface)] sm:text-3xl">
+                Siap Mulai Latihan?
+              </h1>
+              <p className="mt-1 text-sm text-[var(--color-secondary)]">
+                Briefing singkat sebelum ruang wawancara dimulai.
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-5 rounded-[22px] bg-[var(--color-surface-mist)]/60 p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+              Catatan Singkat
+            </p>
+            <ul className="mt-2 list-disc space-y-1.5 pl-4 text-sm text-[var(--color-on-surface)]">
+              {tips.slice(0, 3).map((tip) => (
+                <li key={tip.id}>
+                  <span className="font-semibold">{tip.title}: </span>
+                  {tip.body}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+            <Link
+              href="/setup"
+              className="text-xs font-medium text-[var(--color-secondary)] hover:text-[var(--color-primary)] hover:underline"
+            >
+              Sesuaikan CV &amp; Target Lowongan
+            </Link>
+            <Button
+              type="button"
+              variant="primary"
+              onPress={startCountdown}
+              className="min-h-[46px] rounded-full bg-[var(--color-primary)] px-7 text-sm font-semibold text-white hover:bg-[var(--color-primary-hover)]"
+            >
+              <MicrophoneSpeaking className="h-4 w-4" aria-hidden="true" />
+              Mulai Latihan
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  /* ── Countdown phase ── */
+  if (phase === "countdown") {
+    return (
+      <div className="flex min-h-[calc(100dvh-6rem)] items-center justify-center py-4">
+        <div className="card-glass flex w-full max-w-md flex-col items-center p-8 text-center">
+          <div className="flex size-28 items-center justify-center rounded-full bg-[var(--color-surface-tint)] ring-4 ring-[var(--color-primary)]/20">
+            <span className="font-serif-display text-6xl text-[var(--color-primary)] tabular-nums">
+              {countdown}
+            </span>
+          </div>
+          <h2 className="mt-5 font-serif-display text-2xl text-[var(--color-on-surface)]">
+            Bersiap, wawancara dimulai...
+          </h2>
+          <p className="mt-1 text-xs text-[var(--color-secondary)]">
+            Mikrofon aktif otomatis. Jawab dengan suara seperti pada panggilan.
+          </p>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onPress={() => setPhase("active")}
+            className="mt-5 rounded-full text-xs text-[var(--color-secondary)]"
+          >
+            Lewati hitung mundur
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  /* ══════════════════════════════════════════════════════════════
+     ACTIVE INTERVIEW ROOM — mode panggilan layar penuh
+  ══════════════════════════════════════════════════════════════ */
+  const isJp = state.targetLang === "ja-JP";
+  const pronunciationWords = lastSegment?.pronunciation.words ?? [];
+  const questionText = displayQuestion ?? activeTurn.questionText;
+  /** Jawaban terakhir yang sudah terkirim (suara atau ketik). */
+  const lastAnswer =
+    state.turns.filter((t) => t.answer !== null).at(-1)?.answer?.answerText ??
+    lastSegment?.transcript ??
+    null;
+
+  /* ─── Voice orb: level mikrofon → look orb (bukan meter bar) ────── */
+  const voiceKey: VoiceBucket = muted
+    ? "off"
+    : live.phase === "error"
+      ? "error"
+      : live.voice;
+  const voiceOrb = VOICE_ORB[voiceKey];
+  const voiceScale =
+    voiceKey === "off" || voiceKey === "error"
+      ? 1
+      : 1 + Math.min(0.3, live.level * 2.5);
+
+  return (
+    <>
+      <div className="-mx-4 -my-3 flex h-[calc(100dvh-3.5rem)] flex-col overflow-hidden sm:-mx-6 lg:h-[calc(100dvh-1.5rem)]">
+        {/* ════════════════════════════════
+            A. PANGGUNG — Visi memenuhi layar
+        ════════════════════════════════ */}
+        <section
+          ref={stageRef}
+          onPointerMove={handleStagePointerMove}
+          onPointerLeave={handleStagePointerLeave}
+          className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
+        >
+          {/* Latar panggung */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                "radial-gradient(circle at 50% 34%, var(--color-surface-tint) 0%, var(--color-surface) 62%)",
+            }}
+          />
+          {/* Penanda posisi kursor; Visi memandangi elemen ini. */}
+          <span
+            ref={trackerRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute left-0 top-0 size-px"
+          />
+
+          {/* Bar atas: navigasi + progres + timer */}
+          <div className="relative z-10 flex items-center justify-between gap-2 p-3 sm:p-4">
+            <div className="flex min-w-0 items-center gap-2">
+              <Link
+                href="/home"
+                aria-label="Kembali ke beranda"
+                className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-white text-[var(--color-secondary)] shadow-sm transition-colors hover:bg-[var(--color-surface-tint)] hover:text-[var(--color-on-surface)]"
+              >
+                <Home className="h-4 w-4" />
+              </Link>
+              <span className="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-[var(--color-primary)] tabular-nums shadow-sm">
+                Q{turnNumber}/{state.totalTurns}
+              </span>
+              <span className="hidden truncate rounded-full bg-white px-2.5 py-1 text-xs font-medium text-[var(--color-secondary)] shadow-sm sm:inline">
+                {activeTurn.topicTitle}
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <TimerRoot className="bg-white shadow-sm">
+                <TimerIcon loading={live.phase === "processing"} />
+                <TimerDisplay seconds={answerSeconds} maxSeconds={120} />
+              </TimerRoot>
+              <button
+                type="button"
+                aria-label="Opsi sesi"
+                className="inline-flex size-9 items-center justify-center rounded-full bg-white text-[var(--color-secondary)] shadow-sm transition-colors hover:bg-[var(--color-surface-tint)] hover:text-[var(--color-on-surface)]"
+              >
+                <MoreHoriz className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Visi — satu-satunya yang memenuhi panggung, voice orb di bawahnya */}
+          <div className="relative z-10 flex min-h-0 flex-1 items-center justify-center">
+            <div className="flex flex-col items-center gap-3">
+              <VisiMascot
+                state={mascotState}
+                size="full"
+                showLabel={false}
+                target={tracking ? trackerRef : null}
+              />
+              <div
+                className="transition-transform duration-150"
+                style={{ transform: `scale(${voiceScale})` }}
+              >
+                <Orb
+                  {...voiceOrb.look}
+                  size={56}
+                  speed={voiceOrb.speed}
+                  label={voiceOrb.label}
+                  className="text-[var(--color-primary)]"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Banner: galat mikrofon / layanan */}
+          {(live.micError || errorMsg) && (
+            <div className="relative z-10 mx-3 mb-2 sm:mx-4 sm:mb-3">
+              <div
+                role="alert"
+                className="flex flex-wrap items-center gap-2 rounded-[14px] border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800"
+              >
+                <WarningTriangle className="h-4 w-4 shrink-0" />
+                <span className="flex-1">{live.micError ?? errorMsg}</span>
+                {live.micError && (
+                  <button
+                    type="button"
+                    onClick={() => setChatOpen(true)}
+                    className="rounded-full bg-amber-800 px-2.5 py-1 font-semibold text-white"
+                  >
+                    Balas lewat Teks
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setErrorMsg(null)}
+                  aria-label="Tutup pesan"
+                  className="shrink-0"
+                >
+                  <Xmark className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Panel obrolan: kanan bawah, di atas bar kontrol. */}
+          {chatOpen && (
+            <div
+              className={cn(
+                "absolute right-3 z-20 max-h-[calc(100%-6rem)] overflow-y-auto sm:right-4",
+                live.micError || errorMsg ? "bottom-20" : "bottom-4",
+              )}
+            >
+              <RoomChatPanel
+                topicTitle={activeTurn.topicTitle}
+                question={questionText}
+                targetLang={state.targetLang}
+                answer={lastAnswer}
+                pronunciation={pronunciationWords}
+                isJp={isJp}
+                speakerEnabled={speakerOn}
+                onSpeakingChange={setManualSpeaking}
+                showTextFallback={Boolean(live.micError)}
+                textValue={textAnswer}
+                onTextChange={setTextAnswer}
+                onTextSubmit={handleTextSubmit}
+                textPending={submitAnswer.isPending}
+                onClose={() => setChatOpen(false)}
+              />
+            </div>
+          )}
+
+          {/* Pemicu obrolan */}
+          {!chatOpen && (
+            <button
+              type="button"
+              onClick={() => setChatOpen(true)}
+              aria-label="Buka obrolan"
+              className="absolute bottom-4 right-3 z-20 inline-flex size-11 items-center justify-center rounded-full bg-white text-[var(--color-secondary)] shadow-sm transition-colors hover:bg-[var(--color-surface-tint)] hover:text-[var(--color-on-surface)] sm:right-4"
+            >
+              <ChatLines className="h-5 w-5" aria-hidden="true" />
+            </button>
+          )}
+        </section>
+
+        {/* ════════════════════════════════
+            B. KONTROL PANGGUNGAN
+        ════════════════════════════════ */}
+        <div className="relative z-10 flex shrink-0 items-center justify-center border-t border-[var(--color-border-card)] bg-white px-3 py-3">
+          <div className="flex items-center gap-1 rounded-full border border-[var(--color-border-card)] bg-white p-1.5 shadow-sm">
+            {/* Mikrofon */}
+            <button
+              type="button"
+              onClick={() => setMuted((v) => !v)}
+              aria-pressed={muted}
+              title={muted ? "Aktifkan Mic" : "Matikan Mic"}
+              className={cn(
+                "inline-flex size-11 items-center justify-center rounded-full transition-colors",
+                muted
+                  ? "bg-red-50 text-red-600 hover:bg-red-100"
+                  : "bg-[var(--color-surface-tint)] text-[var(--color-primary)]",
+              )}
+            >
+              {muted ? (
+                <MicrophoneMute className="h-5 w-5" aria-hidden="true" />
+              ) : (
+                <Microphone className="h-5 w-5" aria-hidden="true" />
+              )}
+              <span className="sr-only">
+                {muted ? "Aktifkan Mic" : "Matikan Mic"}
+              </span>
+            </button>
+
+            {/* Speaker */}
+            <button
+              type="button"
+              onClick={() => setSpeakerOn((v) => !v)}
+              aria-pressed={speakerOn}
+              title={speakerOn ? "Matikan Suara Visi" : "Aktifkan Suara Visi"}
+              className={cn(
+                "inline-flex size-11 items-center justify-center rounded-full transition-colors",
+                speakerOn
+                  ? "bg-[var(--color-surface-tint)] text-[var(--color-primary)]"
+                  : "bg-red-50 text-red-600 hover:bg-red-100",
+              )}
+            >
+              {speakerOn ? (
+                <SoundHigh className="h-5 w-5" aria-hidden="true" />
+              ) : (
+                <SoundOff className="h-5 w-5" aria-hidden="true" />
+              )}
+              <span className="sr-only">
+                {speakerOn ? "Matikan Suara Visi" : "Aktifkan Suara Visi"}
+              </span>
+            </button>
+
+            {/* Akhiri panggilan */}
+            <button
+              type="button"
+              onClick={() => setStopDialogOpen(true)}
+              title="Akhiri sesi"
+              className="inline-flex size-11 items-center justify-center rounded-full bg-red-500 text-white transition-colors hover:bg-red-600"
+            >
+              <Phone className="h-5 w-5" aria-hidden="true" />
+              <span className="sr-only">Akhiri</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* ── Stop Session Confirmation ── */}
+      <AlertDialog isOpen={stopDialogOpen} onOpenChange={setStopDialogOpen}>
+        <AlertDialog.Backdrop>
+          <AlertDialog.Container>
+            <AlertDialog.Dialog className="mx-4 max-w-sm card-flat p-6">
+              <AlertDialog.Header>
+                <AlertDialog.Heading className="font-serif-display text-lg text-[var(--color-on-surface)]">
+                  Akhiri sesi lebih awal?
+                </AlertDialog.Heading>
+              </AlertDialog.Header>
+              <AlertDialog.Body className="mt-2 text-sm text-[var(--color-secondary)]">
+                Bila sudah ada ≥ 1 jawaban, Anda diarahkan ke Laporan Parsial.
+              </AlertDialog.Body>
+              <AlertDialog.Footer className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
+                <Button
+                  variant="tertiary"
+                  onPress={() => setStopDialogOpen(false)}
+                  className="min-h-[40px] rounded-full"
+                >
+                  Lanjut Latihan
+                </Button>
+                <Button
+                  variant="danger"
+                  onPress={handleStop}
+                  isDisabled={stopSession.isPending}
+                  className="min-h-[40px] rounded-full"
+                >
+                  {stopSession.isPending ? "Mengakhiri..." : "Akhiri Sesi"}
+                </Button>
+              </AlertDialog.Footer>
+            </AlertDialog.Dialog>
+          </AlertDialog.Container>
+        </AlertDialog.Backdrop>
+      </AlertDialog>
+    </>
+  );
+}

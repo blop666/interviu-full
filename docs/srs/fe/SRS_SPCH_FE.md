@@ -1,6 +1,6 @@
 # SRS SPCH — Frontend
 **Modul:** Suara (`SPCH`) · **Feature PRD:** F-SPCH-01—08 · **Versi:** 1.0
-**Implementation Status:** Pending
+**Implementation Status:** Pending — Stub BE
 **SRS BE terkait:** `docs/srs/be/SRS_SPCH_BE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.7, `00_TECH_STACK.md` §6, `00_CODEBASE.md` §8 & §10
 
@@ -8,12 +8,12 @@
 
 ## 1. Ringkasan dan Layar
 
-Modul `SPCH` bersifat tertanam di **Briefing** (`H4` — cek mikrofon), **Ruang Wawancara** (`H5` — putar TTS pertanyaan, rekam jawaban suara, hitung `AnalyserNode` untuk Maskot), dan **Laporan** (`H6/H7` — tombol `"Dengar contoh"` kata pengucapan).
+Modul `SPCH` bersifat tertanam di **Briefing** (`H4` — cek mikrofon), **Ruang Wawancara** (`H5` — TTS interviewer otomatis, perekaman jawaban kontinu, hitung `AnalyserNode` untuk Maskot), dan **Laporan** (`H6/H7` — tombol `"Dengar contoh"` kata pengucapan).
 
 | Layar | Kode | Rute | Peran `SPCH` |
 |---|---|---|---|
 | Briefing | H4 | `/briefing/[sessionId]` | Cek dukungan `MediaRecorder`/`getUserMedia` & izin mikrofon; fallback ke mode teks |
-| Ruang Wawancara | H5 | `/room/[sessionId]` | Putar TTS pertanyaan (`AudioContext`), rekam jawaban, kirim ke STT |
+| Ruang Wawancara | H5 | `/room/[sessionId]` | TTS interviewer otomatis, rekam jawaban kontinu (mic permanen), kirim ke STT |
 | Laporan | H6/H7 | `/report/[sessionId]` | Tombol `"Dengar contoh"` suara model TTS |
 
 ### Alur UX Utama
@@ -23,15 +23,13 @@ Briefing (H4): klik "Cek Mikrofon"
   └─ Ditolak / Tidak didukung → tampilkan Alert ramah → aktifkan "Mode Teks" (sesi tetap jalan)
 
 Ruang Wawancara (H5):
-  ├─ AudioContext dimulai dari klik tombol "Mulai Wawancara"
-  ├─ Pertanyaan dibacakan TTS → AnalyserNode kirim level (0..1) ke Mascot
-  └─ Klik "Rekam Jawaban" → Timer (maks 120s) → klik "Selesai" → POST /api/speech/transcribe
-        ├─ Sukses → transkrip masuk ke AnswerComposer untuk diperiksa/diedit sebelum kirim
-        └─ Gagal (502) → Alert ramah + fokus ke AnswerComposer (mode teks)
-        └─ Rekaman > 4 MB (413) → Alert "Rekaman terlalu besar" + fokus ke AnswerComposer
+  ├─ Mic menyala otomatis (tanpa tombol rekam); AudioContext dibuat saat boot
+  ├─ Pertanyaan dibacakan TTS otomatis (setiap giliran) → AnalyserNode kirim level (0..1) ke Mascot
+  ├─ Diam 1.5s / 45s maks → rekaman dipotong → POST /api/speech/transcribe → dikirim OTOMATIS
+  │     ├─ Sukses → giliran berikutnya langsung dibacakan TTS
+  │     └─ Gagal (502) → banner ramah + fallback "Balas lewat Teks" (sesi tetap jalan)
+  └─ Tombol Mic/Speaker mematikan input audio dan TTS otomatis
 ```
-
-> **Batas 4 MB (WAJIB dipatuhi FE):** batas body request Vercel adalah 4,5 MB. FE **wajib** merekam sebagai `audio/webm;codecs=opus` dengan bitrate ≈ 32 kbps sehingga rekaman 120 detik ≈ 0,5 MB. Tanpa kompresi ini, `POST /api/speech/transcribe` akan ditolak `413 PAYLOAD_TOO_LARGE` dan pengguna kehilangan fitur suara.
 
 ---
 
@@ -47,7 +45,7 @@ Ruang Wawancara (H5):
 
 ## 3. Functional Requirements
 
-### FR-SPCH-FE-001: Cek Dukungan Browser & Izin Mikrofon (Status: Pending)
+### FR-SPCH-FE-001: Cek Dukungan Browser & Izin Mikrofon (Status: Pending — Stub BE)
 - **Feature:** F-SPCH-01
 - **Komponen UI Library:** `Card`, `Button`, `Badge`, `ProgressBar` / `Meter`, `Alert`.
 - **State UI (5 State Wajib):**
@@ -58,36 +56,27 @@ Ruang Wawancara (H5):
 - **Hook:** `hooks/use-microphone.ts` (tidak menyebut nama vendor).
 - **Acceptance:** `AC-SPCH-FE-001` — Penolakan izin mic tidak menghasilkan error crash dan langsung mengaktifkan mode teks.
 
-### FR-SPCH-FE-002: Pemutaran TTS Pertanyaan & Ekstraksi Level Audio (Status: Pending)
+### FR-SPCH-FE-002: Pemutaran TTS Pertanyaan & Ekstraksi Level Audio (Status: Pending — Stub BE)
 - **Feature:** F-SPCH-03, F-SPCH-06
 - **Memakai API:** `API-SPCH-002` (`POST /api/speech/tts`)
-- **Komponen UI Library:** `Button` (`"Putar Ulang Pertanyaan"`), `Badge` (`"Membacakan..."`), `Alert`, `Spinner`.
+- **Komponen UI Library:** `Button` (`"Dengarkan"`), `Badge` (`"Membacakan..."`), `Alert`, `Spinner`.
 - **State UI:**
-  - `AudioContext` dimulai dari gestur klik pengguna (`"Mulai Wawancara"`) agar lolos autoplay policy Chrome, Edge, dan Firefox.
+  - TTS dibacakan **otomatis** oleh interviewer tiap giliran (bukan hanya tombol putar ulang); `AudioContext` dibuat saat boot Room (setelah gestur pengguna memulai sesi) agar lolos autoplay policy Chrome, Edge, dan Firefox.
+  - `useTtsSpeaker()` menyatukan sumber audio: blob dari BE, atau fallback `SpeechSynthesis` browser bila BE stub/gagal. Resolve saat suara selesai sehingga giliran berikutnya mulai setelah interviewer selesai bicara.
   - Audio blob URL dihubungkan ke `AnalyserNode` (`hooks/use-audio-level.ts`) untuk menghitung RMS per frame dan mengirim `level` (0–1) ke `Mascot`.
   - Bila `API-SPCH-002` gagal (`502`), pertanyaan tetap tampil sebagai teks dan user tetap dapat melanjutkan sesi (`BR-SPCH-004`).
 - **Acceptance:** `AC-SPCH-FE-002` — Audio TTS memicu status `speaking` dan `level > 0` ke Maskot; kegagalan TTS tidak membatalkan wawancara.
 
-### FR-SPCH-FE-003: Rekam Jawaban Suara & Transkripsi (Status: Pending)
+### FR-SPCH-FE-003: Rekaman Jawaban Kontinu & Transkripsi Otomatis (Status: Pending — Stub BE)
 - **Feature:** F-SPCH-02, F-SPCH-04, F-SPCH-06, F-SPCH-07
 - **Memakai API:** `API-SPCH-001` (`POST /api/speech/transcribe`)
-- **Komponen UI Library:** `Button` (Rekam / Hentikan), `Badge`, `Spinner`, `Alert`, plus adaptasi `timer`.
+- **Komponen UI Library:** `Badge`, `Spinner`, `Alert`; tanpa tombol rekam/hentikan (mode panggilan).
 - **State UI:**
-  - *Recording:* Tampilkan timer berjalan (`00:00 / 02:00` dengan `tabular-nums`), berhenti otomatis pada 120 detik, dan tombol `"Selesai Bicara"`.
-  - *Transcribing:* Tampilkan `Spinner` `"Mengubah suara ke teks..."`. Hasil transkrip dimasukkan ke `AnswerComposer` agar user dapat memeriksa/mengedit sebelum menekan `"Kirim Jawaban"`.
--  - *Error (`502 PROVIDER_UNAVAILABLE`):* Tampilkan `Alert` dan fokuskan ke input teks manual.
--  - *Error (`413 PAYLOAD_TOO_LARGE`):* Tampilkan `Alert` "Rekaman terlalu besar" **dengan tombol langsung** ke input teks manual; jangan biarkan user terjebak di mode suara.
-- **Acceptance:** `AC-SPCH-FE-003` — Rekaman berhenti otomatis di 120 detik; transkrip dapat diedit sebelum submit; tidak ada fitur putar ulang suara user sendiri.
-
-### FR-SPCH-FE-004: Kompresi Rekaman di Client sebelum Unggah (Status: Pending)
-- **Feature:** F-SPCH-02, F-SPCH-04
-- **Komponen UI Library:** `Button` (Rekam / Hentikan), `Spinner`, `Alert`.
-- **Deskripsi:**
-  - `MediaRecorder` **wajib** dikonfigurasi `mimeType: 'audio/webm;codecs=opus'` dengan fallback berjenjang: `audio/webm;codecs=opus` → `audio/webm` → `audio/ogg;codecs=opus`. Bila tidak ada yang didukung, tampilkan `Alert` "Browser Anda tidak mendukung perekaman audio" dan alihkan ke mode teks **sebelum** sesi dimulai.
-  - Target bitrate **32.000 bps** (opportunistik; tidak ada parameter bitrate di sebagian browser — tidak boleh dianggap sebagai jaminan ukuran).
-  - Ukuran buffer yang akan dikirim harus diperiksa **sebelum** request: bila > **4 MB** (`4_194_304` bytes), **jangan** unggah. Tampilkan `Alert` "Rekaman terlalu besar" + shortcut ke input teks.
-  - Blob hasil rekaman di-revoke (`URL.revokeObjectURL`) setelah diunggah atau saat unmount.
-- **Acceptance:** `AC-SPCH-FE-004` — Rekaman 120 detik pada kondisi normal menghasilkan file < 1 MB dan berhasil diunggah; file > 4 MB tidak pernah dikirim ke server.
+  - *Recording:* Mikrofon menyala terus-menerus. Tidak ada tombol rekam; rekaman dipotong otomatis saat jenjang diam `1.5 s` atau durasi `45 s` (VAD berbasis RMS, `lib/live-audio.ts`).
+  - *Transcribing:* `phase` = `processing` → transkrip dikirim ke BE dan langsung di-submit ke jawaban; `pronunciation` dipakai untuk pop-up pengucapan.
+  - *Segmen terlalu pendek:* `< 900 ms` bukan jawaban → dibuang, rekaman dilanjutkan tanpa request.
+  - *Error (`502 PROVIDER_UNAVAILABLE`):* Tampilkan banner ramah; percakapan dilanjutkan tanpa penilaian suara dan tersedia jalur teks.
+- **Acceptance:** `AC-SPCH-FE-003` — Tidak ada tombol rekam/kirim; segmen dipotong otomatis; tidak ada fitur putar ulang suara user sendiri.
 
 ---
 
@@ -96,13 +85,16 @@ Ruang Wawancara (H5):
 ```text
 components/speech/
   MicCheckCard.tsx        # Cek mic di Briefing
-  VoiceRecorderBar.tsx    # Kontrol rekam & timer di Ruang Wawancara
-  TtsPlayButton.tsx       # Tombol putar TTS pertanyaan & Dengar contoh
+  TtsPlayButton.tsx       # Tombol putar TTS pertanyaan & Dengar contoh (pakai useTtsSpeaker)
 hooks/
   use-microphone.ts
   use-audio-level.ts      # AudioContext + AnalyserNode -> level 0..1
-  use-speech.ts           # useTranscribeAudio, usePlayTts
+  use-speech.ts           # useTranscribeAudio, usePlayTts, useTtsSpeaker
+  use-live-call.ts        # Mode panggilan: mic + VAD + auto transcribe/submit + TTS otomatis
+lib/live-audio.ts         # stepVad murni (ambang RMS, potong diam, batas durasi)
 ```
+
+> **`VoiceRecorderBar.tsx` dihapus:** pada fase aktif Room tidak ada lagi alur rekam→edit→kirim; seluruhnya digantikan `hooks/use-live-call.ts`. Komponen ini satu-satunya pemakai di repo, jadi tidak ada sisa dependensi.
 
 ---
 
@@ -111,16 +103,14 @@ hooks/
 | Kode Error BE | HTTP | Perilaku & Pesan UI (Bahasa Indonesia) |
 |---|---:|---|
 | `VALIDATION_ERROR` | 400 | `"Format audio tidak didukung. Silakan gunakan input teks."` |
-| `PAYLOAD_TOO_LARGE` | 413 | `"Rekaman terlalu besar (maksimal 4 MB). Silakan kirim jawaban lewat teks."` + tombol langsung ke input teks |
+| `PAYLOAD_TOO_LARGE` | 413 | `"Rekaman terlalu panjang/besar. Silakan kirim jawaban lewat teks."` |
 | `QUOTA_EXCEEDED` / `RATE_LIMITED` | 429 | `"Batas pemakaian suara tercapai. Lanjutkan wawancara menggunakan mode teks."` |
 | `PROVIDER_UNAVAILABLE` | 502 | `"Layanan suara sedang tidak tersedia. Mode teks siap digunakan."` |
-
-> Semua error speech **tidak boleh** menghentikan sesi. Setelah `Alert` tampil, fokus dipindahkan ke `AnswerComposer` dan mode teks menjadi jalur utama.
 
 ---
 
 ## 6. Fixture Stub (bila BE belum `Done`)
-`hooks/use-speech.ts` menyediakan stub transkrip statis dan silent audio fallback bila key speech provider belum dikonfigurasi. Nama vendor **tidak boleh** muncul di nama hook/fungsi FE.
+`hooks/use-speech.ts` menyediakan stub transkrip statis dan silent audio fallback bila key Azure/ElevenLabs belum dikonfigurasi.
 
 ---
 
@@ -128,10 +118,9 @@ hooks/
 - **Edge Cases:** Pengguna mencabut izin mic di tengah sesi; user meninggalkan halaman saat `MediaRecorder` aktif (wajib `track.stop()` & `AudioContext.close()` saat unmount).
 - **Checklist Implementasi:**
   - [ ] `MediaStream` dan `AudioContext` selalu dibersihkan saat unmount.
-  - [ ] Tidak ada nama vendor (Azure / Groq / Edge TTS / ElevenLabs) di komponen/hook FE.
+  - [ ] Tidak ada nama vendor (Azure/ElevenLabs) di komponen/hook FE.
   - [ ] Seluruh ikon berasal dari `iconoir-react`.
-- [ ] Rekaman selalu dikompresi ke WebM/Opus dan diperiksa < 4 MB sebelum diunggah.
-- **TS-05 & TS-06 (SELESAI):** HeroUI v3 + `iconoir-react` sudah final (lihat `00_TECH_STACK.md`).
+- **`[ISI]` TS-05 & TS-06:** Menunggu konfirmasi final HeroUI v3 & `iconoir-react`.
 
 ---
 
@@ -164,9 +153,10 @@ export interface TtsRequest {
 |---|---|
 | `spch.mic.checkCta` | `"Uji Mikrofon"` |
 | `spch.mic.deniedFallback` | `"Mikrofon tidak diizinkan. Mode Teks aktif—Anda tetap bisa berlatih penuh."` |
-| `spch.record.startCta` | `"Rekam Jawaban"` |
-| `spch.record.stopCta` | `"Selesai Bicara"` |
-| `spch.tts.replayCta` | `"Putar Ulang Pertanyaan"` |
+| `spch.call.micDenied` | `"Izin mikrofon ditolak atau mikrofon tidak tersedia."` |
+| `spch.call.recorderMissing` | `"Perekam suara tidak tersedia di browser ini."` |
+| `spch.call.providerDown` | `"Layanan suara sedang tidak tersedia. Percakapan dilanjutkan tanpa penilaian suara."` |
+| `spch.tts.replayCta` | `"Dengarkan"` |
 
 ---
 
@@ -174,8 +164,8 @@ export interface TtsRequest {
 
 | Breakpoint | Perilaku Layout |
 |---|---|
-| **Mobile (`360–414px`)** | `VoiceRecorderBar` menyatu rapi di atas/dalam toolbar `AnswerComposer` dengan target sentuh tombol rekam ≥ 48 px. |
-| **Tablet (`768px`)** | Timer dan kontrol rekam sejajar horizontal (`flex items-center gap-3`). |
+| **Mobile (`360–414px`)** | Kontrol panggilan berupa bar bulat di bawah panggung; target sentuh tombol ≥ 44 px (`size-11`); bar boleh digulir horizontal bila tidak muat. |
+| **Tablet (`768px`)** | Timer jawaban (`00:00 / 02:00`) sejajar di bar atas panggung; kontrol panggilan terpusat. |
 | **Desktop (`1280px+`)** | `MicCheckCard` di `/briefing` tampil dengan meter level audio yang jelas dan tombol aksi berdampingan. |
 
 - **Standardisasi Codebase:** Tidak ada nama vendor (Azure/ElevenLabs) di `components/speech/*` maupun `hooks/use-*.ts`; pemanggilan API hanya lewat `lib/api-client.ts`; seluruh ikon dari `iconoir-react`.

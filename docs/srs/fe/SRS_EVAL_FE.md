@@ -1,6 +1,6 @@
 # SRS EVAL — Frontend
 **Modul:** Penilaian (`EVAL`) · **Feature PRD:** F-EVAL-01—08 · **Versi:** 1.0
-**Implementation Status:** Pending
+**Implementation Status:** Pending — Stub BE
 **SRS BE terkait:** `docs/srs/be/SRS_EVAL_BE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.9, `00_TECH_STACK.md` §5 (Polling), `00_CODEBASE.md` §7–8
 
@@ -41,7 +41,7 @@ Jawaban terkirim (status: 'pending')
 
 ## 3. Functional Requirements
 
-### FR-EVAL-FE-001: Polling Status Evaluasi Asinkron (Status: Pending)
+### FR-EVAL-FE-001: Polling Status Evaluasi Asinkron (Status: Pending — Stub BE)
 - **Feature:** F-EVAL-05
 - **Memakai API:** `API-EVAL-001` (`GET /api/answers/[answerId]/evaluation`), `API-EVAL-002` (`POST /retry`)
 - **Komponen UI Library:** `Card`, `Skeleton`, `Spinner`, `Alert`, `Button`, `Badge`.
@@ -56,14 +56,14 @@ Jawaban terkirim (status: 'pending')
 - **Acceptance:** `AC-EVAL-FE-001` — Polling berhenti seketika pada status terminal; tombol retry memicu evaluasi ulang tanpa duplikasi.
 - **Catatan Mekanisme:** polling `GET /api/answers/[answerId]/evaluation` juga menjadi pemicu reaper sisi BE bila status `evaluating` sudah melebihi 2 menit — FE tidak melakukan apa pun khusus untuk ini.
 
-### FR-EVAL-FE-002: Tampilan Dua Jalur Terpisah (Isi & Bahasa) + Disclaimer (Status: Pending)
+### FR-EVAL-FE-002: Tampilan Dua Jalur Terpisah (Isi & Bahasa) + Disclaimer (Status: Pending — Stub BE)
 - **Feature:** F-EVAL-01, F-EVAL-02, F-EVAL-04, F-EVAL-06
 - **Memakai API:** `API-EVAL-001`
 - **Komponen UI Library:** `Card`, `Tabs`, `ProgressBar`, `Badge`, `Tooltip`, `Description`.
 - **State UI:** Menampilkan skor estimasi (`tabular-nums`), rincian 4 aspek masing-masing jalur (`Relevansi, Kedalaman, Struktur, Bukti` vs `Tata Bahasa, Kosakata, Kewajaran, Etiket`), saran berbahasa Indonesia, dan badge/catatan wajib: `"Skor ini adalah estimasi latihan, bukan hasil tes bahasa resmi."`
 - **Acceptance:** `AC-EVAL-FE-002` — Jalur Isi dan Bahasa selalu terpisah jelas; disclaimer terlihat di setiap tampilan skor.
 
-### FR-EVAL-FE-003: Kartu Koreksi Terverifikasi & Tombol Lapor (Status: Pending)
+### FR-EVAL-FE-003: Kartu Koreksi Terverifikasi & Tombol Lapor (Status: Pending — Stub BE)
 - **Feature:** F-EVAL-03, F-EVAL-07
 - **Memakai API:** `API-EVAL-003` (`POST /api/corrections/[correctionId]/report`)
 - **Komponen UI Library:** `Card`, `Badge`, `Button`, `Modal` / `Popover` (opsional isi alasan singkat maks 300 karakter), `TextArea`, `Alert`, plus `copy-button`.

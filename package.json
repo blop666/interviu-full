@@ -1,8 +1,12 @@
 {
   "name": "interviu",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/blop666/interviu-full.git"
+  },
   "engines": {
     "node": ">=20.9.0"
   },
@@ -29,15 +33,23 @@
     "gate:golden-set": "tsx scripts/gate-golden-set.ts"
   },
   "dependencies": {
+    "@heroui/react": "^3.2.9",
+    "@heroui/styles": "^3.2.9",
+    "@tanstack/react-query": "^5.108.7",
     "clsx": "^2.1.1",
+    "dotenv": "^18.0.10",
     "drizzle-orm": "^0.45.4",
+    "iconoir-react": "^7.12.2",
     "mammoth": "^1.13.1",
     "next": "^16.5.1",
     "postgres": "^4.3.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "recharts": "^3.11.3",
+    "robot-heads": "^0.4.0",
     "tailwind-merge": "^3.7.3",
     "unpdf": "^3.1.0",
+    "visi-react": "^0.2.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -47,7 +59,7 @@
     "@types/react-dom": "^19.3.0",
     "dotenv": "^18.0.10",
     "drizzle-kit": "^0.31.11",
-    "eslint": "^9.0.0",
+    "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.1",
     "jszip": "^3.10.2",
     "tailwindcss": "^4.3.5",

@@ -1,6 +1,6 @@
 # SRS CAR — Frontend
 **Modul:** Arah Karier (`CAR`) · **Feature PRD:** F-CAR-01—03 · **Versi:** 1.0
-**Implementation Status:** Pending
+**Implementation Status:** Pending — Stub BE
 **SRS BE terkait:** `docs/srs/be/SRS_CAR_BE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.12, `00_CODEBASE.md` §7–8, `UNIVERSAL_DESIGN_PLAYBOOK.md` §6
 
@@ -12,7 +12,7 @@ Modul `CAR` menyediakan halaman **Arah Karier** (`/career`, kode layar `H8`) unt
 
 | Layar | Kode | Rute | Guard Akses | Layout Blueprint |
 |---|---|---|---|---|
-| Arah Karier | H8 | `/career` | Wajib login + consent | Header + Disclaimer + Grid 2–3 kartu saran (`max-w-5xl`) |
+| Arah Karier | H8 | `/career` | Wajib login + consent | Hero 2 kolom (kartu Profil Aktif + tile "Cara kerjanya" 3 langkah bermaskot) + Disclaimer + Grid 2–3 kartu saran (`max-w-5xl`) |
 
 ### Alur UX Utama
 ```text
@@ -39,10 +39,11 @@ Pengguna di /setup klik "Belum punya lowongan? Lihat Arah Karier" → /career
 
 ## 3. Functional Requirements
 
-### FR-CAR-FE-001: Tampilan Saran Arah Karier & Disclaimer (Status: Pending)
+### FR-CAR-FE-001: Tampilan Saran Arah Karier & Disclaimer (Status: Pending — Stub BE)
 - **Feature:** F-CAR-01, F-CAR-02
 - **Memakai API:** `API-CAR-001` (`POST /api/career/suggestions`), `API-PROF-002` (`GET /api/profile`)
 - **Komponen UI Library:** `Card`, `Badge`, `Chip`, `Alert`, `Button`, `Skeleton`, `Link`.
+- **Implementasi saat ini:** `app/(app)/career/page.tsx` — saran **dimuat otomatis** begitu profil tersedia (sesuai alur UX §1), tombol utama berubah jadi "Susun Ulang Saran"; kartu saran menampilkan badge bahasa (`English · en-US`), badge "Paling cocok" pada saran pertama, blok "Contoh lowongan" (`sampleJobSummary`), dan chip `matchedFacts`.
 - **State UI (5 State Wajib):**
   - *Empty (belum ada CV/profil):* Tampilkan pesan ramah `"Unggah CV Anda terlebih dahulu agar kami bisa memberi saran posisi yang relevan."` + CTA `"Unggah CV di Setup"` (`/setup`).
   - *Loading:* `Skeleton` 3 kartu saran peran + pesan jujur `"Menyusun saran arah karier dari CV Anda..."`.
@@ -62,7 +63,7 @@ Pengguna di /setup klik "Belum punya lowongan? Lihat Arah Karier" → /career
   menampilkan banner disclaimer sendiri.
 - **Acceptance:** `AC-CAR-FE-001` — Disclaimer bukan tes bakat selalu terlihat; kartu responsif 1 kolom di mobile (360px) dan 2–3 kolom di desktop (1280px).
 
-### FR-CAR-FE-002: Lanjut Membuat Sesi dari Saran Karier (Status: Pending)
+### FR-CAR-FE-002: Lanjut Membuat Sesi dari Saran Karier (Status: Pending — Stub BE)
 - **Feature:** F-CAR-03
 - **Memakai API:** `API-JOB-001` (`POST /api/job-postings` dengan `sampleJobSummary`) → `API-PLAN-001` (`POST /api/sessions`) → navigasi ke `/understand/[sessionId]`
 - **Komponen UI Library:** `Button`, `Spinner`.

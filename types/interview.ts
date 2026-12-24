@@ -68,3 +68,13 @@ export type StopSessionResponse = {
   status: SessionStatus;
   answeredCount: number;
 };
+
+/* ---------------------------------------------------------------------------
+ * Alias kompatibilitas FE (lihat 00_CODEBASE.md §3.2 aturan 3).
+ * ------------------------------------------------------------------------- */
+
+/** Alias lama FE untuk `TurnDTO`. */
+export type InterviewTurnDTO = TurnDTO;
+
+/** Alias lama FE untuk `HintDTO`. */
+export type AnswerHintDTO = HintDTO;

@@ -1,546 +1,324 @@
-# InterviU — Design System
+# InterviU — Design System (`DESIGN.md`)
 
-**Status:** Baseline v1 (token **usulan** — menunggu penyelarasan dengan `design-refference/` oleh tim desain)
-**Tanggal:** 15 Desember 2026
-**Sumber:** `docs/content/briefing-content.md` §6 (prinsip feeling & adegan layar) · `docs/00_TECH_STACK.md` (HeroUI v3, `iconoir-react`, `robot-heads`) · `docs/00_PROJECT_CONTEXT.md` · `UNIVERSAL_DESIGN_PLAYBOOK.md`
-**Pemakai:** Tim FE (implementasi token) · Tim BE (tidak memakai langsung, tetapi copy UI & struktur DTO mengikuti dokumen ini)
+**Versi:** 1.1
+**Tanggal:** 2026-12-21
+**Status:** Resmi untuk InterviU (diadaptasi dari referensi **Pipit** di `design-refference/DESIGN.md` dan arahan `00_PROJECT_CONTEXT.md` §14).
 
-> **Catatan penting.** `design-refference/` **belum ada** di repo. Semua nilai warna, tipografi, dan radius di dokumen ini adalah **usulan baseline yang dapat disesuaikan** — bukan keputusan final brand. Begitu folder `design-refference/` tersedia, wajib lakukan audit kontras (§9) dan perbarui nilai di sini. Selama belum ada referensi, **dilarang** memakai hex acak di komponen: semuanya wajib lewat token di §3.
+> **Sumber kebenaran implementasi:** `app/globals.css` (isi `:root`). Dokumen ini menjelaskan
+> *pola pakai*, bukan hanya daftar token. Pembaruan token wajib menyinkronkan kedua file.
 
----
-
-## 1. Mood & Prinsip
-
-Tiga kata yang harus terasa di seluruh aplikasi — ini bersumber dari `docs/content/briefing-content.md` §6.1 dan mengikat semua keputusan di bawah:
-
-1. **Tenang.** Ruang latihan, bukan ujian. Tidak ada hitung mundur yang menekan, tidak ada alarm, tidak ada warna yang menuding.
-2. **Jujur.** Skor adalah estimasi dan aplikasi mengatakannya. Tidak ada pujian palsu, tidak ada euforia berlebihan, tidak ada klaim tak terverifikasi.
-3. **Aman.** Teks privasi bisa dibaca orang tua dalam sekali lihat: rekaman tidak disimpan, data bisa dihapus, AI adalah alat bantu bukan penguji.
-
-### 1.1 Kalimat Penolakan
-
-Kalau sebuah keputusan visual terasa seperti ini, itu salah:
-
-| Diterima | Ditolak |
-|---|---|
-| Tenang, lapang, banyak ruang kosong | Padat, penuh, menekan |
-| Netral dan informatif | Menghakimi, menggurui, alarmis |
-| Optimis tanpa berlebihan | Puji berlebihan, konfeti, ledakan rayuan |
-| Merah hanya untuk error nyata | Merah untuk hal yang bukan error |
-| Bahasa Indonesia yang lugas | Bahasa Inggris template, lorem ipsum, bahasa gaul |
-
-### 1.2 Prinsip yang Mengikat
-
-| # | Prinsip | Aturan praktis |
-|---|---|---|
-| P1 | Warna punya arti | Warna hanya punya satu makna. Aksen tidak boleh dipakai untuk dekorasi. |
-| P2 | Surface berlapis | Canvas → Surface → Raised. Pemisahan pakai border tipis, bukan shadow hitam pekat. |
-| P3 | Aksen itu diskrit | Aksen hanya untuk CTA utama, indikator aktif, badge penting, dan glow maskot. Maksimal satu fokus aksen per layar. |
-| P4 | Angka selalu sejajar | Semua angka (skor, timer, durasi, kuota) memakai `tabular-nums`. |
-| P5 | Satu ikon, satu keluarga | Hanya `iconoir-react`. Tidak ada library kedua. |
-| P6 | Lima state wajib | Setiap panel data punya Loading, Empty, Error, Disabled/Partial, Success. |
-| P7 | Gerak pendek | Transisi lebih dari 300 ms untuk state kecil terasa lambat. Hormati `prefers-reduced-motion`. |
-| P8 | Tidak ada autoplay | Audio dan animasi hanya dimulai setelah aksi pengguna. |
+> **Prinsip Inti:** *Ramah di luar, serius di dalam.*
+> Landing dan onboarding terasa hangat dan mengundang; Ruang Wawancara dan Laporan terasa tenang, fokus, dan dewasa.
 
 ---
 
-## 2. Warna
+## 1. Palet Warna & Semantic Tokens (`app/globals.css`)
 
-### 2.1 Palet Inti — Light
+Palet mengikuti ruang wawancara: **kanvas lavender, tinta indigo, panel periwinkle**.
+Seluruh komponen **wajib** memakai token di bawah; hex liar di dalam JSX dilarang.
 
-Palet **warm stone** (netral kehangatan hangat) + **navy** sebagai warna merek. Alasannya: produk ini dipakai anak SMK yang sedang belajar — navy memberi rasa profesional tanpa kaku, stone hangat membuat halaman terasa ramah, dan tidak ada satu pun warna jenuh yang menuding pengguna.
+Pola intinya **satu warna dominan per peran**, bukan rainbow:
 
-| Token | Nilai | Peran |
-|---|---|---|
-| `--color-canvas` | `#FAF9F6` | Latar halaman (Lapisan 0) |
-| `--color-surface` | `#FFFFFF` | Kartu, panel, sidebar (Lapisan 1) |
-| `--color-surface-sunken` | `#F3F1EC` | Slot input, area kode, baris tabel |
-| `--color-surface-muted` | `#EAE7DF` | Latar badge netral, baris hover |
-| `--color-border` | `#E5E1D8` | Garis pemisah halus |
-| `--color-border-strong` | `#D3CEC2` | Garis pada elemen fokus atau terpilih |
-| `--color-foreground` | `#1E2430` | Teks utama |
-| `--color-foreground-muted` | `#5B6270` | Teks sekunder, deskripsi |
-| `--color-foreground-subtle` | `#8A8F9A` | Caption, metadata, placeholder |
-| `--color-primary` | `#2C4A7C` | CTA utama, indikator aktif, link |
-| `--color-primary-hover` | `#223A63` | Hover CTA |
-| `--color-primary-active` | `#1B2E4E` | Tekan CTA |
-| `--color-primary-soft` | `#E6ECF6` | Latar badge bertema primary |
-| `--color-primary-foreground` | `#FFFFFF` | Teks di atas primary |
-| `--color-accent` | `#C2703C` | Glow layar maskot, badge "AI", highlight satu-satunya |
-| `--color-accent-soft` | `#FBEEE4` | Latar badge aksen |
-
-### 2.2 Warna Status
-
-Semua status memakai **latar lembut + border halus + teks gelap**. Tidak ada warna status yang dipakai sebagai background besar atau border tebal.
-
-| Status | Teks | Latar | Border | Kapan dipakai |
-|---|---|---|---|---|
-| Success | `#256B4B` | `#E8F4EE` | `#BFE0CF` | Data tersimpan, status aktif, jawaban lolos verifikasi |
-| Warning | `#8A6320` | `#FBF3E3` | `#EDD9B0` | Kuota mendekati batas, field perlu perhatian (bukan error) |
-| Danger | `#A33A2A` | `#FBEAE7` | `#F0C6BE` | **Error sungguhan saja**: gagal muat, validasi gagal, hapus data |
-| Info / Neutral | `#4A515F` | `#F1EFEA` | `#DFDBD2` | Badge kategori, metadata, tips |
-
-> **Jangan** memakai Danger untuk: skor rendah, jawaban kurang bagus, koreksi bahasa, kuota habis (itu Warning), atau "koreksi ini kurang tepat?" (itu Netral + ikon).
-
-### 2.3 Dark Mode
-
-| Token | Nilai | Peran |
-|---|---|---|
-| `--color-canvas` | `#14161C` | Latar halaman |
-| `--color-surface` | `#1B1E26` | Kartu, panel |
-| `--color-surface-sunken` | `#22262F` | Slot input |
-| `--color-surface-muted` | `#282C36` | Badge netral, hover |
-| `--color-border` | `#2E3340` | Garis pemisah |
-| `--color-border-strong` | `#414857` | Garis fokus |
-| `--color-foreground` | `#E9EAEE` | Teks utama |
-| `--color-foreground-muted` | `#A7ADBA` | Teks sekunder |
-| `--color-foreground-subtle` | `#767D8B` | Caption |
-| `--color-primary` | `#7EA6E4` | CTA utama (warna terang di atas dark) |
-| `--color-primary-hover` | `#96B7EA` | Hover |
-| `--color-primary-soft` | `#1E2B44` | Latar badge primary |
-| `--color-primary-foreground` | `#0F1622` | Teks di atas primary |
-| `--color-accent` | `#E39A67` | Glow maskot, badge AI |
-| `--color-accent-soft` | `#3A2A1E` | Latar badge aksen |
-
-Status pada dark mode mengikuti shade yang sama, dinaikkan satu tingkat agar kontras tetap terbaca di atas `#1B1E26`.
-
-### 2.4 Aturan Kontras
-
-1. **Minimum WCAG AA** untuk teks normal (4.5:1) dan teks besar (3:1). Semua pasangan foreground/background di atas sudah memenuhi.
-2. Teks kecil (12–14 px) di atas badge berwarna **wajib** memakai shade gelap, **dilarang** memakai warna pastel muda.
-3. Warna tidak pernah menjadi satu-satunya penanda status. Selalu ada ikon + teks (atau `aria-label`).
-4. Fokus keyboard: `ring` 2 px warna `--color-primary` + `offset` 2 px terhadap `--color-surface`.
-
----
-
-## 3. Kontrak Token CSS
-
-Semua token hidup di `app/globals.css`. Komponen **dilarang** menulis hex atau `rgb()` langsung.
-
-```css
-/* app/globals.css — Tailwind 4 */
-@import "tailwindcss";
-
-@theme {
-  /* Warna */
-  --color-canvas: #FAF9F6;
-  --color-surface: #FFFFFF;
-  --color-surface-sunken: #F3F1EC;
-  --color-surface-muted: #EAE7DF;
-  --color-border: #E5E1D8;
-  --color-border-strong: #D3CEC2;
-  --color-foreground: #1E2430;
-  --color-foreground-muted: #5B6270;
-  --color-foreground-subtle: #8A8F9A;
-  --color-primary: #2C4A7C;
-  --color-primary-hover: #223A63;
-  --color-primary-active: #1B2E4E;
-  --color-primary-soft: #E6ECF6;
-  --color-primary-foreground: #FFFFFF;
-  --color-accent: #C2703C;
-  --color-accent-soft: #FBEEE4;
-
-  /* Tipografi */
-  --font-sans: "Inter", "Noto Sans JP", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "Source Serif 4", "Noto Serif JP", ui-serif, Georgia, serif;
-
-  /* Radius */
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
-
-  /* Elevasi */
-  --shadow-e1: 0 1px 2px rgba(30, 36, 48, 0.04);
-  --shadow-e2: 0 2px 8px rgba(30, 36, 48, 0.06);
-  --shadow-e3: 0 8px 24px rgba(30, 36, 48, 0.08);
-  --shadow-e4: 0 16px 48px rgba(30, 36, 48, 0.12);
-}
+```
+kanvas putih  →  permukaan putih (card-flat)      →  panel lembut (tint / mist / cream)
+      →  aksen indigo (primary)  →  tile kontras (card-indigo)  →  status (hijau/amber/merah)
 ```
 
-### 3.1 Aturan Penggunaan
+Artinya: 1 warna ungu sebagai penanda aksi, 1 warna biru sebagai penanda data kedua,
+1 warna hangat sebagai jeda, dan warna status hanya untuk status. Warna lain dilarang.
 
-| Konteks | Token yang boleh |
-|---|---|
-| Latar halaman | `canvas` |
-| Kartu / panel | `surface` + `border` |
-| Popover / modal / dropdown | `surface` + `border` + `shadow-e3` atau `e4` + backdrop blur |
-| Input | `surface-sunken` + `border` |
-| Badge netral | `surface-muted` + `foreground-muted` |
-| Badge primary | `primary-soft` + `primary` |
-| Badge aksen (AI) | `accent-soft` + `accent` |
-| CTA utama | `primary` + `primary-foreground` |
-| Teks utama | `foreground` |
-| Teks sekunder | `foreground-muted` |
-| Metadata / placeholder | `foreground-subtle` |
-
-**Nested radius:** kartu luar `radius-lg` (16px) → elemen di dalamnya `radius-md` (12px) → elemen di dalamnya `radius-sm` (8px). Jangan pernah `rounded-none` di dalam kartu bulat.
-
----
-
-## 4. Tipografi
-
-### 4.1 Font
-
-| Peran | Font | Fallback | Catatan |
+| Token CSS | Nilai Hex | Fungsi | Catatan Kontras |
 |---|---|---|---|
-| Heading | **Source Serif 4** | Noto Serif JP → ui-serif → Georgia | Serif yang tenang dan akademik, bukan playful. Menyamakan nuansa "wawancara profesional" tanpa terasa korporat kaku. |
-| Body / UI | **Inter** | Noto Sans JP → ui-sans-serif → system-ui | Netral, tinggi keterbacaan di layar kecil. |
-| Angka dan metrik | Inter + `tabular-nums` | — | Semua angka skor, timer, durasi, kuota. |
+| `--color-page` | `#ffffff` | Kanvas aplikasi (putih polos) | — |
+| `--color-background` | `#ffffff` | Latar halaman utama (Landing/Auth) | — |
+| `--color-surface` | `#ffffff` | Kartu, panel, form field | — |
+| `--color-surface-tint` | `#efedff` | Panel lavender lembut, chip aktif | Pasangkan dengan `--color-on-surface` |
+| `--color-surface-mist` | `#f2f1fa` | Panel sekunder, chip, background header tabel | Pasangkan dengan `--color-on-surface` |
+| `--color-cream` | `#f7f1ea` | Nada hangat lembut (highlight kartu/landing) | Pasangkan dengan `--color-on-surface` |
+| `--color-primary` | `#3930b8` | Deep Indigo — Primary CTA, indikator aktif, focus ring | Teks putih `#ffffff` di atasnya (9.2:1) |
+| `--color-primary-hover` | `#26225e` | Hover tombol primary | — |
+| `--color-tertiary` | `#c9d0ff` | Periwinkle — gradien, ring dekoratif, aksen tile | 1.5:1 di putih → **dilarang** untuk teks |
+| `--color-on-surface` | `#26225e` | Teks utama body, heading, dan latar footer gelap | Kontras 14.3:1 di atas `#ffffff` |
+| `--color-secondary` | `#5b5f87` | Teks sekunder, caption, metadata, helper | Kontras 6.1:1 di atas `#ffffff` & `#efedff` |
+| `--color-border` | `#cbd5e1` | Garis tepi kontrol/field (non-text contrast) | ~1.6:1 |
+| `--color-border-card` | `#e5e5f0` | Hairline kartu | — |
+| `--color-border-subtle` | `#efeff7` | Divider halus antar baris | — |
+| `--color-chart-secondary` | `#2563eb` | Seri grafik & bilah "Skor Bahasa" | 5.2:1 di putih — aman untuk teks kecil |
+| `--color-chart-tertiary` | `#4f46e5` | Seri meter tambahan | — |
 
-Kedua font dimuat lewat `next/font` (self-hosted, tanpa request ke Google Fonts saat runtime — relevan untuk privasi dan kecepatan di region).
+Kontras terverifikasi (rasio): `on-surface` di putih **14.3:1**, `primary` dengan teks putih **9.2:1**,
+`secondary` di putih **6.1:1** (di tint **5.3:1**), `chart-secondary` di putih **5.2:1**,
+`tertiary` di putih **1.5:1** (tombol di atas putih).
 
-**Fallback Jepang wajib.** Karena target bahasa menyertakan `ja-JP`, `Noto Sans JP` dan `Noto Serif JP` wajib tersedia. Kalau font Jepang gagal dimuat, teks Jepang jatuh ke font sistem — **wajib dicek** sebelum rilis.
-
-### 4.2 Skala
-
-| Token | Ukuran / line-height | Letter-spacing | Weight | Pemakaian |
-|---|---|---|---|---|
-| `display` | 44 / 1.05 | -0.03em | 600 | Headline utama landing (maks satu per halaman) |
-| `h1` | 32 / 1.15 | -0.02em | 600 | Judul halaman aplikasi |
-| `h2` | 24 / 1.25 | -0.015em | 600 | Judul section atau blok |
-| `h3` | 19 / 1.35 | -0.01em | 600 | Judul kartu, sub-section |
-| `body-lg` | 17 / 1.6 | 0 | 400 | Teks pertanyaan interviewer, jawaban pengguna |
-| `body` | 15 / 1.6 | 0 | 400 | Teks isi, paragraf |
-| `body-sm` | 13.5 / 1.55 | 0 | 400 | Teks sekunder, deskripsi pendek |
-| `caption` | 12 / 1.5 | 0.01em | 500 | Metadata, badge, timestamp, disclaimer |
-
-### 4.3 Aturan
-
-1. **Heading serif, body sans.** Jangan pakai serif untuk body (mengurangi keterbacaan di layar kecil), jangan pakai sans untuk heading besar (hilang karakter).
-2. **Judul maksimal dua baris.** Judul panjang memakai `text-balance` atau `line-clamp-2`.
-3. **Teks panjang** (jawaban, kutipan koreksi, pesan error) memakai `break-words`. Kalimat tanpa spasi (URL, ID) memakai `break-all`.
-4. **Metadata** memakai `caption` + `foreground-subtle`.
-5. **Disclaimer AI** memakai `caption` + `foreground-muted`, selalu di bawah angka skor, tidak boleh hilang.
-
----
-
-## 5. Spacing, Radius, Elevasi
-
-### 5.1 Spacing
-
-Basis **4px**. Skala yang dipakai: `4 · 8 · 12 · 16 · 20 · 24 · 32 · 40 · 48 · 64 · 80`.
-
-| Konteks | Nilai |
-|---|---|
-| Padding kartu | 16 (kompak) / 20 (standar) / 24 (featured) |
-| Gap antar item list | 8 / 12 |
-| Gap antar section | 32 / 48 / 64 |
-| Padding halaman mobile | 16 |
-| Padding halaman desktop | 24 / 32 |
-| Jarak label ke input | 6 / 8 |
-| Jarak input ke pesan error | 4 |
-| Jarak judul ke konten | 16 / 24 |
-
-Nilai ganjil acak (13px, 7px, 23px) **dilarang** kecuali untuk menyamakan proporsi aset spesifik yang sudah ada.
-
-### 5.2 Radius
-
-| Token | Nilai | Pemakaian |
-|---|---|---|
-| `radius-sm` | 8px | Badge, input kecil, tag |
-| `radius-md` | 12px | Tombol, input, elemen dalam kartu |
-| `radius-lg` | 16px | Kartu, panel |
-| `radius-xl` | 20px | Featured card, modal |
-| `radius-full` | 9999px | Pil, avatar, meter |
-
-### 5.3 Elevasi
-
-| Token | Nilai | Pemakaian |
-|---|---|---|
-| `shadow-e1` | `0 1px 2px rgba(30,36,48,.04)` | Tombol, input |
-| `shadow-e2` | `0 2px 8px rgba(30,36,48,.06)` | Kartu yang sedikit terangkat |
-| `shadow-e3` | `0 8px 24px rgba(30,36,48,.08)` | Popover, dropdown, floating bar |
-| `shadow-e4` | `0 16px 48px rgba(30,36,48,.12)` | Modal, dialog |
-
-Shadow **tidak pernah** dipakai sebagai pengganti border pada kartu di atas latar sewarna — pakai `--color-border`.
-
----
-
-## 6. Gerak (Motion)
-
-| Token | Durasi | Pemakaian |
-|---|---|---|
-| `duration-instant` | 120ms | Hover button, ubah warna ikon |
-| `duration-fast` | 180ms | Muncul/hilang badge, tooltip |
-| `duration-base` | 240ms | Transisi state maskot, buka/tutup accordion |
-| `duration-slow` | 320ms | Modal masuk (scale 0.98 ke 1) |
-
-```css
---ease-standard: cubic-bezier(0.2, 0.6, 0.2, 1);
---ease-exit: cubic-bezier(0.4, 0, 1, 1);
-```
-
-### 6.1 Aturan Gerak
-
-1. **Transisi state maskot** maksimal 240 ms. Animasi maskot yang lebih dari 300 ms terasa lambat dan mengganggu konsentrasi.
-2. **Skor muncul seperti "dibuka"**, bukan meledak. Angka boleh menghitung naik (300–500 ms, `ease-standard`), tanpa suara, tanpa confetti.
-3. **Pergantian giliran** terasa lewat perpindahan fokus dan posisi penanda, **bukan** transisi dramatis.
-4. **Tidak ada autoplay** untuk audio maupun animasi. Semua dimulai dari aksi pengguna — `AudioContext` harus dimulai dari gestur klik agar lolos autoplay policy Chrome, Edge, dan Firefox.
-5. **`prefers-reduced-motion`** wajib didukung. Lihat utilitas di `UNIVERSAL_DESIGN_PLAYBOOK.md` §8.
-
----
-
-## 7. Ikon
-
-### 7.1 Aturan
-
-| Aturan | Nilai |
-|---|---|
-| Library | **`iconoir-react` — satu-satunya** (TS-06). Dilarang import library ikon lain, meskipun untuk satu ikon. |
-| Ukuran | Dalam tombol dan badge: `16px` (`w-4 h-4`) · Navigasi: `20px` (`w-5 h-5`) · Empty state dan hero: `24–40px` |
-| Ketebalan | `strokeWidth` default library, **tidak** di-override per komponen |
-| Tombol icon-only | Wajib `aria-label` + `title` deskriptif |
-| Ikon error | Wajib ikon + teks, **tidak** boleh warna saja |
-
-### 7.2 Ikon yang Dipakai per Modul
-
-| Modul | Ikon |
-|---|---|
-| AUTH | `Lock`, `Mail`, `Eye`, `EyeOff` |
-| DOC | `Upload`, `Note`, `Trash`, `CheckCircle`, `WarningTriangle`, `FileText` |
-| JOB | `Link`, `Search`, `Briefcase` |
-| PLAN | `Calendar`, `Target`, `InfoCircle` |
-| INT | `Microphone`, `MicrophoneMute`, `Square`, `Play`, `Pause`, `Send`, `Clock` |
-| EVAL | `CheckCircle`, `WarningTriangle`, `Flag`, `Copy`, `Check`, `Refresh`, `InfoCircle` |
-| SPCH | `Microphone`, `SoundHigh`, `Volume`, `VolumeOff` |
-| REP | `ChartBar`, `Download`, `Print`, `Copy` |
-| HOME | `Home`, `Clock`, `Trash`, `Plus` |
-| CAR | `Compass`, `ArrowRight` |
-| SET | `Gear`, `Shield`, `Trash`, `Download`, `Eye` |
-| SYS | `WarningTriangle`, `InfoCircle`, `Refresh` |
-| DEMO | `User`, `Star`, `Reset` |
-
-> **Verifikasi wajib:** sebelum memakai nama ikon, pastikan export tersebut benar-benar ada di `iconoir-react` (jangan menebak nama). Kalau ragu, cari di `node_modules/iconoir-react` setelah `npm install`.
-
----
-
-## 8. Maskot
-
-Maskot memakai pustaka **`robot-heads`** (MIT), dibungkus di `components/mascot/Mascot.tsx`. Halaman **tidak** mengimpor `robot-heads` langsung.
-
-### 8.1 Prop
-
-| Prop | Nilai | Alasan |
-|---|---|---|
-| `state` | Lihat tabel state di §8.2 | Menyatukan reaksi maskot dengan status aplikasi |
-| `color` | Body netral gelap — `#3A4252` (light) / `#5A6478` (dark) | Jangan ambil warna body dari palet merek; maskot harus terasa seperti objek, bukan elemen brand |
-| `trimColor` | `--color-accent` (`#C2703C`) | Aksen dipakai **hanya** di sini dan CTA utama. Maksimal satu fokus aksen per layar — kalau CTA sedang memakai aksen, trim maskot boleh turun ke `--color-border-strong` |
-| `screenColor` | `--color-primary` | Layar maskot = "otak" AI, boleh glow lembut |
-| `size` | 96 (briefing) · 128 (ruang wawancara) · 160 (landing) · 64 (navbar) | Hierarki mengikuti konteks |
-| `speed` | 0.8 (idle) · 1.0 (listening dan speaking) | `speaking` mengikuti amplitude TTS |
-| `paused` | `true` saat `thinking` | Menghentikan animasi mulut agar tidak terlihat "bicara" saat tidak |
-| `interactive` | `true` di landing dan briefing, `false` di ruang wawancara | Maskot tidak boleh mengganggu input |
-
-### 8.2 Pemetaan State
-
-| State produk | State `robot-heads` | Sumber state | Catatan |
+### Warna Semantik Status (Harmonis & WCAG AA)
+| Status | Background | Border | Text |
 |---|---|---|---|
-| `idle`, `neutral` | `idle` | — | Default |
-| `greeting` | `happy` | `delivery.tone = 'warm'` | Durasi pendek, lalu kembali idle |
-| `listening` | `listening` | Mic aktif atau `inputMode='voice'` | Mulut mengikuti level `AnalyserNode` |
-| `thinking` | `thinking` | Menunggu jawaban atau polling evaluasi | `speed` rendah |
-| `speaking` | `speaking` | TTS memutar pertanyaan | Mulut mengikuti amplitude TTS |
-| `encouraging` | `happy` | Skor aspek minimal 80 | Sesingkat mungkin |
-| `celebrating` | `happy` | Skor sesi minimal 85 | Maks sekitar 1 detik, **tanpa konfeti** |
-| `concerned` | `idle` + badge teks | Skor aspek di bawah 50 | **Jangan pakai `error`** — itu menyiratkan kegagalan sistem |
-| `error` | `error` | Provider gagal | Satu siklus, lalu kembali `idle` |
-| `sleepy` | `sleeping` | Sesi idle lebih dari 2 menit | Affordance "sesi masih hidup" |
+| **Success** (`baik` / `verified` / `ready`) | `#ecfdf5` (`emerald-50`) | `#a7f3d0` (`emerald-200`) | `#065f46` (`emerald-800`) |
+| **Warning** (`perlu dilatih` / kuota menipis) | `#fffbeb` (`amber-50`) | `#fde68a` (`amber-200`) | `#92400e` (`amber-800`) |
+| **Danger** (`error` / `failed` / hapus) | `#fef2f2` (`red-50`) | `#fecaca` (`red-200`) | `#b91c1c` (`red-700`) |
+| **Info / Neutral** | `#eef1f8` (`--color-surface-mist`) | `#cbd5e1` | `#47457c` (`--color-secondary`) |
 
-**Aturan maskot:**
-
-1. Maskot **tidak pernah** menampilkan ekspresi menghakimi.
-2. Maskot **tidak pernah** menutupi teks — di ruang wawancara posisinya di kolom kanan, bukan menayang di tengah.
-3. Status **selalu** ditulis dengan teks juga. Maskot bukan satu-satunya sumber status.
-4. Atribusi MIT wajib di README, halaman Privasi dan Cara Kerja, dan proposal lomba.
+Warna status boleh memakai skala Tailwind (`emerald-*`, `amber-*`, `red-*`) — ini satu-satunya
+keluarga hex yang boleh muncul di JSX, dan hanya di dalam badge, alert, banner galat,
+atau bar progres yang **menggambarkan keadaan** (sukses / perhatian / gagal).
+Kelas `card-*` **tidak pernah** memakai warna status sebagai warna surface.
 
 ---
 
-## 9. Komponen dan Pemetaan HeroUI v3
+## 2. Tipografi (`next/font/google`)
 
-Semua komponen berasal dari **HeroUI v3** (`ui-libbrary/heroui`). Komponen halaman (layout wrapper) boleh dibuat sebagai **komposisi** — tidak boleh membuat elemen UI dari nol.
-
-### 9.1 Pemetaan Komponen
-
-| Kebutuhan | Komponen HeroUI v3 | Catatan adaptasi |
-|---|---|---|
-| Tombol | `Button` | Variant: `primary` (CTA), `secondary`, `ghost`, `outline`, `danger` (hapus). `asChild` untuk link. |
-| Kartu | `Card` | `Card.Header` / `Card.Body` / `Card.Footer` |
-| Input | `Input`, `TextArea`, `Select` | Label selalu ada; pesan error tepat di bawah field |
-| Form | `Form` | Validasi client per field, bukan toast global |
-| Modal dan dialog | `Modal.Backdrop/Container/Dialog`, `AlertDialog.*` | Wajib punya X, Batal, Escape, dan backdrop-click (kecuali proses kritis) |
-| Tab | `Tabs.ListContainer/List/Tab/Panel` | Untuk memisahkan Isi dan Bahasa di laporan |
-| Badge dan tag | `Badge`, `TagGroup.List/Tag/Tag.RemoveButton` | Ikuti status color §2.2 |
-| Alert | `Alert` | Pesan aman Bahasa Indonesia; selalu ada aksi (retry atau pindah ke mode teks) |
-| Progress dan meter | `ProgressBar`, `Meter` | Untuk level mic, kuota, progres sesi |
-| Skeleton | `Skeleton` | Bentuknya menyerupai layout asli, bukan teks "Loading…" |
-| Toast | `Toast` | Konfirmasi singkat (mis. "Tersalin!") |
-| Tooltip | `Tooltip` | Untuk tombol icon-only |
-| Drawer | `Drawer` | Sidebar mobile |
-| Accordion | `Accordion` | Review per giliran di laporan |
-| Switch | `Switch` | Pengaturan privasi |
-
-### 9.2 Aturan Sanitasi Adaptasi
-
-Mengikuti `UNIVERSAL_DESIGN_PLAYBOOK.md` §3.3 dan `AI_RULES.md` §3:
-
-1. Ganti **seluruh** import ikon dari library lain ke `iconoir-react`.
-2. Hapus **seluruh** data demo, branding demo, dan teks berbahasa Inggris.
-3. Ganti **seluruh** warna hardcoded template ke token `DESIGN.md`.
-4. Hapus import mati, state mati, dan helper yang tidak terpakai.
-5. Setiap komponen adaptasi wajib punya prop `className?: string` dan memakai `cn()` dari `lib/utils.ts`.
-6. **Dilarang** install library UI atau charting pihak ketiga. Kalau butuh chart, cari komponen chart di `ui-libbrary/` dulu; kalau tidak ada → **berhenti dan laporkan**, jangan buat sendiri.
-
----
-
-## 10. Layout dan Blueprint Layar
-
-Blueprint desktop `lg:` / tablet `md:` / mobile (default).
-
-| Kode | Layar | Desktop | Mobile |
+| Peran | Font Family | Bobot | Aturan |
 |---|---|---|---|
-| H0 | Landing | 2 kolom (konten 1fr, maskot 1fr di kanan) | 1 kolom, maskot di atas, lebar penuh |
-| H1 | Masuk / Daftar | Kartu tengah `max-w-md` | Kartu `max-w-md` + padding `px-4` |
-| H2 | Persetujuan | 2 kolom (penjelasan, ringkasan) | 1 kolom, ringkasan di bawah |
-| H3 | Unggah CV | 2 kolom (upload, daftar dokumen) | 1 kolom, upload dulu |
-| H4 | Briefing | 3 blok (topik, etiket, kesiapan) | 1 kolom berurutan: topik, etiket, kesiapan |
-| H5 | Ruang Wawancara | 2 kolom (percakapan `flex-1`, rail kanan `w-72 shrink-0`) | 1 kolom, rail menjadi baris horizontal di atas input |
-| H6 | Laporan | Skor besar + 2 jalur (Isi, Bahasa) | Skor dulu, jalur jadi tab |
-| H7 | Review Jawaban | 2 kolom (jawaban asli, koreksi) | 1 kolom: jawaban asli di atas, koreksi di bawah |
-| H8 | Profil dan Catatan | Sidebar `w-72 shrink-0` + konten | Drawer |
-| H9 | Beranda / Riwayat | 4 kartu ringkas + tabel sesi | Kartu bertumpuk + list |
-| H10 | Privasi | 2 kolom | 1 kolom |
-| H11 | Detail sesi | Sama seperti H7 | Sama seperti H7 |
-| H12 | Arah Karier | Kartu 3 kolom | 1 kolom |
-| H13 | Pengaturan | Kartu tematik (Identitas, Preferensi, Zona Berbahaya) | 1 kolom |
-| H14 | 404 / Error | 1 kolom tengah | 1 kolom tengah |
-
-### 10.1 Aturan Layout Wajib
-
-1. **Anti-overlap.** Baris aksi pakai `flex flex-wrap gap-2.5` — **dilarang** `grid-cols-2` untuk dua atau tiga tombol dengan teks panjang (Bahasa Indonesia sekitar 25% lebih panjang dari Inggris).
-2. **Panjang teks.** Uji mental dengan teks **terpanjang** yang mungkin muncul.
-3. **App shell.** `h-screen overflow-hidden flex` untuk shell (sidebar + area), masing-masing area `overflow-y-auto` sendiri. Halaman publik memakai `min-h-dvh`, bukan `h-screen`.
-4. **Kontainer.** Landing `max-w-6xl`; ruang kerja `max-w-5xl`; auth `max-w-md`; tabel dibungkus `overflow-x-auto`.
-5. **Scrollbar.** Gunakan `.custom-scrollbar` (utility di PLAYBOOK §8) pada sidebar, area chat, dan isi modal.
-6. **Mobile-first.** Breakpoint `sm 640` · `md 768` · `lg 1024` · `xl 1280`. Target uji: 360 px, 375 px, 768 px, 1280 px.
+| **Display, Heading (H1–H2), Wordmark** | `Platypi` | `400` (heading), `600` (wordmark) | *Sentence case*, `letter-spacing: -0.02em`, `line-height: 1.1`. Dilarang all-caps dengan tracking lebar. |
+| **Body, UI, Tombol, Label, Form** | `Quicksand` | `400`, `500`, `600`, `700` | `line-height: 1.55`. Angka statistik, skor, bobot, dan timer **wajib** memakai `tabular-nums`. |
+| **Teks Bahasa Jepang (`ja-JP`)** | `Noto Sans JP` | `400`, `500`, `700` | Wajib dimuat via `next/font/google` agar huruf kanji/kana pada briefing, pertanyaan, dan Sesi Contoh terbaca tajam. |
 
 ---
 
-## 11. State UI Wajib
+## 3. Bentuk, Radius & Elevasi
 
-Setiap panel yang menampilkan data **wajib** punya lima state. Tidak ada pengecualian.
+### 3.1 Radius
 
-| State | Isi | Contoh InterviU |
+Token CSS (lihat `app/globals.css`):
+
+| Token CSS | Nilai | Pemakaian | Kelas Tailwind ekuivalen |
+|---|---|---|---|
+| `--radius-shell` | `28px` (`1.75rem`) | Permukaan kartu (semua kelas `card-*`) | — |
+| `--radius-inner` | `22px` (`1.375rem`) | Well/panel di dalam kartu | `rounded-[22px]` |
+| `--radius-field` | `12px` (`0.75rem`) | Input / Field | `rounded-xl` |
+| `--radius-modal` | `20px` (`1.25rem`) | Modal / Popover | `rounded-[20px]` |
+| — | `9999px` | Button & Chip | `rounded-full` |
+
+- **Radius App (`(app)/**`):** `28px` untuk setiap permukaan kartu (kelas `card-*`) dan `22px` untuk well di dalam kartu (lebih bulat & matang, selaras `StudyStreakCard`). Radius `rounded-2xl` (`16px`) **hanya** untuk elemen kecil (chip, badge, well, bar).
+- **Radius Landing (`/`):** Hero / Showcase Panel `24px–32px` (`rounded-3xl`).
+
+### 3.2 Spacing
+
+Token CSS (lihat `app/globals.css`):
+
+| Token CSS | Nilai | Pemakaian |
 |---|---|---|
-| Loading | Skeleton menyerupai layout asli | Placeholder kartu sesi dengan tiga baris |
-| Empty | Ikon + judul + penjelasan ramah + **satu CTA** | "Belum ada sesi. Mulai latihan pertama." |
-| Error | Pesan aman Bahasa Indonesia + aksi retry | "Layanan sedang tidak tersedia. Coba lagi." |
-| Disabled / Partial | Penjelasan kenapa tidak bisa | Tombol "Kirim Jawaban" nonaktif: "Isi jawaban dulu" |
-| Success | Data rapi + feedback instan | Toast "Tersimpan." |
+| `--space-section` | `24px` (`1.5rem`) | Jarak antar seksi halaman (`space-y-6`) |
+| `--space-panel` | `20px` (`1.25rem`) | Gap antar panel dalam satu grid (`gap-5`) |
+| `--space-inset` | `16px` (`1rem`) | Padding isi panel dalam (`p-4`) |
 
-Tambahan khusus InterviU:
+Rhythm antar seksi **tidak boleh seragam**: gunakan `--space-section` untuk batas seksi besar, `--space-panel` untuk gap grid panel, dan jarak lebih rapat (`gap-3`/`gap-3.5`) di dalam satu panel. Seluruh halaman **dilarang** memakai pola `space-y-4` + `grid lg:grid-cols-12` yang sama persis.
 
-| Konteks | State khusus |
-|---|---|
-| Mikrofon | `denied` dan `unsupported` → **fallback ke mode teks**, bukan error |
-| Evaluasi | `pending` · `evaluating` (bisa lebih dari 2 menit, ditangani reaper) · `ready` · `failed` |
-| Kuota | approaching (Warning) · exceeded (Warning + CTA ke `/contoh`) |
-| Provider AI | `DEMO_ONLY` → arahkan ke `/contoh` |
+### 3.3 Container & Elevasi
 
----
+- `--container-app: 1180px` (maksimal lebar area konten di `AppShell`)
+- `--shadow-soft: 0 14px 34px -18px rgba(38, 34, 94, 0.35);` (navbar melayang, modal, kartu fokus).
+- `--shadow-glow: 0 18px 42px -22px rgba(57, 48, 184, 0.5);` (kartu unggulan `card-gradient`/`card-indigo`, sidebar kaca).
+- `--shadow-card: 0 8px 24px -12px rgba(38, 34, 94, 0.18);` (kartu putih `card-flat`).
+- `--shadow-card-tinted: 0 4px 18px -12px rgba(57, 48, 184, 0.22);` (kartu lavender `card-tinted`).
 
-## 12. Copy Bahasa Indonesia
+### 3.4 Card System (`app/globals.css`)
 
-Semua copy UI memakai Bahasa Indonesia. Sumber teks lengkap: `docs/content/briefing-content.md` §5.
+Semua permukaan kartu memakai **satu** kelas. Kartu berlapis-lapis (shell + inner card) **dilarang** — hanya satu garis tepi per kartu.
 
-### 12.1 Disclosure Wajib
-
-Teks ini **wajib** tampil dan tidak boleh disembunyikan di balik menu.
-
-| Kode | Copy | Tempat |
+| Kelas | Penampilan | Tipikal dipakai untuk |
 |---|---|---|
-| `id.disclosure.ai-scoring` | "Jawaban dinilai oleh AI. Hasil ini adalah estimasi latihan — bukan nilai resmi." | Bawah setiap tampilan skor |
-| `id.disclosure.ai-questions` | "Pertanyaan dibuat oleh AI berdasarkan CV dan lowongan kerjamu. Periksa sekali lagi sebelum dikirim." | Awal ruang wawancara |
-| `id.disclosure.audio` | "Rekaman diproses untuk diubah jadi teks, lalu langsung dihapus. Yang disimpan hanya teksnya." | Briefing + halaman privasi |
-| `id.disclosure.data` | "Kamu bisa menghapus CV, lowongan, dan semua hasil latihan kapan saja." | Profil / pengaturan |
+| `card-flat` | putih, hairline `--color-border-card`, bayangan halus | Kartu umum di kanvas putih (Landing/Auth) |
+| `card-glass` | kaca buram (blur + saturate), border periwinkle, glow | Panel besar (chart, panel utama) — butuh area cukup agar efek kaca terbaca |
+| `card-tinted` | gradien lavender → periwinkle, teks gelap | Panel informasi, status, tips |
+| `card-cream` | isian hangat `#f7f1ea` | Aksi/landing, kartu ajakan |
+| `card-gradient` | gradien indigo, teks putih | Kartu unggulan besar |
+| `card-indigo` | tile indigo tua, teks putih | Kontras tinggi (ringkasan, prep) |
+| `card-outline` | garis putus-putus, transparan | Empty state |
 
-### 12.2 Nada
+- Variasikan antar kartu dalam satu halaman. **Jangan** memakai kelas yang sama untuk semua kartu di halaman yang sama.
+- Kanvas aplikasi = **putih polos**. Di halaman auth/landing (putih penuh) pakai `card-flat`; `card-glass` dipakai di dalam aplikasi yang sudah punya lapisan warna (indigo tile, sidebar, gradien panggung).
+- `card-glass` dipakai untuk **panel besar** (chart, panel utama). Di kanvas putih ia tetap terbaca karena border periwinkle + glow, jadi tidak wajib ada warna di belakangnya — tapi jangan memakainya untuk kartu kecil atau chip, karena efek kacanya hilang.
+- Radius kartu selalu `--radius-shell` (28px).
+- Modifier: `card-glow` menambah `--shadow-glow` pada kartu unggulan (dipakai di launcher `/practice`).
+- `card-gradient` masih **0 pemakaian** di repo — disisakan untuk hero besar; jangan dipaksa ke panel kecil.
 
-| Dilewati | Dipakai |
-|---|---|
-| "Berhasil!" · "Hebat!" · "Luar biasa!" | "Tersimpan." · "Selesai." |
-| "Ups, ada kesalahan" | "Layanan sedang tidak tersedia. Coba lagi." |
-| "Kamu salah" | "Belum tepat — ini sarannya." |
-| Emoji di tombol | Ikon dari `iconoir-react` |
+### 3.4.1 Komposisi Warna per Halaman (final)
 
-Istilah wajib konsisten (sumber: `docs/content/briefing-content.md` §7): **sesi**, **giliran**, **Mode Latihan**, **Mode Simulasi**, **Briefing**, **topik**, **Skor Isi**, **Skor Bahasa**, **koreksi**, **maskot**, **etiket**, **penilaian**, **batas pemakaian**.
+Setiap halaman punya **kombinasi kelas kartu sendiri**. Ini yang membuat antar halaman terasa
+berbeda meski satu palet.
 
----
-
-## 13. Aturan Larangan
-
-1. Foto stok orang berjas. Orang yang sedang diwawancara **adalah** penggunanya.
-2. Testimoni palsu atau statistik yang tidak bisa diverifikasi.
-3. Leaderboard, badge kompetitif, atau streak yang menekan.
-4. Emoji sebagai ikon utama.
-5. Merah untuk hal yang bukan error.
-6. Modal yang memaksa sebelum pengguna melihat sesuatu.
-7. Animasi yang membuat menunggu lebih lama dari proses sebenarnya.
-8. Skor tanpa label estimasi.
-9. `<button>` di dalam `<button>`, `<Link>` di dalam `<button>`, atau `<button>` di dalam `<a>` → hydration error.
-10. Hex warna di luar token. Tidak ada hex acak di komponen.
-11. Import library ikon selain `iconoir-react`.
-12. Logo placeholder berbentuk lingkaran plus inisial. Logo asli harus berasal dari `design-refference/` — belum tersedia, lihat §14.
-
----
-
-## 14. Yang Belum Tersedia
-
-| Item | Status | Dampak |
+| Halaman | Komposisi kartu | Peran warna dominan |
 |---|---|---|
-| `design-refference/` (logo light dan dark, favicon, aset brand) | **Belum ada** | Placeholder logo **dilarang** (aturan 12). FE perlu membuat favicon sementara atau menunggu aset. Logo baru harus dipasang **serempak** di semua titik kemunculan. |
-| Font **Source Serif 4** dan **Inter** (file WOFF2) | Belum ada | `next/font/google` bisa dipakai, tapi self-hosted lebih baik untuk privasi dan kecepatan di region. |
-| **Noto Sans JP** / **Noto Serif JP** | Belum ada | Wajib — tanpa ini teks `ja-JP` jatuh ke font sistem dan bisa rusak. |
-| Aset ilustrasi maskot | Memakai pustaka `robot-heads` | Tidak perlu aset tambahan, tapi warna `color`, `trimColor`, dan `screenColor` wajib diverifikasi di playground. |
-| Nama produk dan maskot | **Placeholder** (user memilih skip penamaan) | Semua copy memakai "maskot" generik. Kalau nanti dinamai, glosarium di `docs/content/briefing-content.md` §7 perlu diperbarui. |
+| `/practice` | glass + indigo + cream + flat + tinted | Tile indigo = PERSIAPAN (kontras tinggi), cream = aksi |
+| `/home` | flat + cream + tinted + glass | Cream = ajakan, flat = data |
+| `/history` | glass + flat + tinted | Flat = tabel sesi, tinted = perbandingan |
+| `/report/[id]` | flat + glass + tinted + indigo | Indigo = ringkasan hasil, tinted = umpan balik |
+| `/career` | flat + cream + indigo + tinted + outline | Indigo = saran paling cocok, cream = cara kerja |
+| `/room` | glass + flat + tinted + outline | Panggung full-bleed, bukan kanvas kartu |
+| `/settings` | tinted + cream + flat + outline | — |
+| `/briefing`, `/understand`, `/setup`, `/contoh`, `/privacy` | 2 jenis | — |
+| `/login`, `/register` | 1 jenis (shell auth) | — |
+
+### 3.4.2 Sidebar Kaca (Ungu Tua + Gradien)
+
+| Token | Nilai | Fungsi |
+|---|---|---|
+| `--sidebar-bg` | `var(--color-on-surface)` (`#26225e`) | Warna utama sidebar — **ungu tua pekat** |
+| `--sidebar-gradient` | `linear-gradient(180deg, mix(primary 62%, on-surface) → on-surface)` | Variasi nada atas→bawah (`#322d95` → `#26225e`) |
+| `--sidebar-border` | `rgba(255,255,255,0.14)` | Garis tepi kaca + `inset 0 1px 0` highlight |
+| `--sidebar-active-bg` | `rgba(255,255,255,0.14)` | Item aktif (pill kaca, teks putih) |
+
+- Gradien dipasang lewat `background-image` (kelas `.sidebar-glass`), **bukan** lewat `--sidebar-bg`: token itu dipakai sebagai `background-color`, dan nilai gradient di `background-color` invalid → sidebar jadi transparan.
+- Efek kaca pada sidebar gelap datang dari tepi putih + saturate + glow, bukan dari transparansi (transparansi membuat kanvas lavender menerus dan warna ungu tuanya hilang).
+- Glow: `0 0 48px -12px rgba(57,48,184,0.55)`.
+
+### 3.5 Aturan Repetisi Layout
+
+- **Anatomi panel harus bervariasi.** Dilarang memakai ulang kombinasi yang sama (panel → header `card-title-sans` + link aksi kanan) di semua panel. Variasikan lewat: panel datar, panel dengan chart besar, panel strip, panel daftar, panel gauge tunggal, panel tile berwarna.
+- **Satu permukaan = satu kartu.** Dilarang membungkus kartu di dalam kartu (double outline). Isi panel ditata langsung di dalam satu permukaan `card-*`.
+- **Inner well tanpa garis.** Sub-panel/well/list-row di dalam kartu **tidak boleh** punya `border`/`ring` sendiri (itu outline kedua). Pakai blok `bg` saja (`bg-[var(--color-surface-mist)]/NN`). Border hanya untuk kontrol (input, chip, tombol) dan `card-outline` untuk empty state.
+- **Link aksi tidak boleh berpola.** Maksimal satu link aksi berpola panah per halaman. Teks aksi (`Kelola`, `Riwayat`, `Semua`) tanpa ikon panah dekoratif.
+- **Kartu metrik tidak boleh seragam.** Satu baris KPI wajib berisi minimal satu kartu "leader" (lebih lebar, ada sparkline/progress) dan maksimal dua kartu ringkas.
+- **Ikon dekoratif.** Panah, kilau, dan ikon generik AI (`Sparks`) dilarang muncul sebagai hiasan pada tombol/panel.
+
+### 3.6 Pola Warna: Aturan Pemakaian (WAJIB dibaca sebelum bikin UI)
+
+| Kebutuhan | Token yang benar | Larangan |
+|---|---|---|
+| CTA utama, tab aktif, chip aktif | `--color-primary` (indigo) | Bukan abu-abu, bukan biru |
+| Teks utama / heading | `--color-on-surface` | Bukan `--color-secondary` untuk judul |
+| Teks helper, caption, metadata | `--color-secondary` | Jangan pakai `--color-on-surface` untuk deskripsi panjang |
+| Isian panel sekunder di dalam kartu | `--color-surface-mist` / `--color-surface-tint` | Jangan pakai `border` (double outline) |
+| Nada hangat (CTA ajakan, kartu ajakan) | `--color-cream` | Jangan dipakai untuk grafik |
+| Kartu kontras tinggi (ringkasan, prep, pilihan utama) | `card-indigo` (teks putih) | Maksimal 1 per halaman, jangan untuk daftar |
+| Seri grafik #1 (Skor Isi) | `--color-primary` | — |
+| Seri grafik #2 (Skor Bahasa) | `--color-chart-secondary` (biru) | Jangan ungu (akan tertukar dengan seri #1) |
+| Keadaan (sukses/perhatian/gagal) | emerald / amber / red | Jangan jadi warna surface kartu |
+| Kaca buram | `card-glass` | Untuk panel besar saja, bukan kartu kecil |
+
+**Tiga aturan praktis:**
+
+1. **Satu aksen ungu per layar.** Kalau sebuah layar punya dua+ permukaan indigo, hierarki warna runtuh — accent itu penanda, bukan dekorasi.
+2. **Warna mengikuti peran, bukan selera.** Kartu "hasil" = indigo, kartu "cara" = cream, kartu "data" = flat, kartu "catatan" = tinted. Mengganti peran = ganti warna.
+3. **Legibilitas lebih penting dari estetika.** `--color-tertiary` (`#c9d0ff`) tidak boleh jadi teks kecil di atas putih; status text harus pakai skala 700/800, bukan 500.
 
 ---
 
-## 15. Checklist QA (Self-Review Gate)
+## 4. Token Maskot
 
-Sebelum menyatakan desain beres, jalankan audit ini (diisi FE, bukan agent):
+Satu kontrak state (`MascotAppState`), dua render:
 
-### Visual dan brand
-- [ ] Semua warna, font, dan radius dari dokumen ini; tidak ada hex acak.
-- [ ] Logo asli terpasang di semua titik kemunculan dengan varian light dan dark yang tepat.
-- [ ] Tidak ada placeholder logo inisial.
-- [ ] Semua copy Bahasa Indonesia, istilah konsisten dengan §12.
+| Render | Pustaka | Dipakai di | Berkas |
+|---|---|---|---|
+| `Mascot` | `robot-heads` (MIT) | seluruh halaman **kecuali** Ruang Wawancara | `components/mascot/Mascot.tsx` |
+| `VisiMascot` | `visi-react` (MIT) | **hanya** Ruang Wawancara (`/room/[sessionId]`) | `components/mascot/VisiMascot.tsx` |
 
-### Komponen
-- [ ] Semua komponen dari `ui-libbrary/` (HeroUI v3) — tidak ada komponen UI dari nol.
-- [ ] Sisa demo template 0%.
-- [ ] Satu library ikon saja (`iconoir-react`).
+### 4.1 `robot-heads` (di luar Room)
 
-### Semantik dan layout
-- [ ] Nol nested interactive.
-- [ ] Nol overlap di 360, 375, 768, dan 1280 px.
-- [ ] Teks panjang tidak meluap (`truncate` / `line-clamp` / `break-words`).
-- [ ] Fokus input bersih (tidak ada outline ganda).
-- [ ] Lima state UI lengkap di setiap panel data.
-- [ ] `prefers-reduced-motion` dihormati.
-- [ ] `npm run lint` dan `npm run build` lulus.
+| Prop `robot-heads` | Nilai Token | Keterangan |
+|---|---|---|
+| `color` | `#f2f1fa` (`--color-surface-mist`) | Bodi kepala robot kalem selaras surface |
+| `trimColor` | `#3930b8` (`--color-primary`) | Aksen bingkai deep indigo |
+| `screenColor` | `#26225e` (`--color-on-surface`) | Layar wajah kontras tinggi |
+
+### 4.2 `visi-react` (Ruang Wawancara)
+
+Palet per feeling, urutan **crown kepala → dasar badan**. Kepala gelap (indigo) dan badan terang (periwinkle) agar siluet tetap terbaca di lingkaran lavender (`--color-surface-tint`). Semua hex di bawah adalah nilai token §1.
+
+| Feeling `visi-react` | Palet (crown → base) | State aplikasi |
+|---|---|---|
+| `calm` | `#26225e` → `#3930b8` → `#4f46e5` → `#c9d0ff` | `idle`, `thinking`, `offline` |
+| `curious` | `#26225e` → `#3930b8` → `#4f46e5` → `#efedff` | `listening`, `probing` |
+| `warm` | `#26225e` → `#3930b8` → `#4f46e5` → `#c9d0ff` | `speaking` |
+| `delighted` | `#26225e` → `#3930b8` → `#2563eb` → `#c9d0ff` | `happy` |
+| `startled` | `#26225e` → `#3930b8` → `#5b5f87` → `#c9d0ff` | `error` |
+
+- `error` **tidak pernah** memakai feeling negatif (`angry`, `deflated`, `disdainful`) — aturan non-menilai tetap berlaku.
+- `prefers-reduced-motion` ditangani pustaka (gambar diam), tanpa `paused` manual.
+
+### 4.3 `thinking-orbs` (Tanda Status Agent, Ruang Wawancara)
+
+Sphere titik beranimasi sebagai tanda suara agent. Digambar dengan `fill="currentColor"`, jadi warnanya mengikuti kelas `text-*`.
+
+| Bagian | Nilai Token | Keterangan |
+|---|---|---|
+| Warna orb | `--color-primary` (`#3930b8`) | `className="text-[var(--color-primary)]"`; orb ikut warna teks |
+| Ukuran | `56 px` (voice orb, panggung Room) | Pustaka disetel terbaca optimal di `20 px`; di panggung dinaikkan agar orb jelas |
+| Letak | Di bawah maskot Visi, satu kolom | Bukan overlay pojok; menyatu dengan interviewer |
+| Look per state | `base`, `waiting`, `reasoning`, `working`, `retrying`, `background` | Dipetakan dari bucket suara (`silent`/`soft`/`loud`) + fase live — bukan skor jawaban |
+| Label | Hanya `aria-label` netral ("Anda berbicara", "Mikrofon dimatikan", …) | Tanpa teks visual di panggung |
+| Reduced motion | Diam (pustaka) | `prefers-reduced-motion` → orb berhenti berputar |
 
 ---
 
-## 16. Referensi
+## 5. Aturan Browser, Motion & Ikon
+- **Icon Family Lock:** **Hanya** `iconoir-react`. Dilarang meng-import `lucide-react` atau library lain.
+- **Ikon harus semantik, satu ikon satu tujuan.** Ikon yang sama tidak boleh dipakai untuk 2 aksi berbeda lintas halaman. Ikon generik AI (`Sparks`, `Spark`, `CircleSpark`) dilarang sebagai ikon fitur; pakai ikon domain (`LightBulb`, `Brain`, `RobotHead` tidak tersedia → `Brain`). Ikon dekoratif pada tombol/link (mis. `ArrowRight` di setiap CTA) dilarang.
+- **Firefox & Reduced Motion:** Efek *scroll-driven animation* (`animation-timeline: view()`) hanya di Landing Page dan wajib dibungkus `@supports (animation-timeline: view())` + `@media (prefers-reduced-motion: no-preference)`.
+- **Minimal Touch Target:** Semua tombol dan tautan interaktif minimal `44px × 44px` di mobile (`360–414px`).
 
-| Dokumen | Isi yang diambil |
-|---|---|
-| `docs/content/briefing-content.md` | §6 prinsip feeling, adegan H0–H8, state maskot, §5 copy dan disclosure, §7 glosarium |
-| `docs/00_TECH_STACK.md` | HeroUI v3 (TS-05), `iconoir-react` (TS-06), `robot-heads`, `next/font` |
-| `docs/00_PROJECT_CONTEXT.md` | Bahasa UI wajib, aturan privasi, tone |
-| `docs/01_PRD.md` | Peta layar H0–H14, fitur wajib |
-| `docs/00_SRS_INDEX.md` | Peta modul ke layar, guard akses |
-| `UNIVERSAL_DESIGN_PLAYBOOK.md` | Kontras, surface, radius, sanitasi template, anti-overlap, utilitas `globals.css` |
-| `AI_RULES.md` | Larangan komponen dari nol, aturan UI library |
+---
 
+## 6. Ruang Wawancara: Panggilan Layar Penuh
+
+Fase aktif `/room/[sessionId]` tampil seperti panggilan video, bukan seperti form. Interviewer (Visi) memenuhi panggung; semua informasi lain masuk ke panel obrolan di kanan bawah.
+
+### 6.1 Panggung
+
+| Bagian | Nilai | Catatan |
+|---|---|---|
+| Tinggi | `100dvh` penuh (`-mx-4 -my-3 sm:-mx-6` untuk menembus padding shell) | Tanpa scroll halaman; panggung `overflow-hidden` |
+| Latar | `radial-gradient(circle at 50% 34%, --color-surface-tint → --color-surface)` | Token saja, tanpa hex |
+| Visi | `size="full"` → `clamp(200px, min(56vh, 84vw), 560px)` | Menyelimuti layar tanpa overflow di 360px & 1920px |
+| Bar atas | Tombol beranda, chip `Qx/N`, topik, timer jawaban, tombol opsi | `bg-white` + `shadow-sm` (kaca di atas panggung) |
+| Bar bawah | Kontrol panggilan (Mic, Speaker, Akhiri) | Bar bulat `border` + `shadow-sm`; tombol `size-11` (≥ 44px) |
+| Voice orb | Orb status suara, diletakkan di bawah maskot Visi | `size={56}`; tanpa outline/pill dan tanpa teks visual (label hanya `aria-label`) |
+
+### 6.2 Panel Obrolan
+
+Tidak ada pop-up modal di panggung. Dialog chat non-modal di kanan bawah panggung, dibuka lewat tombol `ChatLines` (atau otomatis saat Visi mulai bicara). Isinya tiga blok saja: **Pertanyaan**, **Jawaban kita**, **Pengucapan**. Shell: `components/interview/RoomChatPanel.tsx`. Panggung wajib tetap kosong dari teks UI.
+
+| Permukaan | Isi | Kapan terlihat |
+|---|---|---|
+| Pertanyaan | Topik, teks pertanyaan (`aria-live="polite"`), tombol dengarkan | Selalu di panel |
+| Jawaban kita | Jawaban terakhir yang terkirim (suara atau ketik) | Selalu di panel |
+| Pengucapan | Akurasi per kata dari jawaban terakhir | Selalu di panel |
+
+### 6.3 Aturan
+
+- Tidak ada tombol "Kirim Jawaban" / "Rekam Jawaban" di jalur suara. Mikrofon permanen; jawaban terkirim otomatis setelah jenjang diam `1.5 s`.
+- Tombol **Speaker** mematikan TTS interviewer; tombol **Mic** membuang audio masuk.
+- Semua warna lewat token `var(--color-*)`; nol hex literal di JSX.
+- Ikon hanya `iconoir-react`.
+
+---
+
+## 7. Peran Halaman & Peta Informasi
+
+Setiap rute punya **satu peran**; dua rute tidak boleh menampilkan isi yang sama.
+
+| Rute | Peran | Isi inti |
+|---|---|---|
+| `/home` | Beranda | Ringkasan, sesi aktif, kuota, tren skor |
+| `/practice` | Mulai latihan | Launcher sesi, mode/bahasa, KPI, tabel sesi terakhir |
+| `/room/[sessionId]` | Panggung wawancara | Panggilan layar penuh + panel obrolan |
+| `/history` | **Indeks sesi** | KPI rata-rata, perbandingan skor antar sesi, filter status, tabel sesi |
+| `/report/[sessionId]` | **Hasil satu wawancara** | Identitas sesi, rincian skor, kurva per giliran, review per giliran, langkah berikutnya |
+| `/career` | Arah karier | Profil aktif, cara kerja, saran posisi dari CV |
+| `/setup` | Persiapan | Unggah CV / tempel lowongan |
+| `/understand`, `/briefing` | Pahami & brief | Konfirmasi profil, rencana, ringkasan sesi |
+| `/settings` | Akun | Profil, catatan bahasa, privasi, hapus data |
+
+- `/history` = **membandingkan antar sesi** (agregat). `/report` = **membedah satu sesi** (detail).
+- Prasyarat: `/history` butuh `SessionListItemDTO`; `/report` butuh `ReportDTO.turnsReview`.
+- Halaman yang butuh data per giliran **tidak boleh** dirender di halaman agregat.
+
+---
+
+## 8. Logo & Brand Mark
+
+Rujukan lengkap untuk desainer: **`docs/LOGO_SPEC.md`**. Ringkasnya:
+
+| Peran | Token | Hex | Boleh |
+|---|---|---|---|
+| Warna utama logo | `--color-primary` | `#3930b8` | Semua latar terang (9.2:1 di putih) |
+| Teks logo | `--color-on-surface` | `#26225e` | Semua latar terang (14.3:1) |
+| Aksen terang | `--color-tertiary` | `#c9d0ff` | **Hanya** latar gelap (9.5:1) |
+| Aksen data (maks 1 elemen kecil) | `--color-chart-secondary` | `#2563eb` | Latar terang saja (5.2:1) |
+
+- Maksimal **2 warna** dalam logo utama. Tidak ada warna baru, tidak ada warna status.
+- Di sidebar (latar `#26225e`) logo **wajib** putih / tertiary.
+- Lockup: `Intervi` = `--color-on-surface`, `U` = `--color-primary` (aksen merek, jangan diubah).
+- Mark sidebar: 28px, radius 8px, inisial 2 huruf, weight 600.
+- Hasil akhir harus **SVG** (bukan PNG) agar warnanya bisa memakai `var(--color-*)`.

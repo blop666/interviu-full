@@ -90,3 +90,10 @@ export type BriefingDTO = {
   interviewerTone: string;
   expectedAnswerSeconds: { min: number; max: number };
 };
+
+/* ---------------------------------------------------------------------------
+ * Alias kompatibilitas FE (lihat 00_CODEBASE.md §3.2 aturan 3).
+ * ------------------------------------------------------------------------- */
+
+/** Alias lama FE untuk `InterviewLevel`. */
+export type PracticeLevel = InterviewLevel;

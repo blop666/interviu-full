@@ -1,6 +1,6 @@
 # SRS REP — Frontend
 **Modul:** Laporan dan Review (`REP`) · **Feature PRD:** F-REP-01—07 · **Versi:** 1.0
-**Implementation Status:** Pending
+**Implementation Status:** Pending — Stub BE
 **SRS BE terkait:** `docs/srs/be/SRS_REP_BE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.10 & §4, `00_CODEBASE.md` §7–8, `UNIVERSAL_DESIGN_PLAYBOOK.md` §6
 
@@ -39,7 +39,7 @@ Masuk /report/[sessionId] (setelah giliran 6 selesai atau stop parsial)
 
 ## 3. Functional Requirements
 
-### FR-REP-FE-001: Ringkasan Laporan, Skor Dua Jalur & Banner Parsial (Status: Pending)
+### FR-REP-FE-001: Ringkasan Laporan, Skor Dua Jalur & Banner Parsial (Status: Pending — Stub BE)
 - **Feature:** F-REP-01, F-REP-05, F-REP-06
 - **Memakai API:** `API-REP-001` (`GET /api/sessions/[sessionId]/report`)
 - **Komponen UI Library:** `Card`, `Badge`, `ProgressBar`, `Alert` (banner `"Laporan Parsial"` bila `isPartial === true`), `Disclosure` (Jejak Keputusan), `Skeleton`, `Button`, plus `rolling-number`.
@@ -52,7 +52,7 @@ Masuk /report/[sessionId] (setelah giliran 6 selesai atau stop parsial)
 - **Query/Mutation:** `useSessionReport(sessionId)` (`staleTime: 60_000`).
 - **Acceptance:** `AC-REP-FE-001` — Tidak ada klaim CEFR/JLPT; skor Isi dan Bahasa terpisah jelas.
 
-### FR-REP-FE-002: Kartu Pengucapan Pendamping & Review per Kata (Status: Pending)
+### FR-REP-FE-002: Kartu Pengucapan Pendamping & Review per Kata (Status: Pending — Stub BE)
 - **Feature:** F-REP-03, F-REP-04
 - **Memakai API:** `API-REP-001` + `API-SPCH-002` (`Dengar contoh`)
 - **Komponen UI Library:** `Card`, `Chip`, `Badge`, `Popover`, `Button`.
@@ -61,7 +61,7 @@ Masuk /report/[sessionId] (setelah giliran 6 selesai atau stop parsial)
   - Bila tersedia, tampilkan **3–5 kata prioritas** (bukan fokus angka skor). Di Review per Jawaban, tiap kata pada transkrip diberi tanda `baik` / `perlu dilatih` (ikon + teks, bukan warna saja), tombol `"Dengar contoh"` memutar suara model TTS (bukan rekaman user), dan metrik `not_available` (prosody `de-DE`/`ja-JP`) ditandai jujur.
 - **Acceptance:** `AC-REP-FE-002` — Kata pengucapan mudah disentuh di mobile (target ≥ 44 px) dan tidak ada klaim prosody palsu untuk non-Inggris.
 
-### FR-REP-FE-003: Review per Jawaban (Status: Pending)
+### FR-REP-FE-003: Review per Jawaban (Status: Pending — Stub BE)
 - **Feature:** F-REP-02
 - **Memakai API:** `API-REP-001`
 - **Komponen UI Library:** `Accordion` / `Tabs` (Giliran 1–6), `EvaluationSplitPanel` (`EVAL`), `Button`, `Link`.
@@ -75,11 +75,14 @@ Masuk /report/[sessionId] (setelah giliran 6 selesai atau stop parsial)
 ```text
 app/(app)/report/[sessionId]/page.tsx
 components/report/
-  ReportSummaryHeader.tsx   # Skor Isi, Skor Bahasa, badge Parsial, disclaimer
-  PronunciationCard.tsx     # 3-5 kata prioritas + tombol Dengar contoh
-  DecisionTraceSummary.tsx  # Jejak Keputusan laporan
-  TurnsReviewAccordion.tsx  # Review per giliran + detail kata pengucapan
+  ReportDashboardView.tsx   # Satu-satunya isi /report (identitas sesi + skor + ringkasan
+                            # + kurva per giliran + skill + umpan balik + langkah berikutnya
+                            # + Accordion "Review per Giliran")
+components/eval/
+  EvaluationSplitPanel.tsx  # Jalur Isi vs Bahasa + koreksi + modal "Koreksi ini kurang tepat?"
 hooks/use-report.ts         # useSessionReport
+lib/demo/stub-report.ts     # buildStubReport(session) — fixture laporan PER SESI
+lib/demo/stub-sessions.ts   # Daftar sesi stub (sumber tunggal)
 ```
 
 ---
@@ -95,7 +98,7 @@ hooks/use-report.ts         # useSessionReport
 ---
 
 ## 6. Fixture Stub (bila BE belum `Done`)
-`hooks/use-report.ts` menyediakan fixture `ReportDTO` lengkap (6 giliran + `pronunciationCard` + `decisionTrace`) sesuai `types/report.ts`.
+`lib/demo/stub-report.ts` menyediakan fixture `ReportDTO` **per sesi** (`buildStubReport(session)`): skor sesi jadi patokan, tiap giliran punya variasi sendiri sehingga rata-rata giliran kembali ke skor sesi, dilengkapi `pronunciationCard` + `decisionTrace` sesuai `types/report.ts`. Daftar sesi stub tempat sumbernya ada di `lib/demo/stub-sessions.ts`.
 
 ---
 

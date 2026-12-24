@@ -1,6 +1,6 @@
 # SRS DEMO — Frontend
 **Modul:** Demo dan Juri (`DEMO`) · **Feature PRD:** F-DEMO-01—04 · **Versi:** 1.0
-**Implementation Status:** Pending
+**Implementation Status:** Pending — Stub BE
 **SRS BE terkait:** `docs/srs/be/SRS_DEMO_BE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.15, `00_CODEBASE.md` §7–8, `UNIVERSAL_DESIGN_PLAYBOOK.md` §6
 
@@ -40,7 +40,7 @@ Pengunjung / Juri membuka /contoh (tanpa login)
 
 ## 3. Functional Requirements
 
-### FR-DEMO-FE-001: Halaman Sesi Contoh Interaktif Statis (`/contoh`) (Status: Pending)
+### FR-DEMO-FE-001: Halaman Sesi Contoh Interaktif Statis (`/contoh`) (Status: Pending — Stub BE)
 - **Feature:** F-DEMO-01
 - **Memakai API:** `API-DEMO-001` (`GET /api/demo/sample`) atau Server Component langsung membaca `lib/demo/sample-sessions.ts`
 - **Komponen UI Library:** `Tabs`, `Card`, `Badge`, `Chip`, `Alert`, `Button`, `Link`, plus `direction-aware-tabs`.
@@ -54,7 +54,7 @@ Pengunjung / Juri membuka /contoh (tanpa login)
 - **Aksesibilitas:** Teks Jepang (`ja-JP`) memakai `Noto Sans JP`; status prosody `not_available` untuk `de-DE` & `ja-JP` ditampilkan jujur.
 - **Acceptance:** `AC-DEMO-FE-001` — Halaman `/contoh` dapat dibuka tanpa login dalam < 1 detik dan menampilkan contoh 3 bahasa.
 
-### FR-DEMO-FE-002: Penanda Mode Demo & Tombol Reset Sandbox (Status: Pending)
+### FR-DEMO-FE-002: Penanda Mode Demo & Tombol Reset Sandbox (Status: Pending — Stub BE)
 - **Feature:** F-DEMO-02, F-DEMO-03, F-DEMO-04
 - **Memakai API:** `API-DEMO-002` (`POST /api/demo/reset`)
 - **Komponen UI Library:** `Alert` / `Surface` banner tipis, `Badge`, `Button`, `AlertDialog` (konfirmasi reset).

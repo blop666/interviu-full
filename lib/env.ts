@@ -111,6 +111,8 @@ const serverEnvSchema = z.object({
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 
+let cachedEnv: ServerEnv | null = null;
+
 function loadEnv(): ServerEnv {
   const parsed = serverEnvSchema.safeParse(process.env);
 
@@ -131,12 +133,40 @@ function loadEnv(): ServerEnv {
   return parsed.data;
 }
 
+function resolveEnv(): ServerEnv {
+  if (!cachedEnv) {
+    cachedEnv = loadEnv();
+  }
+  return cachedEnv;
+}
+
 /**
- * Validasi environment terjadi saat module load (fail-fast).
+ * Environment server tervalidasi.
+ *
+ * Validasi sengaja LAZY (saat property pertama kali diakses), bukan saat
+ * module di-import. Alasannya: `next build` mengimpor modul route tanpa
+ * environment runtime, sehingga validasi saat import membuat build gagal
+ * walau seluruh env var sudah benar di runtime. Dengan validasi lazy,
+ * kesalahan baru muncul ketika nilainya benar-benar dipakai - dengan pesan
+ * yang sama seperti sebelumnya.
+ *
  * Import modul ini HANYA dari server. Jangan pernah mengimpornya di
  * komponen client — nilai rahasia akan ikut terbundel ke browser.
  */
-export const env: ServerEnv = loadEnv();
+export const env: ServerEnv = new Proxy({} as ServerEnv, {
+  get(_target, prop, receiver) {
+    return Reflect.get(resolveEnv(), prop, receiver);
+  },
+  has(_target, prop) {
+    return Reflect.has(resolveEnv(), prop);
+  },
+  ownKeys() {
+    return Reflect.ownKeys(resolveEnv());
+  },
+  getOwnPropertyDescriptor(_target, prop) {
+    return Reflect.getOwnPropertyDescriptor(resolveEnv(), prop);
+  },
+});
 
 export function isGroqConfigured(): boolean {
   return Boolean(env.GROQ_API_KEY);

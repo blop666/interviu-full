@@ -18,3 +18,11 @@ export type DocumentListResponse = {
   items: DocumentDTO[];
   nextCursor: string | null;
 };
+
+/** Permintaan tempel teks CV / dokumen tambahan (API-DOC-001). */
+export type CreateDocumentPasteRequest = {
+  kind: DocumentKindDto;
+  title?: string;
+  rawText: string;
+  sessionId?: string;
+};

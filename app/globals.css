@@ -1,105 +1,219 @@
 @import "tailwindcss";
+@import "@heroui/styles";
 
-/*
- * Token desain InterviU.
- * Sumber: DESIGN.md §3 (baseline v1). Nilai hex boleh disesuaikan tim
- * desain, tetapi NAMA token adalah kontrak — komponen wajib memakainya.
- */
-@theme {
-  /* Warna — light */
-  --color-canvas: #faf9f6;
+/* ═══════════════════════════════════════════════════════════════
+   TOKENS — sumber kebenaran: DESIGN.md §1
+   Canvas lavender, tinta indigo, panel lavender.
+   ═══════════════════════════════════════════════════════════════ */
+:root {
+  /* Canvas + surface */
+  --color-page: #ffffff; /* canvas dasar aplikasi (AppShell, /room) */
+  --color-background: #ffffff;
   --color-surface: #ffffff;
-  --color-surface-sunken: #f3f1ec;
-  --color-surface-muted: #eae7df;
-  --color-border: #e5e1d8;
-  --color-border-strong: #d3cec2;
-  --color-foreground: #1e2430;
-  --color-foreground-muted: #5b6270;
-  --color-foreground-subtle: #8a8f9a;
-  --color-primary: #2c4a7c;
-  --color-primary-hover: #223a63;
-  --color-primary-active: #1b2e4e;
-  --color-primary-soft: #e6ecf6;
-  --color-primary-foreground: #ffffff;
-  --color-accent: #c2703c;
-  --color-accent-soft: #fbeee4;
-  --color-success: #256b4b;
-  --color-success-soft: #e8f4ee;
-  --color-warning: #8a6320;
-  --color-warning-soft: #fbf3e3;
-  --color-danger: #a33a2a;
-  --color-danger-soft: #fbeae7;
+  --color-surface-tint: #efedff; /* panel lavender */
+  --color-surface-mist: #f2f1fa; /* panel sekunder */
+  --color-cream: #f7f1ea; /* nada hangat */
 
-  /* Tipografi — font asli dipasang tim FE (DESIGN.md §14). */
-  --font-sans: "Inter", "Noto Sans JP", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "Source Serif 4", "Noto Serif JP", ui-serif, Georgia, serif;
+  /* Brand + teks */
+  --color-primary: #3930b8;
+  --color-primary-hover: #26225e;
+  --color-tertiary: #c9d0ff;
+  --color-on-surface: #26225e;
+  --color-secondary: #5b5f87; /* muted, AA >= 4.5:1 di semua surface */
 
-  /* Radius */
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
+  /* Seri grafik (Isi = primary, Bahasa = biru) */
+  --color-chart-secondary: #2563eb; /* biru-600: 5.2:1 di putih, aman untuk teks kecil */
+  --color-chart-tertiary: #4f46e5;
+
+  /* Garis */
+  --color-border: #cbd5e1; /* kontrol/field (non-text contrast) */
+  --color-border-card: #e5e5f0; /* hairline kartu */
+  --color-border-subtle: #efeff7; /* divider */
+
+  --container-app: 1180px;
+
+  /* Radius scale (DESIGN.md §3) */
+  --radius-shell: 1.75rem; /* 28px - permukaan kartu (card-*) */
+  --radius-inner: 1.375rem; /* 22px - well di dalam kartu */
+  --radius-field: 0.75rem; /* 12px - input / field */
+  --radius-modal: 1.25rem; /* 20px - modal / popover */
+
+  /* Spacing rhythm (DESIGN.md §3) */
+  --space-section: 1.5rem; /* 24px */
+  --space-panel: 1.25rem; /* 20px */
+  --space-inset: 1rem; /* 16px */
 
   /* Elevasi */
-  --shadow-e1: 0 1px 2px rgba(30, 36, 48, 0.04);
-  --shadow-e2: 0 2px 8px rgba(30, 36, 48, 0.06);
-  --shadow-e3: 0 8px 24px rgba(30, 36, 48, 0.08);
-  --shadow-e4: 0 16px 48px rgba(30, 36, 48, 0.12);
+  --shadow-soft: 0 14px 34px -18px rgba(38, 34, 94, 0.35);
+  --shadow-glow: 0 18px 42px -22px rgba(57, 48, 184, 0.5);
+  --shadow-card: 0 8px 24px -12px rgba(38, 34, 94, 0.18);
+  --shadow-card-tinted: 0 4px 18px -12px rgba(57, 48, 184, 0.22);
+  --surface-tile-deep: var(--color-on-surface);
 
-  /* Gerak */
-  --duration-instant: 120ms;
-  --duration-fast: 180ms;
-  --duration-base: 240ms;
-  --duration-slow: 320ms;
-  --ease-standard: cubic-bezier(0.2, 0.6, 0.2, 1);
-  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  /* Sidebar (dikonsumsi dari components/ui/sidebar.tsx) */
+  /* Warna utama tetap ungu tua pekat; gradien hanya variasi nada. */
+  --sidebar-bg: var(--color-on-surface);
+  --sidebar-gradient: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--color-primary) 62%, var(--color-on-surface)) 0%,
+    var(--color-on-surface) 100%
+  );
+  --sidebar-border: rgba(255, 255, 255, 0.14);
+  --sidebar-hover-bg: rgba(255, 255, 255, 0.08);
+  --sidebar-active-bg: rgba(255, 255, 255, 0.14);
 }
 
-/* Dark mode — diterapkan lewat class `.dark` (pilihan tim FE). */
-.dark {
-  --color-canvas: #14161c;
-  --color-surface: #1b1e26;
-  --color-surface-sunken: #22262f;
-  --color-surface-muted: #282c36;
-  --color-border: #2e3340;
-  --color-border-strong: #414857;
-  --color-foreground: #e9eaee;
-  --color-foreground-muted: #a7adba;
-  --color-foreground-subtle: #767d8b;
-  --color-primary: #7ea6e4;
-  --color-primary-hover: #96b7ea;
-  --color-primary-soft: #1e2b44;
-  --color-primary-foreground: #0f1622;
-  --color-accent: #e39a67;
-  --color-accent-soft: #3a2a1e;
-  --color-success: #6cc79c;
-  --color-success-soft: #163024;
-  --color-warning: #d9ab5c;
-  --color-warning-soft: #332812;
-  --color-danger: #e08a76;
-  --color-danger-soft: #35201b;
+@theme inline {
+  --font-sans: var(--font-sans), system-ui, sans-serif;
+  --font-serif: var(--font-serif), Georgia, serif;
 }
 
-/* Angka skor, timer, durasi, kuota selalu sejajar. */
-.tabular-nums {
+html,
+body {
+  overflow-x: clip;
+  background-color: var(--color-background);
+  color: var(--color-on-surface);
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+/* ─── Tipografi utilitas ──────────────────────────────────────── */
+.font-serif-display {
+  font-family: var(--font-serif), Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.kpi-number {
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  line-height: 0.95;
   font-variant-numeric: tabular-nums;
 }
 
-/* Fokus keyboard: 2px primary + offset 2px. */
-:where(a, button, input, select, textarea, [tabindex]):focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
+.card-title-sans {
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  color: var(--color-on-surface);
 }
 
-/* Scrollbar kustom (sidebar, area chat, isi modal). */
-.custom-scrollbar {
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-border-strong) transparent;
+.font-jp {
+  font-family: var(--font-jp), var(--font-sans), sans-serif;
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   CARD SYSTEM - satu lapisan, tanpa double outline.
+   Satu kelas per kartu; variasikan antarkartu (DESIGN.md §3.4).
+
+   card-flat      : putih bersih, hairline, bayangan halus
+   card-glass     : kaca buram di atas kanvas lavender
+   card-tinted    : gradien lavender lembut, teks gelap
+   card-cream     : isian hangat
+   card-gradient  : gradien indigo (teks putih)
+   card-indigo    : tile indigo tua (teks putih)
+   card-outline   : garis putus-putus, untuk empty state
+   ═══════════════════════════════════════════════════════════════ */
+@layer components {
+  .card-flat {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-card);
+    border-radius: var(--radius-shell);
+    box-shadow: var(--shadow-card);
+    --tw-shadow: var(--shadow-card);
+  }
+
+  .card-glass {
+    background: rgba(255, 255, 255, 0.62);
+    backdrop-filter: blur(14px) saturate(1.4);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+    border: 1px solid rgba(201, 208, 255, 0.55);
+    border-radius: var(--radius-shell);
+    box-shadow:
+      0 10px 30px -14px rgba(57, 48, 184, 0.28),
+      inset 0 1px 0 rgba(255, 255, 255, 0.7);
+    --tw-shadow:
+      0 10px 30px -14px rgba(57, 48, 184, 0.28),
+      inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  }
+
+  .card-tinted {
+    background: linear-gradient(
+      160deg,
+      var(--color-surface-tint) 0%,
+      color-mix(in oklab, var(--color-surface-tint) 55%, var(--color-tertiary)) 100%
+    );
+    border: 1px solid color-mix(in oklab, var(--color-tertiary) 55%, transparent);
+    border-radius: var(--radius-shell);
+    box-shadow: var(--shadow-card-tinted);
+    --tw-shadow: var(--shadow-card-tinted);
+  }
+
+  .card-cream {
+    background: var(--color-cream);
+    border: 1px solid color-mix(in oklab, var(--color-cream) 60%, var(--color-border));
+    border-radius: var(--radius-shell);
+  }
+
+  .card-gradient {
+    background: linear-gradient(
+      135deg,
+      var(--color-primary) 0%,
+      color-mix(in oklab, var(--color-primary) 72%, var(--color-tertiary)) 100%
+    );
+    border-radius: var(--radius-shell);
+    box-shadow: var(--shadow-glow);
+    --tw-shadow: var(--shadow-glow);
+    color: #ffffff;
+  }
+
+  .card-indigo {
+    background: var(--surface-tile-deep);
+    border-radius: var(--radius-shell);
+    box-shadow: var(--shadow-glow);
+    --tw-shadow: var(--shadow-glow);
+    color: #ffffff;
+  }
+
+  .card-outline {
+    background: transparent;
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius-shell);
+  }
+
+  /* Modifier: glow lembut untuk kartu unggulan */
+  .card-glow {
+    box-shadow: var(--shadow-glow);
+    --tw-shadow: var(--shadow-glow);
+  }
+
+  /* ─── Sidebar kaca + glow ────────────────────────────────────── */
+  .sidebar-glass {
+    background-image: var(--sidebar-gradient);
+    backdrop-filter: blur(18px) saturate(1.2);
+    -webkit-backdrop-filter: blur(18px) saturate(1.2);
+    box-shadow:
+      0 0 48px -12px rgba(57, 48, 184, 0.55),
+      inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    --tw-shadow:
+      0 0 48px -12px rgba(57, 48, 184, 0.55),
+      inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  }
+}
+
+/* Remove default browser outline inside custom focus-within wrappers */
+textarea:focus,
+input:focus {
+  outline: none;
+}
+
+/* Thin subtle scrollbar for sidebars, chat history, and modals */
 .custom-scrollbar::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-track {
@@ -107,11 +221,18 @@
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background-color: var(--color-border-strong);
+  background-color: rgba(91, 95, 135, 0.25);
   border-radius: 9999px;
 }
 
-/* Gerak panjang dinonaktifkan bila pengguna meminta. */
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(91, 95, 135, 0.45);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

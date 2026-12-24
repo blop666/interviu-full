@@ -27,9 +27,10 @@ retensi & privasi). Cara menjalankan: `docs/03_RUNBOOK.md`.
 Rencana dan keputusan Batch 3 ada di `docs/04_BATCH3_PLAN.md`; Batch 4 di
 `docs/05_BATCH4_PLAN.md`.
 
-> Commit di atas masih **lokal** — belum di-push ke
-> `origin` (`https://github.com/gloomsgluyy/interviu`). Push adalah keputusan
-> pemilik repo, bukan default agent.
+> Commit di atas sudah masuk repo aktif `origin`
+> (`https://github.com/blop666/interviu-full.git`) — satu repo untuk FE dan BE
+> (K-MONO-01). Repo lama `gloomsgluyy/interviu` menjadi `upstream` (read
+> only) dan tidak lagi menjadi target push.
 
 ---
 

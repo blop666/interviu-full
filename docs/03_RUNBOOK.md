@@ -21,9 +21,13 @@
 | 5 — Stretch | lintas modul | belum | hanya bila waktu tersisa |
 
 Commit lokal: Batch 1 = `cffec6b`, Batch 2 = `3d918bd`, Batch 3 = `8edb678`,
-Batch 4 = `c10619c`. **Belum di-push** ke
-`origin` (`https://github.com/gloomsgluyy/interviu`) — push adalah keputusan
-pemilik repo, bukan default agent.
+Batch 4 = `c10619c`. Merge FE+BE (monorepo) di branch `feat/monorepo-merge`.
+
+Remote (per 24 Des 2026):
+- `origin` = `https://github.com/blop666/interviu-full.git` — repo kerja aktif
+  (monorepo FE+BE). Push ke sini.
+- `upstream` = `https://github.com/gloomsgluyy/interviu` — repo lama, **read
+  only**. Jangan pernah push ke sini.
 
 Rencana Batch 3 + keputusan terkunci (K-1…K-4) ada di
 `docs/04_BATCH3_PLAN.md`; rencana Batch 4 + keputusan terkunci (K-5…K-11)

@@ -1,20 +1,47 @@
 import type { Metadata } from "next";
+import { Platypi, Quicksand, Noto_Sans_JP } from "next/font/google";
+import { Providers } from "./providers";
 import "./globals.css";
 
+const platypi = Platypi({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-serif",
+  display: "swap",
+});
+
+const quicksand = Quicksand({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+const notoSansJp = Noto_Sans_JP({
+  subsets: ["latin"],
+  weight: ["400", "500", "700"],
+  variable: "--font-jp",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "InterviU — Latihan Wawancara Kerja",
+  title: "InterviU — Lawan Latihan Wawancara Kerja Bahasa Asing",
   description:
-    "Latihan wawancara kerja berbahasa Inggris, Jerman, dan Jepang untuk siswa SMK dan lulusan baru.",
-  robots: { index: false, follow: false },
+    "Latihan wawancara kerja dalam Bahasa Inggris, Jerman, dan Jepang dengan umpan balik dua jalur (Isi & Bahasa) berbahasa Indonesia.",
 };
 
 export default function RootLayout({
   children,
-}: Readonly<{ children: React.ReactNode }>) {
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
   return (
-    <html lang="id">
-      <body className="bg-canvas text-foreground font-sans antialiased">
-        {children}
+    <html
+      lang="id"
+      className={`${platypi.variable} ${quicksand.variable} ${notoSansJp.variable}`}
+    >
+      <body className="min-h-screen bg-[var(--color-background)] text-[var(--color-on-surface)] antialiased">
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

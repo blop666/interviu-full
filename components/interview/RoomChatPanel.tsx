@@ -1,0 +1,176 @@
+"use client";
+
+import { Xmark } from "iconoir-react";
+import { TtsPlayButton } from "@/components/speech/TtsPlayButton";
+import { cn } from "@/lib/utils";
+import type { TargetLang } from "@/types/profile";
+import type { TranscribeResponseDTO } from "@/types/speech";
+
+interface RoomChatPanelProps {
+  topicTitle: string;
+  question: string;
+  targetLang: TargetLang;
+  /** Jawaban terakhir yang sudah terkirim (suara atau ketik). */
+  answer: string | null;
+  pronunciation: TranscribeResponseDTO["pronunciation"]["words"];
+  isJp?: boolean;
+  speakerEnabled: boolean;
+  onSpeakingChange?: (speaking: boolean) => void;
+  /** Cadangan mengetik: tampil hanya saat mikrofon tidak aktif. */
+  showTextFallback: boolean;
+  textValue: string;
+  onTextChange: (value: string) => void;
+  onTextSubmit: () => void;
+  textPending?: boolean;
+  onClose: () => void;
+}
+
+/**
+ * Panel obrolan di sudut kanan bawah panggilan. Menampung tiga hal saja:
+ * pertanyaan, jawaban kita, dan hasil pengucapan. Non-modal — panggung
+ * panggilan tetap terlihat seperti panggilan video biasa.
+ */
+export function RoomChatPanel({
+  topicTitle,
+  question,
+  targetLang,
+  answer,
+  pronunciation,
+  isJp = false,
+  speakerEnabled,
+  onSpeakingChange,
+  showTextFallback,
+  textValue,
+  onTextChange,
+  onTextSubmit,
+  textPending = false,
+  onClose,
+}: RoomChatPanelProps) {
+  return (
+    <div className="card-flat flex w-[min(360px,calc(100vw-2rem))] flex-col gap-3 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-serif-display text-sm text-[var(--color-on-surface)]">
+          Obrolan
+        </span>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Tutup obrolan"
+          className="inline-flex size-7 items-center justify-center rounded-full text-[var(--color-secondary)] transition-colors hover:bg-[var(--color-surface-mist)] hover:text-[var(--color-on-surface)]"
+        >
+          <Xmark className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
+
+      {/* Pertanyaan */}
+      <section>
+        <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+          Pertanyaan
+        </h3>
+        <div className="mt-1.5 rounded-[14px] bg-[var(--color-surface-mist)] px-3 py-2">
+          <p className="text-[11px] text-[var(--color-secondary)]">
+            {topicTitle}
+          </p>
+          <p
+            aria-live="polite"
+            className={cn("mt-1 text-sm leading-relaxed", isJp && "font-jp")}
+          >
+            {question}
+          </p>
+        </div>
+        <div className="mt-1.5 flex justify-end">
+          <TtsPlayButton
+            text={question}
+            targetLang={targetLang}
+            purpose="question"
+            label="Dengarkan"
+            isDisabled={!speakerEnabled}
+            onSpeakingChange={onSpeakingChange}
+          />
+        </div>
+      </section>
+
+      {/* Jawaban kita */}
+      <section>
+        <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+          Jawaban kita
+        </h3>
+        {answer ? (
+          <p className="mt-1.5 rounded-[14px] bg-[var(--color-surface-tint)] px-3 py-2 text-sm leading-relaxed text-[var(--color-on-surface)]">
+            {answer}
+          </p>
+        ) : (
+          <p className="mt-1.5 text-xs text-[var(--color-secondary)]">
+            Belum ada jawaban yang terkirim.
+          </p>
+        )}
+
+        {showTextFallback && (
+          <>
+            <textarea
+              rows={3}
+              value={textValue}
+              onChange={(e) => onTextChange(e.target.value)}
+              placeholder="Ketik jawaban Anda di sini…"
+              maxLength={4000}
+              aria-label="Kolom jawaban teks"
+              className={cn(
+                "mt-2 w-full resize-none rounded-[14px] border border-[var(--color-border)] bg-white p-2.5 text-sm leading-relaxed",
+                isJp && "font-jp",
+              )}
+            />
+            <div className="mt-1.5 flex items-center justify-between gap-2">
+              <span className="text-[11px] text-[var(--color-secondary)]">
+                {textValue.trim().length} / 4.000
+              </span>
+              <button
+                type="button"
+                onClick={onTextSubmit}
+                disabled={textPending || textValue.trim().length === 0}
+                className="rounded-full bg-[var(--color-primary)] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--color-primary-hover)] disabled:opacity-40"
+              >
+                {textPending ? "Mengirim..." : "Kirim jawaban"}
+              </button>
+            </div>
+          </>
+        )}
+      </section>
+
+      {/* Pengucapan */}
+      <section>
+        <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+          Pengucapan
+        </h3>
+        {pronunciation.length > 0 ? (
+          <ul className="mt-1.5 space-y-1.5">
+            {pronunciation.map((word) => (
+              <li key={word.word} className="flex items-center gap-2 text-xs">
+                <span className="w-20 shrink-0 truncate font-medium">
+                  {word.word}
+                </span>
+                <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--color-surface-mist)]">
+                  <span
+                    className={cn(
+                      "block h-full rounded-full",
+                      word.status === "good"
+                        ? "bg-[var(--color-primary)]"
+                        : "bg-amber-500",
+                    )}
+                    style={{ width: `${word.accuracyScore}%` }}
+                  />
+                </span>
+                <span className="w-12 shrink-0 text-right tabular-nums text-[var(--color-secondary)]">
+                  {word.accuracyScore}/100
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-1.5 text-xs text-[var(--color-secondary)]">
+            Belum ada jawaban yang dianalisis.
+          </p>
+        )}
+      </section>
+    </div>
+  );
+}

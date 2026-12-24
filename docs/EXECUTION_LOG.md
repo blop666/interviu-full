@@ -1623,3 +1623,66 @@ Detail kontrak:
 - `docs/srs/be/SRS_SPCH_BE.md` (DIUBAH) - VR-SPCH-001 selaras dengan kontrak opsional.
 - `public/speech-tester.html` (BARU) - tester STT mandiri: parsing envelope galat, `MediaRecorder.start(250)`, penjaga payload minimum.
 
+---
+
+## EXEC-015 (24 Des 2026) — Monorepo FE+BE: Satu Repo, Satu Aplikasi, Satu Project Vercel (K-MONO-01)
+
+### Status / Kondisi
+- **Pekerjaan:**
+  1. **Penggabungan FE dan BE ke satu repo** (`git merge --no-ff fe-local/main`):
+     - Repo FE (`frontend/interviu`, HEAD `e2e922c`) digabung ke repo BE di branch `feat/monorepo-merge` dengan merge base `0c5a745`.
+     - 37 file konflik diselesaikan manual. **Aturan resolusi**: `types/*.ts`, `lib/utils.ts`, `drizzle.config.ts`, `docs/srs/be/*` → **BE menang** (BE pemilik kontrak DTO); `app/layout.tsx`, `app/globals.css`, `docs/srs/fe/*` → **FE menang**; file config → union manual; `docs/EXECUTION_LOG.md` → versi BE jadi kanonik + `docs/EXECUTION_LOG_FE.md` terpisah untuk log FE; `DESIGN.md` → versi FE, versi BE diarsipkan ke `docs/archive/DESIGN_BASELINE_v1_BE.md`; `AGENTS.md` → versi BE.
+     - Normalisasi line-ending: 162 file working tree diubah ke LF (`core.autocrlf=true` membuat patch tool gagal match).
+  2. **Batch 5 — adaptasi FE ke kontrak DTO BE** (`types/` jadi satu sumber kebenaran):
+     - Typecheck turun dari **60 error → 0 error** tanpa mengubah satu pun bentuk DTO.
+     - Alias kompatibilitas ditambahkan di `types/` (bukan tipe duplikat): `ApiErrorDetail`, `ApiErrorResponse`, `PaginatedList`, `ApiClientError` (`types/api.ts`); `CreateDocumentPasteRequest` (`types/document.ts`); `InterviewTurnDTO`, `AnswerHintDTO` (`types/interview.ts`); `PracticeLevel` (`types/plan.ts`); `TargetLang`, `InterviewMode` (`types/profile.ts`).
+     - `lib/demo/sample-sessions.ts` (duplikat FE) **dihapus**; `hooks/use-demo.ts` memakai `getSampleSession` dari `lib/demo/sample.ts` (BE) — satu sumber fixture.
+     - `app/page.tsx` (placeholder BE) **dihapus** karena bentrok rute `/` dengan `app/(public)/page.tsx` (FE).
+     - `lib/env.ts` jadi **Proxy lazy** (validasi env baru jalan saat property pertama diakses, bukan saat import) dan `lib/db/index.ts` jadi **Proxy lazy** untuk `db`/`sql` — supaya `next build` di Vercel tidak gagal tanpa env var terisi.
+     - `USE_STUB_BE` jadi **opt-in** (`process.env.NEXT_PUBLIC_USE_STUB_BE === "true"`), default backend sungguhan.
+     - Polling giliran berikutnya: BE menjawab `201` duluan dengan `nextTurnPending: true`, jadi FE polling `GET /api/sessions/[id]/state` tiap 1–2 detik (maks 60 percobaan ± 72 detik) lewat helper `waitForNextTurn` di `hooks/use-interview.ts`.
+  3. **Arah repo:** repo kerja dipindah ke `https://github.com/blop666/interviu-full.git`. Repo lama `gloomsgluyy/interviu` menjadi `upstream` (read-only) — tidak pernah menjadi target push.
+- **Dampak:**
+  - Tidak ada CORS (FE dan BE same-origin di satu aplikasi), cookie `interviu_session` aman tanpa `SameSite=None`.
+  - Mismatch DTO FE↔BE hilang secara struktural, bukan karena disiplin manual.
+  - Satu project Vercel, satu domain `*.vercel.app`, satu set environment variable.
+
+### Files Changed
+- `types/api.ts`, `types/document.ts`, `types/interview.ts`, `types/plan.ts`, `types/profile.ts` (DIUBAH) - alias kompatibilitas agar FE bisa memakai kontrak BE tanpa menduplikasi tipe.
+- `hooks/use-interview.ts` (DIUBAH) - stub state DTO (`level`, `charCount`, `evaluationStatus`, `nextTurnPending`, `sessionStatus`) + helper `waitForNextTurn`.
+- `app/(app)/room/[sessionId]/page.tsx` (DIUBAH) - `tips` jadi `EtiquetteTipDTO[]`, polling giliran berikutnya, `handleStop` memetakan `completed`/`partial` ke `/report`.
+- `app/(app)/practice/page.tsx`, `app/(app)/briefing/[sessionId]/page.tsx`, `app/(public)/contoh/page.tsx`, `components/prof/ProfileReviewCard.tsx`, `components/report/ReportDashboardView.tsx`, `hooks/use-demo.ts`, `hooks/use-documents.ts`, `hooks/use-home.ts`, `hooks/use-language-notes.ts`, `hooks/use-plan.ts`, `hooks/use-profile.ts`, `lib/demo/stub-report.ts` (DIUBAH) - penyesuaian FE ke bentuk DTO BE.
+- `lib/api-client.ts` (DIUBAH) - `USE_STUB_BE` opt-in berbasis string persis `"true"`.
+- `lib/env.ts`, `lib/db/index.ts` (DIUBAH) - validasi env & koneksi DB jadi lazy agar build tanpa env var tidak gagal.
+- `lib/demo/sample-sessions.ts` (DIHAPUS), `app/page.tsx` (DIHAPUS) - duplikat fixture & placeholder rute yang bentrok.
+- `.gitignore` (DIUBAH) - `/tes-api/` (probe lokal, tidak boleh masuk git) dan `/frontend/` (duplikat FE lama).
+- `docs/00_CODEBASE.md`, `docs/00_PROJECT_CONTEXT.md` (DIUBAH) - keputusan K-MONO-01 dan aturan kontrak bersama yang diperbarui.
+- `docs/03_RUNBOOK.md`, `docs/02_BATCH_ROADMAP.md`, `AGENTS.md` (DIUBAH) - remote aktif `origin` = `blop666/interviu-full`, `upstream` = `gloomsgluyy/interviu` (read-only).
+- `package.json` (DIUBAH) - field `repository` menunjuk `blop666/interviu-full`.
+
+### Acceptance Evidence
+- `npm run typecheck` -> **0 error** (sebelumnya 60 error pada merge mentah).
+- `npm run lint` -> passed (0 error, 0 warning).
+- `npm test` -> **227/227 hijau** (27 berkas test: 25 BE + 2 FE).
+- `npm run build` -> passed, exit 0; 16 halaman statis + 39 route BE ter-register.
+- Audit wiring FE↔BE: **34 path FE, 0 MISS** — setiap `apiRequest` FE punya route BE yang cocok.
+- Struktur akhir: 353 file terlacak, 39 `app/api/**/route.ts`, 16 halaman FE, 16 hook, 44 komponen `.tsx`, 15 berkas `types/`, 32 berkas test.
+
+### Verification
+- `npm run typecheck` -> 0 error.
+- `npm run lint` -> 0 error, 0 warning.
+- `npm test` -> 227/227 (27 berkas).
+- `npm run build` -> passed, exit 0.
+- Audit path API (skrip `map3.cjs`): 34 path FE -> 0 MISS terhadap 39 route BE.
+- Scan marker konflik (`<<<<<<<`, `=======`, `>>>>>>>`) -> bersih di seluruh repo.
+- Backup pra-merge BE: `Lomba IDN/_backup/interviu-BE-premerge-20261224-1341.zip` (9,41 MB, 1104 entri) — terverifikasi.
+
+### Known Issues / Next Step
+1. **5 route BE belum dipakai FE**: `/api/health`, `/api/usage`, `/api/me/export`, `/api/corrections/{correctionId}/report`, dan `GET /api/language-notes` (FE memakai path dengan query string, jadi pemetaan skrip menandainya tidak terpakai). `POST /api/corrections/{id}/report` sudah dipakai `hooks/use-evaluation.ts`. Sisanya adalah endpoint operasional/export yang belum punya tombol UI.
+2. **`API-AUTH-007` (Google OAuth)** tetap terblokir: butuh `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET` dari pemilik repo; BE belum punya route `POST/GET /api/auth/google` dan FE belum punya tombol Google.
+3. **Skema DB belum dimigrasi ke PostgreSQL produksi** — deploy Vercel ditunda sampai smoke test backend tuntas.
+4. **Deploy Vercel belum dijalankan**: butuh project Vercel + seluruh env var wajib (`DATABASE_URL`, `AUTH_SECRET`, `LLM_*`, `GROQ_API_KEY`, `AZURE_SPEECH_*`, `QUOTA_*`, `DEMO_JUDGE_*`, `NEXT_PUBLIC_USE_STUB_BE=false`).
+5. **Fitur lowongan live diparkir** dari MVP (butuh sumber data lowongan yang andal; alur "tempel lowongan manual" masih dipakai).
+6. Smoke test end-to-end (register → upload CV → profil → lowongan → sesi → plan → briefing → 6 giliran → report) belum dijalankan pada merge ini.
+7. Entri berikutnya: **EXEC-016**.
+

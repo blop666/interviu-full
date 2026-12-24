@@ -73,3 +73,13 @@ export type UpdateLanguageNoteRequest = {
   explanationId?: string | null;
   isActive?: boolean;
 };
+
+/* ---------------------------------------------------------------------------
+ * Alias kompatibilitas FE (lihat 00_CODEBASE.md §3.2 aturan 3).
+ * ------------------------------------------------------------------------- */
+
+/** Alias lama FE untuk `TargetLangDto`. */
+export type TargetLang = TargetLangDto;
+
+/** Alias lama FE untuk mode sesi (`SessionMode`). */
+export type InterviewMode = "practice" | "simulation";

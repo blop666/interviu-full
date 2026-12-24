@@ -1,0 +1,389 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Button, Card, Skeleton } from "@heroui/react";
+import {
+  Check,
+  Compass,
+  LightBulb,
+  Refresh,
+  Suitcase,
+  Translate,
+  WarningTriangle,
+} from "iconoir-react";
+import { Mascot } from "@/components/mascot/Mascot";
+import { useMe } from "@/hooks/use-auth";
+import { useCareerSuggestions } from "@/hooks/use-career";
+import { useAnalyzeJob } from "@/hooks/use-job-posting";
+import { useCreateSession } from "@/hooks/use-plan";
+import { useProfile } from "@/hooks/use-profile";
+import { LANG_LABEL } from "@/lib/session-format";
+import type { CareerSuggestionItem, CareerSuggestionsDTO } from "@/types/career";
+
+const STEPS = [
+  {
+    title: "Baca CV Anda",
+    body: "Fakta, keahlian, dan pengalaman diambil dari CV, bukan tebakan.",
+  },
+  {
+    title: "Pasangkan dengan posisi",
+    body: "2–3 posisi magang atau kerja pemula yang dekat dengan skill Anda.",
+  },
+  {
+    title: "Latih masukannya",
+    body: "Pilih satu posisi, lalu latihan wawancara untuk posisi itu.",
+  },
+];
+
+export default function CareerPage() {
+  const router = useRouter();
+  const { data: meData } = useMe();
+  const userId = meData?.user.id ?? "";
+
+  const { data: profile, isLoading: profileLoading } = useProfile(userId);
+  const suggestCareer = useCareerSuggestions();
+  const analyzeJob = useAnalyzeJob();
+  const createSession = useCreateSession(userId);
+
+  const [result, setResult] = useState<CareerSuggestionsDTO | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const handleGenerate = async () => {
+    if (!profile) return;
+    setErrorMsg(null);
+    try {
+      const res = await suggestCareer.mutateAsync({ profileId: profile.id });
+      setResult(res);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Gagal menyusun saran arah karier."
+      );
+    }
+  };
+
+  /* Alur SRS: profil ada -> langsung menyusun saran (tanpa klik pertama). */
+  const autoRunRef = useRef(false);
+  useEffect(() => {
+    if (!profile || autoRunRef.current) return;
+    autoRunRef.current = true;
+    void handleGenerate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile]);
+
+  const handleStartFromSuggestion = async (item: CareerSuggestionItem) => {
+    if (!profile) return;
+    setBusyId(item.id);
+    setErrorMsg(null);
+    try {
+      const job = await analyzeJob.mutateAsync({
+        rawText: item.sampleJobSummary,
+        url: null,
+      });
+      const session = await createSession.mutateAsync({
+        profileId: profile.id,
+        jobPostingId: job.id,
+        targetLang: item.suggestedTargetLang,
+        level: "intermediate",
+        mode: "practice",
+      });
+      router.push(`/understand/${session.id}?jobId=${encodeURIComponent(job.id)}`);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Gagal membuat sesi dari saran ini."
+      );
+      setBusyId(null);
+    }
+  };
+
+  const mascotState = suggestCareer.isPending
+    ? "thinking"
+    : result
+      ? "happy"
+      : "idle";
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      {/* Hero: profil aktif + cara kerja */}
+      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
+        <div className="card-flat flex flex-col gap-5 p-5 sm:p-6 lg:col-span-7">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-surface-tint)] px-3 py-1 text-xs font-semibold text-[var(--color-primary)]">
+              <Compass className="h-3.5 w-3.5" aria-hidden="true" />
+              Rekomendasi Posisi
+            </span>
+            <h1 className="mt-3 font-serif-display text-2xl text-[var(--color-on-surface)] sm:text-3xl">
+              Arah Karier dari CV Anda
+            </h1>
+            <p className="mt-1.5 max-w-lg text-sm text-[var(--color-secondary)]">
+              Belum punya lowongan target? Dapatkan 2–3 ide posisi magang atau kerja
+              pemula yang relevan dengan isi CV Anda.
+            </p>
+          </div>
+
+          {profileLoading ? (
+            <Skeleton className="h-20 w-full rounded-2xl" />
+          ) : profile ? (
+            <div className="rounded-2xl bg-[var(--color-surface-mist)]/60 p-4">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--color-secondary)]">
+                Profil aktif
+              </p>
+              <p className="mt-1 text-sm font-semibold text-[var(--color-on-surface)]">
+                {profile.headline}
+              </p>
+              {profile.summary && (
+                <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[var(--color-secondary)]">
+                  {profile.summary}
+                </p>
+              )}
+              {profile.skills.length > 0 && (
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {profile.skills.slice(0, 6).map((skill) => (
+                    <span
+                      key={skill}
+                      className="rounded-full bg-[var(--color-surface)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--color-on-surface)]"
+                    >
+                      {skill}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : null}
+
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              type="button"
+              variant="primary"
+              isDisabled={suggestCareer.isPending || !profile}
+              onPress={handleGenerate}
+              className="min-h-[44px] rounded-full bg-[var(--color-primary)] px-5 text-sm font-medium text-white"
+            >
+              <LightBulb className="h-4 w-4" aria-hidden="true" />
+              {suggestCareer.isPending
+                ? "Menganalisis CV..."
+                : result
+                  ? "Susun Ulang Saran"
+                  : "Lihat Saran Arah Karier"}
+            </Button>
+            <p className="text-xs text-[var(--color-secondary)]">
+              Punya lowongan tertentu? Tempel di Setup untuk latihan yang lebih spesifik.
+            </p>
+          </div>
+        </div>
+
+        {/* Tile cara kerja */}
+        <div className="card-cream flex flex-col gap-4 p-5 sm:p-6 lg:col-span-5">
+          <div className="flex items-center gap-3">
+            <Mascot state={mascotState} size="sm" showLabel={false} />
+            <div>
+              <p className="text-sm font-semibold text-[var(--color-on-surface)]">
+                Cara kerjanya
+              </p>
+              <p className="text-xs text-[var(--color-secondary)]">
+                Tiga langkah, tanpa berkas tambahan.
+              </p>
+            </div>
+          </div>
+
+          <ol className="space-y-3">
+            {STEPS.map((step, idx) => (
+              <li key={step.title} className="flex gap-3">
+                <span
+                  aria-hidden="true"
+                  className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-primary)] text-[11px] font-bold text-white tabular-nums"
+                >
+                  {idx + 1}
+                </span>
+                <div>
+                  <p className="text-xs font-semibold text-[var(--color-on-surface)]">
+                    {step.title}
+                  </p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-[var(--color-secondary)]">
+                    {step.body}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
+
+      {/* Error */}
+      {errorMsg && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700"
+        >
+          <WarningTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span className="min-w-0 flex-1">{errorMsg}</span>
+          <Button
+            type="button"
+            variant="ghost"
+            onPress={handleGenerate}
+            className="min-h-[32px] rounded-full text-xs font-semibold text-red-700"
+          >
+            <Refresh className="h-3.5 w-3.5" />
+            Coba Lagi
+          </Button>
+        </div>
+      )}
+
+      {/* Empty: belum ada CV */}
+      {!profileLoading && !profile ? (
+        <Card className="card-outline p-8 text-center">
+          <Compass className="mx-auto h-8 w-8 text-[var(--color-primary)]" />
+          <p className="mt-3 text-sm font-medium text-[var(--color-on-surface)]">
+            Unggah CV Anda terlebih dahulu
+          </p>
+          <p className="mx-auto mt-1 max-w-md text-xs text-[var(--color-secondary)]">
+            Kami membutuhkan fakta dari CV Anda untuk menyarankan posisi yang sesuai.
+          </p>
+          <Link
+            href="/setup"
+            className="mt-4 inline-flex min-h-[44px] items-center rounded-full bg-[var(--color-primary)] px-5 text-sm font-medium text-white"
+          >
+            Unggah CV di Setup
+          </Link>
+        </Card>
+      ) : null}
+
+      {/* Loading */}
+      {profile && suggestCareer.isPending && !result && (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <Skeleton className="h-64 rounded-[28px]" />
+          <Skeleton className="h-64 rounded-[28px]" />
+          <Skeleton className="h-64 rounded-[28px]" />
+        </div>
+      )}
+
+      {/* Saran */}
+      {result && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="card-title-sans text-base">
+              {result.suggestions.length} Posisi yang Cocok
+            </h2>
+            <span className="text-xs text-[var(--color-secondary)]">
+              {result.disclaimerId}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {result.suggestions.map((item, idx) => (
+              <Card
+                key={item.id}
+                className={
+                  idx === 0
+                    ? "card-indigo flex flex-col p-5"
+                    : "card-tinted flex flex-col p-5"
+                }
+              >
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span
+                      className={
+                        idx === 0
+                          ? "inline-flex items-center gap-1.5 rounded-full bg-white/12 px-2.5 py-0.5 text-[11px] font-semibold text-white"
+                          : "inline-flex items-center gap-1.5 rounded-full bg-[var(--color-surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-primary)]"
+                      }
+                    >
+                      <Translate className="h-3 w-3" aria-hidden="true" />
+                      {LANG_LABEL[item.suggestedTargetLang]} ·{" "}
+                      {item.suggestedTargetLang}
+                    </span>
+                    {idx === 0 && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
+                        <Check className="h-3 w-3" aria-hidden="true" />
+                        Paling cocok
+                      </span>
+                    )}
+                  </div>
+
+                  <h3
+                    className={
+                      idx === 0
+                        ? "mt-3 font-serif-display text-lg text-white"
+                        : "mt-3 font-serif-display text-lg text-[var(--color-on-surface)]"
+                    }
+                  >
+                    {item.roleTitle}
+                  </h3>
+
+                  <p
+                    className={
+                      idx === 0
+                        ? "mt-1.5 text-xs leading-relaxed text-white/80"
+                        : "mt-1.5 text-xs leading-relaxed text-[var(--color-on-surface)]/75"
+                    }
+                  >
+                    {item.rationaleId}
+                  </p>
+
+                  <div
+                    className={
+                      idx === 0
+                        ? "mt-3 rounded-2xl bg-white/10 p-3"
+                        : "mt-3 rounded-2xl bg-[var(--color-surface-mist)]/70 p-3"
+                    }
+                  >
+                    <p
+                      className={
+                        idx === 0
+                          ? "flex items-center gap-1.5 text-[11px] font-semibold text-white/85"
+                          : "flex items-center gap-1.5 text-[11px] font-semibold text-[var(--color-secondary)]"
+                      }
+                    >
+                        <Suitcase className="h-3.5 w-3.5" aria-hidden="true" />
+                        Contoh lowongan
+                    </p>
+                    <p
+                      className={
+                        idx === 0
+                          ? "mt-1 text-[11px] leading-relaxed text-white/75"
+                          : "mt-1 text-[11px] leading-relaxed text-[var(--color-secondary)]"
+                      }
+                    >
+                      {item.sampleJobSummary}
+                    </p>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {item.matchedFacts.map((fact) => (
+                      <span
+                        key={fact}
+                        className={
+                          idx === 0
+                            ? "rounded-full bg-white/12 px-2.5 py-0.5 text-[11px] text-white"
+                            : "rounded-full bg-[var(--color-surface-mist)] px-2.5 py-0.5 text-[11px] text-[var(--color-on-surface)]"
+                        }
+                      >
+                        {fact}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  isDisabled={busyId !== null}
+                  onPress={() => handleStartFromSuggestion(item)}
+                  className={
+                    idx === 0
+                      ? "mt-5 min-h-[44px] w-full rounded-full border-white/35 bg-white/10 text-xs font-medium text-white"
+                      : "mt-5 min-h-[44px] w-full rounded-full border-[var(--color-border)] bg-[var(--color-surface)] text-xs font-medium text-[var(--color-on-surface)]"
+                  }
+                >
+                  {busyId === item.id ? "Menyiapkan Sesi..." : "Latih Posisi Ini"}
+                </Button>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

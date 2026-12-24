@@ -1,6 +1,6 @@
 # SRS AUTH — Frontend
 **Modul:** Akun dan Privasi (`AUTH`) · **Feature PRD:** F-AUTH-01—08 · **Versi:** 1.0
-**Implementation Status:** Pending
+**Implementation Status:** Pending — Stub BE
 **SRS BE terkait:** `docs/srs/be/SRS_AUTH_BE.md`
 **Sumber kebenaran:** `01_PRD.md` §3.1, `00_PROJECT_CONTEXT.md` §14, `00_CODEBASE.md` §7–8, `UNIVERSAL_DESIGN_PLAYBOOK.md` §7.5
 
@@ -42,7 +42,7 @@ Pengguna buka /login atau /register
 
 ## 3. Functional Requirements
 
-### FR-AUTH-FE-001: Halaman Masuk (`/login`) (Status: Pending)
+### FR-AUTH-FE-001: Halaman Masuk (`/login`) (Status: Pending — Stub BE)
 - **Feature:** F-AUTH-01, F-AUTH-02, F-AUTH-06
 - **Memakai API:** `API-AUTH-002` (`POST /api/auth/login`), `API-AUTH-003` (`POST /api/auth/demo`), `API-AUTH-007` (`GET /api/auth/google`)
 - **Komponen UI Library:** `Card`, `Form`, `TextField`, `Label`, `Input`, `InputGroup`, `FieldError`, `Button`, `Alert`, `Separator`, `Link`, `Spinner`.
@@ -57,7 +57,7 @@ Pengguna buka /login atau /register
 - **Aksesibilitas:** Wordmark/logo di atas form (`object-contain`), tombol toggle show/hide password di `InputGroup` memiliki `aria-label="Tampilkan kata sandi"` / `"Sembunyikan kata sandi"`, target sentuh tombol ≥ 44 px.
 - **Acceptance:** `AC-AUTH-FE-001` — Login valid masuk ke `/home`; error 401/429 tampil ramah; tombol tidak double-submit.
 
-### FR-AUTH-FE-002: Halaman Daftar & Persetujuan Privasi (`/register`) (Status: Pending)
+### FR-AUTH-FE-002: Halaman Daftar & Persetujuan Privasi (`/register`) (Status: Pending — Stub BE)
 - **Feature:** F-AUTH-01, F-AUTH-03
 - **Memakai API:** `API-AUTH-001` (`POST /api/auth/register`)
 - **Komponen UI Library:** `Card`, `Form`, `TextField`, `Label`, `Input`, `InputGroup`, `Checkbox`, `FieldError`, `Button`, `Alert`, `Link`.
@@ -67,7 +67,7 @@ Pengguna buka /login atau /register
 - **Aksesibilitas:** `aria-describedby` mengarah ke helper aturan password dan `FieldError`.
 - **Acceptance:** `AC-AUTH-FE-002` — Pendaftaran tanpa centang privasi ditolak di client; error email duplikat (`409`) tampil jelas di field email.
 
-### FR-AUTH-FE-003: Auth Guard & Modal Persetujuan Tertunda (Status: Pending)
+### FR-AUTH-FE-003: Auth Guard & Modal Persetujuan Tertunda (Status: Pending — Stub BE)
 - **Feature:** F-AUTH-03, F-AUTH-04
 - **Memakai API:** `API-AUTH-005` (`GET /api/auth/me`), `API-AUTH-006` (`POST /api/auth/consent`), `API-AUTH-004` (`POST /api/auth/logout`)
 - **Komponen UI Library:** `Modal`, `Button`, `Checkbox`, `Skeleton`, `Alert`.

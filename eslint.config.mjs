@@ -13,6 +13,8 @@ export default defineConfig([
       "drizzle/**",
       "next-env.d.ts",
       "tes-api/**",
+      "ui-libbrary/**",
+      "design-refference/**",
     ],
   },
 ]);
