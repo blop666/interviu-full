@@ -3296,4 +3296,48 @@ Tidak ada perubahan rute. Rute terdampak: `/home`.
 ### 7. Known Issues / Next Step
 1. Entri berikutnya: **FE-EXEC-056**.
 
+---
+
+## FE-EXEC-056 (25 Des 2026) - Perbaikan Target Klik Checkbox Kebijakan Privasi pada Registrasi & Modal Consent
+
+### 1. Ringkasan
+Memperbaiki isu interaktivitas di mana pengguna tidak dapat mencentang persetujuan kebijakan privasi di halaman registrasi akun (`/register`):
+1. **Perbaikan Struktur Anatomi HeroUI Checkbox (`app/(public)/register/page.tsx` & `components/auth/ConsentModal.tsx`)**:
+   - Sebelumnya, `<Checkbox.Control>` (kotak visual checkmark) diletakkan di luar `<Checkbox.Content>` sebagai sibling.
+   - Karena `<Checkbox.Content>` me-render `CheckboxButton` (label interaktif React Aria), meletakkan `<Checkbox.Control>` di luar membuat klik pada kotak persegi checkmark tidak pernah memicu event toggle selection.
+   - Memindahkan `<Checkbox.Control>` ke dalam `<Checkbox.Content>`, sehingga seluruh kotak checkbox dan teks label menjadi satu kesatuan area klik interaktif.
+2. **Pencegahan Konflik Event Tautan Privasi**:
+   - Link `Kebijakan Privasi & Pemakaian AI` di dalam label kini memiliki `target="_blank" rel="noopener noreferrer"` dan `onClick={(e) => e.stopPropagation()}` agar membuka halaman privasi di tab baru tanpa mengganggu atau membatalkan status centang checkbox.
+3. **Peningkatan Area Sentuh (Hit Target)**:
+   - Menambahkan event klik fallback pada container wrapper berlatar mist agar klik di area padding sekitar checkbox juga secara intuitif mencentang persetujuan privasi.
+
+### 2. Keputusan dan Alasan
+| Keputusan | Alasan | Alternatif yang dipertimbangkan |
+|---|---|---|
+| Memindahkan `Checkbox.Control` ke dalam `Checkbox.Content` | Mengikuti kontrak anatomi resmi HeroUI & React Aria (`Checkbox.Content` membungkus `Control` + label) | Mengganti komponen dengan raw input HTML (merusak konsistensi tema desain HeroUI) |
+| Menambahkan `stopPropagation` pada link `/privacy` | Membuka kebijakan privasi tanpa memicu toggle input checkbox | Membiarkan link di dalam label (menimbulkan klik ganda atau aksi konflik) |
+| Menerapkan perbaikan yang sama pada `ConsentModal.tsx` | Mencegah bug yang sama terulang saat modal consent dimunculkan kembali untuk pengguna | Hanya memperbaiki halaman register |
+
+### 3. Routing
+Tidak ada perubahan rute. Rute terdampak: `/register` dan modal consent autentikasi.
+
+### 4. Files Changed
+- `app/(public)/register/page.tsx` (DIUBAH) - Penataan ulang hierarki `Checkbox.Control` di dalam `Checkbox.Content`, penambahan `stopPropagation` pada tautan, dan area klik kontainer yang responsif.
+- `components/auth/ConsentModal.tsx` (DIUBAH) - Penataan ulang hierarki `Checkbox.Control` di dalam `Checkbox.Content`.
+
+### 5. Acceptance Evidence
+- Klik pada kotak persegi checkbox kini langsung menyalakan tanda centang (toggle state `consentAccepted = true`).
+- Klik pada teks kalimat "Saya menyetujui Kebijakan Privasi..." juga mengaktifkan/menonaktifkan centang.
+- Klik pada tautan "Kebijakan Privasi & Pemakaian AI" membuka halaman `/privacy` di tab baru tanpa bentrok.
+- Tombol "Daftar & Mulai" dapat diklik setelah persetujuan dicentang dan form lolos validasi.
+
+### 6. Verification
+- `npm run typecheck` (`tsc --noEmit`) -> 0 error.
+- `npm run lint` (`eslint .`) -> 0 error, 0 warning.
+- `npm run test` (`vitest run`) -> 34 test files passed (274 tests passed).
+
+### 7. Known Issues / Next Step
+1. Entri berikutnya: **FE-EXEC-057**.
+
+
 

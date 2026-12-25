@@ -128,21 +128,31 @@ export default function RegisterPage() {
           </InputGroup>
         </TextField>
 
-        <div className="rounded-xl bg-[var(--color-surface-mist)]/60 p-3">
+        <div
+          onClick={(e) => {
+            if ((e.target as HTMLElement)?.closest("a")) return;
+            if ((e.target as HTMLElement)?.closest("[data-slot='checkbox-content']")) return;
+            setConsentAccepted((prev) => !prev);
+          }}
+          className="rounded-xl bg-[var(--color-surface-mist)]/60 p-3 cursor-pointer select-none"
+        >
           <Checkbox
             isSelected={consentAccepted}
             onChange={setConsentAccepted}
-            className="flex items-start gap-2.5"
+            className="flex items-start gap-2.5 cursor-pointer"
           >
-            <Checkbox.Control className="mt-0.5">
-              <Checkbox.Indicator />
-            </Checkbox.Control>
-            <Checkbox.Content>
+            <Checkbox.Content className="flex items-start gap-2.5 cursor-pointer">
+              <Checkbox.Control className="mt-0.5 shrink-0">
+                <Checkbox.Indicator />
+              </Checkbox.Control>
               <span className="text-xs leading-relaxed text-[var(--color-on-surface)]">
                 Saya menyetujui{" "}
                 <Link
                   href="/privacy"
-                  className="font-medium text-[var(--color-primary)] underline"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="font-medium text-[var(--color-primary)] underline hover:text-[var(--color-primary-hover)]"
                 >
                   Kebijakan Privasi & Pemakaian AI
                 </Link>

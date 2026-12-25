@@ -67,12 +67,12 @@ export function ConsentModal({ isOpen }: { isOpen: boolean }) {
               <Checkbox
                 isSelected={accepted}
                 onChange={setAccepted}
-                className="mt-2 flex items-start gap-2.5"
+                className="mt-2 flex items-start gap-2.5 cursor-pointer"
               >
-                <Checkbox.Control className="mt-0.5">
-                  <Checkbox.Indicator />
-                </Checkbox.Control>
-                <Checkbox.Content>
+                <Checkbox.Content className="flex items-start gap-2.5 cursor-pointer">
+                  <Checkbox.Control className="mt-0.5 shrink-0">
+                    <Checkbox.Indicator />
+                  </Checkbox.Control>
                   <span className="text-sm text-[var(--color-on-surface)]">
                     Saya menyetujui kebijakan privasi dan pemakaian AI InterviU.
                   </span>
