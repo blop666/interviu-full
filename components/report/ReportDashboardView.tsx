@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Accordion, Skeleton } from "@heroui/react";
+import { Accordion, Button, Skeleton } from "@heroui/react";
 import {
   ArrowLeft,
   BookmarkBook,
@@ -12,6 +12,7 @@ import {
   Language,
   Microphone,
   Play,
+  Refresh,
   ShieldCheck,
   Sparks,
   WarningTriangle,
@@ -122,8 +123,31 @@ function SkillItem({ label, value }: { label: string; value: number }) {
 
 /* ─── Main component ─────────────────────────────────────────── */
 export function ReportDashboardView({ sessionId }: { sessionId: string }) {
-  const { data: report, isLoading } = useSessionReport(sessionId);
+  const { data: report, isLoading, isError, refetch } = useSessionReport(sessionId);
   const [checkedSteps, setCheckedSteps] = useState<string[]>([]);
+
+  /* ── State galat memuat laporan ── */
+  if (isError && !report) {
+    return (
+      <div className="card-flat space-y-4 p-6 text-center">
+        <div className="mx-auto inline-flex size-12 items-center justify-center rounded-full bg-amber-50 text-amber-600">
+          <WarningTriangle className="h-6 w-6" />
+        </div>
+        <h2 className="card-title-sans text-base">Gagal Memuat Laporan Penilaian</h2>
+        <p className="mx-auto max-w-md text-xs text-[var(--color-secondary)]">
+          Layanan penilaian sedang sibuk atau mengalami kendala koneksi sementara. Silakan coba muat ulang laporan.
+        </p>
+        <Button
+          type="button"
+          onPress={() => refetch()}
+          className="rounded-full bg-[var(--color-primary)] px-5 py-2 text-xs font-semibold text-white hover:bg-[var(--color-primary-hover)]"
+        >
+          <Refresh className="mr-1.5 h-3.5 w-3.5" />
+          Coba Lagi
+        </Button>
+      </div>
+    );
+  }
 
   /* ── Loading skeleton ── */
   if (isLoading || !report) {
@@ -608,7 +632,7 @@ export function ReportDashboardView({ sessionId }: { sessionId: string }) {
                       <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--color-secondary)]">
                         Pertanyaan
                       </p>
-                      <p className={cn("mt-1 text-xs leading-relaxed text-[var(--color-on-surface)]", isJp && "font-jp")}>
+                      <p className={cn("mt-1 text-sm sm:text-base font-medium leading-relaxed text-[var(--color-on-surface)]", isJp && "font-jp")}>
                         {turn.questionText}
                       </p>
                     </div>

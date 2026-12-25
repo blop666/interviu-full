@@ -44,7 +44,7 @@ export function EvaluationSplitPanel({
     );
   }
 
-  if (evaluation?.status === "failed") {
+  if (evaluation?.status === "failed" || (!preloaded && query.isError)) {
     return (
       <Card className="rounded-[28px] border border-red-200 bg-red-50/70 p-5">
         <div className="flex items-start gap-2 text-sm text-red-800">
@@ -54,12 +54,18 @@ export function EvaluationSplitPanel({
         <Button
           type="button"
           variant="outline"
-          isDisabled={retryEval.isPending}
-          onPress={() => retryEval.mutate()}
+          isDisabled={retryEval.isPending || query.isFetching}
+          onPress={() => {
+            if (query.isError) {
+              void query.refetch();
+            } else {
+              retryEval.mutate();
+            }
+          }}
           className="mt-3 min-h-[40px] rounded-full border-red-300 bg-white text-xs font-medium text-red-800"
         >
           <Refresh className="h-3.5 w-3.5" />
-          {retryEval.isPending ? "Memproses Ulang..." : "Coba Nilai Ulang"}
+          {retryEval.isPending || query.isFetching ? "Memproses Ulang..." : "Coba Nilai Ulang"}
         </Button>
       </Card>
     );

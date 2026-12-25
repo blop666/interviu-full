@@ -3202,3 +3202,55 @@ Tidak mengubah kontrak API backend maupun bentuk DTO.
 
 ### 10. Known Issues / Next Step
 1. Entri berikutnya: **FE-EXEC-054**.
+
+---
+
+## FE-EXEC-054 (25 Des 2026) - Perlindungan GC Audio TTS, Peningkatan Keterbacaan Teks Pertanyaan, dan Penanganan Galat UI Penilaian
+
+### 1. Ringkasan
+Menyelesaikan 4 keluhan ruang wawancara di sisi antarmuka pengguna (FE):
+1. **Keluhan #9**: Pembacaan TTS pertanyaan kadang terpotong / hanya terbaca separuh (50/50).
+2. **Keluhan #8**: Ukuran font teks pertanyaan terlalu kecil dan sulit dibaca di panggung / panel obrolan.
+3. **Keluhan #10**: Penanganan error saat memuat penilaian atau laporan sesi (tidak menampilkan skeleton abadi dan menyediakan tombol coba lagi).
+
+### 2. Keputusan dan Alasan
+| Keputusan | Alasan | Alternatif yang dipertimbangkan |
+|---|---|---|
+| Menyimpan instance `HTMLAudioElement` dan `SpeechSynthesisUtterance` di set modul global (`activeAudioSet` & `activeUtteranceSet`) | Mengatasi bug Garbage Collector di Chromium/Safari di mana audio lokal di-GC di tengah pemutaran karena closure promise tidak mempertahankan referensi kuat | Membiarkan variabel lokal (audio terus terpotong acak 50% kasus) |
+| Menambahkan fungsi `stopAllActiveAudio()` dan interval `speechSynthesis.resume()` | Menghentikan audio lama sebelum audio baru berbunyi dan mencegah Chromium menjeda utterance panjang secara sepihak | Membiarkan dua audio tumpang tindih |
+| Memperbesar font pertanyaan di `RoomChatPanel.tsx` menjadi `text-base sm:text-[17px] font-medium` dan memperlebar panel ke `min(420px, 100vw-2rem)` | Pertanyaan wawancara adalah fokus utama user dalam menyusun jawaban; font lama (`text-sm` 14px) pada kolom 360px sempit membuat mata lelah | Memasang banner subtitle di tengah panggung (melanggar aturan DESIGN.md § "panggung wajib tetap kosong dari teks UI") |
+| Memperbesar font pertanyaan di accordion laporan (`ReportDashboardView.tsx`) dari `text-xs` ke `text-sm sm:text-base` | Di halaman laporan, pertanyaan harus terbaca jelas saat meninjau hasil evaluasi dan koreksi | Membiarkan `text-xs` (12px) |
+| Menambahkan tampilan `isError` dengan tombol "Coba Lagi" di `ReportDashboardView.tsx` dan `EvaluationSplitPanel.tsx` | Sesuai `SRS_REP_FE.md` § 96, kegagalan jaringan atau penyedia tidak boleh menyisakan skeleton berkedip tanpa batas | Membiarkan return `null` atau skeleton abadi |
+
+### 3. Routing
+Tidak ada penambahan rute FE. Rute terdampak:
+- `/room/[sessionId]`
+- `/report/[sessionId]`
+
+### 4. Files Changed
+- `hooks/use-speech.ts` (DIUBAH) - Penambahan `activeAudioSet`, `activeUtteranceSet`, `stopAllActiveAudio()`, pembersihan listener dan URL blob yang aman, serta pemulihan resume Chromium.
+- `components/interview/RoomChatPanel.tsx` (DIUBAH) - Lebar panel diperlebar ke `min(420px)` / `sm:min(460px)`; ukuran teks pertanyaan dinaikkan ke `text-base sm:text-[17px] font-medium`; judul dinaikkan ke `text-xs font-semibold`.
+- `components/report/ReportDashboardView.tsx` (DIUBAH) - Penambahan penanganan `isError` dengan tombol coba lagi; ukuran teks pertanyaan dinaikkan ke `text-sm sm:text-base font-medium`.
+- `components/eval/EvaluationSplitPanel.tsx` (DIUBAH) - Penanganan `query.isError` dengan tombol "Coba Nilai Ulang" / "Coba Lagi" untuk refetch query.
+
+### 5. UI Library yang Dipakai
+- Komponen dan token desain yang sudah ada: HeroUI (`Button`, `Card`, `Accordion`, `Skeleton`), `iconoir-react` (`Refresh`, `WarningTriangle`, `Xmark`).
+- Tidak ada dependensi baru.
+
+### 6. Acceptance Evidence
+- TTS memutar seluruh kalimat pertanyaan sampai tuntas tanpa terpotong di tengah jalan.
+- Teks pertanyaan di ruang obrolan berukuran 16-17px dengan kontras tinggi dan mudah dibaca tanpa menyipitkan mata.
+- Kegagalan jaringan pada laporan memunculkan kartu status ramah pengguna lengkap dengan tombol Coba Lagi yang memicu refetch.
+
+### 7. Verification
+- `npm run typecheck` (`tsc --noEmit`) -> 0 error.
+- `npm run lint` (`eslint .`) -> 0 error, 0 warning.
+- `npm run test` (`vitest run`) -> 33 test files passed (271 tests passed).
+- `npm run speech:smoke` -> 6/6 lulus.
+
+### 8. Dampak ke Sisi Lain (kontrak/wiring)
+Tidak mengubah kontrak API backend maupun bentuk DTO.
+
+### 9. Known Issues / Next Step
+1. Entri berikutnya: **FE-EXEC-055**.
+

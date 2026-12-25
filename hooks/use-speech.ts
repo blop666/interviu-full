@@ -61,6 +61,32 @@ export function usePlayTts() {
   });
 }
 
+/** Set referensi global untuk mencegah Garbage Collection memotong pemutaran audio di Chromium/Safari. */
+const activeAudioSet = new Set<HTMLAudioElement>();
+const activeUtteranceSet = new Set<SpeechSynthesisUtterance>();
+
+function stopAllActiveAudio() {
+  for (const audio of activeAudioSet) {
+    try {
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+    } catch {
+      // ignore
+    }
+  }
+  activeAudioSet.clear();
+
+  if (typeof window !== "undefined" && "speechSynthesis" in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // ignore
+    }
+  }
+  activeUtteranceSet.clear();
+}
+
 /**
  * Memutar teks sebagai suara dan resolve ketika suara selesai.
  * Stub BE → fallback `SpeechSynthesis` browser.
@@ -78,22 +104,48 @@ export function useTtsSpeaker() {
 
   const speak = useCallback(
     async (text: string, targetLang: TargetLang, purpose: TtsRequest["purpose"]) => {
+      stopAllActiveAudio();
+
       try {
         const blob = await requestRef.current({ text, targetLang, purpose });
         if (blob) {
           const url = URL.createObjectURL(blob);
           await new Promise<void>((resolve) => {
-            const audio = new Audio(url);
-            const done = () => {
+            const audio = new Audio();
+            activeAudioSet.add(audio);
+
+            let settled = false;
+            const finish = () => {
+              if (settled) return;
+              settled = true;
+              activeAudioSet.delete(audio);
               setIsPlaying(false);
+              try {
+                audio.removeEventListener("ended", finish);
+                audio.removeEventListener("error", finish);
+              } catch {
+                // ignore
+              }
+              URL.revokeObjectURL(url);
               resolve();
             };
-            audio.onplay = () => setIsPlaying(true);
-            audio.onended = done;
-            audio.onerror = done;
-            void audio.play().catch(done);
+
+            audio.preload = "auto";
+            audio.src = url;
+            audio.addEventListener("ended", finish);
+            audio.addEventListener("error", finish);
+            audio.addEventListener("pause", () => {
+              if (audio.ended || audio.currentTime === 0) finish();
+            });
+
+            setIsPlaying(true);
+            const playPromise = audio.play();
+            if (playPromise !== undefined) {
+              playPromise.catch(() => {
+                finish();
+              });
+            }
           });
-          URL.revokeObjectURL(url);
           return;
         }
       } catch {
@@ -103,16 +155,38 @@ export function useTtsSpeaker() {
       if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
       await new Promise<void>((resolve) => {
         const utter = new SpeechSynthesisUtterance(text);
+        activeUtteranceSet.add(utter);
         utter.lang = targetLang;
-        utter.onstart = () => setIsPlaying(true);
-        const done = () => {
+
+        let settled = false;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          activeUtteranceSet.delete(utter);
           setIsPlaying(false);
           resolve();
         };
-        utter.onend = done;
-        utter.onerror = done;
-        window.speechSynthesis.cancel();
-        window.speechSynthesis.speak(utter);
+
+        utter.onstart = () => setIsPlaying(true);
+        utter.onend = finish;
+        utter.onerror = finish;
+
+        // Bug Chromium: speechSynthesis bisa terhenti tanpa onend bila teks panjang.
+        const resumeInterval = setInterval(() => {
+          if (!settled && window.speechSynthesis.speaking) {
+            window.speechSynthesis.resume();
+          } else {
+            clearInterval(resumeInterval);
+          }
+        }, 3000);
+
+        try {
+          window.speechSynthesis.cancel();
+          window.speechSynthesis.speak(utter);
+        } catch {
+          clearInterval(resumeInterval);
+          finish();
+        }
       });
     },
     [],

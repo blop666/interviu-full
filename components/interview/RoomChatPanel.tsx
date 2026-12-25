@@ -53,9 +53,9 @@ export function RoomChatPanel({
   const isBusy = textPending || isAdvancing;
 
   return (
-    <div className="card-flat flex w-[min(360px,calc(100vw-2rem))] flex-col gap-3 p-4">
+    <div className="card-flat flex w-[min(420px,calc(100vw-2rem))] sm:w-[min(460px,calc(100vw-2rem))] flex-col gap-3.5 p-4 sm:p-5">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-serif-display text-sm text-[var(--color-on-surface)]">
+        <span className="font-serif-display text-base text-[var(--color-on-surface)]">
           Obrolan
         </span>
         <button
@@ -70,21 +70,24 @@ export function RoomChatPanel({
 
       {/* Pertanyaan */}
       <section>
-        <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
           Pertanyaan
         </h3>
-        <div className="mt-1.5 rounded-[14px] bg-[var(--color-surface-mist)] px-3 py-2">
-          <p className="text-[11px] text-[var(--color-secondary)]">
+        <div className="mt-2 rounded-[16px] bg-[var(--color-surface-mist)] p-3.5 sm:p-4">
+          <p className="text-xs font-medium text-[var(--color-secondary)]">
             {topicTitle}
           </p>
           <p
             aria-live="polite"
-            className={cn("mt-1 text-sm leading-relaxed", isJp && "font-jp")}
+            className={cn(
+              "mt-1.5 text-base sm:text-[17px] font-medium leading-relaxed text-[var(--color-on-surface)]",
+              isJp && "font-jp",
+            )}
           >
             {question}
           </p>
         </div>
-        <div className="mt-1.5 flex justify-end">
+        <div className="mt-2 flex justify-end">
           <TtsPlayButton
             text={question}
             targetLang={targetLang}
@@ -98,12 +101,12 @@ export function RoomChatPanel({
 
       {/* Jawaban kita */}
       <section>
-        <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
           Jawaban kita
         </h3>
         {answer ? (
           <div>
-            <p className="mt-1.5 rounded-[14px] bg-[var(--color-surface-tint)] px-3 py-2 text-sm leading-relaxed text-[var(--color-on-surface)]">
+            <p className="mt-2 rounded-[16px] bg-[var(--color-surface-tint)] p-3.5 sm:p-4 text-sm sm:text-[15px] leading-relaxed text-[var(--color-on-surface)]">
               {answer}
             </p>
             {isAdvancing && (
@@ -159,7 +162,7 @@ export function RoomChatPanel({
 
       {/* Pengucapan */}
       <section>
-        <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
           Pengucapan
         </h3>
         {pronunciation.length > 0 ? (
