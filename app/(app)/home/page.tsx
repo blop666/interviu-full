@@ -7,7 +7,7 @@ import { Compass, Refresh } from "iconoir-react";
 import { useMe } from "@/hooks/use-auth";
 import { useHomeSummary } from "@/hooks/use-home";
 import { useLanguageNotes } from "@/hooks/use-language-notes";
-import { buildStubStudyDays } from "@/lib/study-streak";
+import { buildEmptyStudyDays, type StudyDay } from "@/lib/study-streak";
 import { ActiveSessionBanner } from "@/components/home/ActiveSessionBanner";
 import { QuotaSummaryCard } from "@/components/home/QuotaSummaryCard";
 import { ScoreTrendPanel } from "@/components/home/ScoreTrendPanel";
@@ -34,7 +34,45 @@ export default function HomePage() {
     summary?.scoreTrend.length === 0 &&
     summary?.quota.sessionsUsed === 0;
 
-  const studyDays = useMemo(() => buildStubStudyDays(), []);
+  const rawStudyDays = summary?.studyDays;
+
+  const studyDays = useMemo(() => {
+    const baseDays =
+      rawStudyDays && rawStudyDays.length > 0
+        ? rawStudyDays
+        : buildEmptyStudyDays();
+
+    if (typeof window === "undefined" || !userId) return baseDays;
+
+    try {
+      const todayKey = baseDays[baseDays.length - 1]?.date;
+      if (!todayKey) return baseDays;
+      const extra =
+        Number(
+          localStorage.getItem(`interviu_extra_minutes_${userId}_${todayKey}`) ?? "0",
+        ) || 0;
+      if (extra <= 0) return baseDays;
+
+      return baseDays.map((d, i) =>
+        i === baseDays.length - 1
+          ? { ...d, minutes: Math.min(600, d.minutes + extra) }
+          : d,
+      );
+    } catch {
+      return baseDays;
+    }
+  }, [rawStudyDays, userId]);
+
+  const handleLogLesson = (day: StudyDay) => {
+    if (typeof window === "undefined" || !userId) return;
+    try {
+      const key = `interviu_extra_minutes_${userId}_${day.date}`;
+      const prev = Number(localStorage.getItem(key) ?? "0") || 0;
+      localStorage.setItem(key, String(prev + 15));
+    } catch {
+      // ignore
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -102,6 +140,7 @@ export default function HomePage() {
                 days={studyDays}
                 greetingTitle={`Halo, ${user?.name ?? "Peserta"} 👋`}
                 greetingSubtitle="Ringkasan latihan Anda hari ini."
+                onLog={handleLogLesson}
                 className="h-full"
               />
             </div>

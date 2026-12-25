@@ -2079,4 +2079,38 @@ Menyelesaikan masalah ruang wawancara di sisi backend terkait penangkapan suara,
 1. Sisi FE diperbaiki dan dicatat di `docs/EXECUTION_LOG_FE.md` (`FE-EXEC-054`).
 2. Entri berikutnya: **EXEC-022**.
 
+---
+
+## EXEC-022 (25 Des 2026) - Agregasi Aktivitas Heatmap 26 Minggu Real-time dari Riwayat Database Sesi
+
+### Ringkasan
+Menghubungkan visualisasi heatmap konsistensi latihan dan streak di Beranda dengan data aktivitas riil pengguna di database Supabase:
+1. **Model DTO & Ekstensi API Home Summary (`types/home.ts`, `lib/home/summary.ts`)**:
+   - `HomeSummaryDTO` diperkaya dengan field aditif `studyDays?: HomeStudyDayDTO[]` (panjang 182 hari / 26 minggu).
+   - Menambahkan query ringan di `buildHomeSummary` (`lib/home/summary.ts`) untuk mengambil sesi-sesi pengguna dalam rentang 190 hari terakhir (`userId = user.id`, `createdAt >= sinceDate`).
+2. **Kalkulasi & Estimasi Menit Latihan Berbasis Sesi Riil (`lib/study-streak.ts`)**:
+   - Menambahkan fungsi `calculateStudyDays()` dan `estimateSessionMinutes()`:
+     - Sesi selesai (`completed`): diestimasi sesuai durasi aktivitas asli atau 20 menit per sesi (6 giliran).
+     - Sesi parsial (`partial`) / `in_progress`: diestimasi 3 menit per pertanyaan yang telah dijawab.
+     - Sesi draf (`draft`): 0 menit.
+   - Sesi diakumulasikan ke dalam bucket tanggal kalender WIB (`getWibDateKey`) 182 hari secara presisi (seperti pola kontribusi GitHub).
+3. **Uji Unit Lengkap (`tests/study-streak.test.ts`)**:
+   - 3 test cases: pembuatan 182 hari unik berakhir hari ini WIB, estimasi durasi sesi berdasarkan status/turn, dan agregasi multi-sesi deterministik.
+
+### Files Changed
+- `types/home.ts` (DIUBAH) - Penambahan tipe `HomeStudyDayDTO` dan field opsional `studyDays` pada `HomeSummaryDTO`.
+- `lib/study-streak.ts` (DIUBAH) - Penambahan fungsi `buildEmptyStudyDays`, `estimateSessionMinutes`, dan `calculateStudyDays`.
+- `lib/home/summary.ts` (DIUBAH) - Query sesi 190 hari terakhir dan pengembalian `studyDays` riil pada `buildHomeSummary`.
+- `tests/study-streak.test.ts` (BARU) - Test suite unit untuk estimasi dan agregasi hari latihan.
+
+### Verification
+- `npm run test` -> 34 test files passed (274 tests passed).
+- `npm run typecheck` -> lulus (0 error).
+- `npm run lint` -> lulus (0 error, 0 warning).
+
+### Known Issues / Next Step
+1. Sisi FE diperbarui untuk merender `studyDays` riil dari summary query di `docs/EXECUTION_LOG_FE.md` (`FE-EXEC-055`).
+2. Entri berikutnya: **EXEC-023**.
+
+
 

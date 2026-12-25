@@ -40,11 +40,19 @@ export type HomeQuotaDTO = {
   speechSecondsLimit: number;
 };
 
+/** Satu hari riwayat aktivitas latihan (F-HOME-01). */
+export type HomeStudyDayDTO = {
+  date: string;
+  minutes: number;
+};
+
 export type HomeSummaryDTO = {
   activeSession: HomeActiveSessionDTO | null;
   scoreTrend: HomeScoreTrendItemDTO[];
   topLanguageNotesCount: number;
   quota: HomeQuotaDTO;
+  /** Riwayat aktivitas 26 minggu (182 hari) terakhir untuk heatmap konsistensi. */
+  studyDays?: HomeStudyDayDTO[];
 };
 
 /**

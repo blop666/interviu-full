@@ -3254,3 +3254,46 @@ Tidak mengubah kontrak API backend maupun bentuk DTO.
 ### 9. Known Issues / Next Step
 1. Entri berikutnya: **FE-EXEC-055**.
 
+---
+
+## FE-EXEC-055 (25 Des 2026) - Sinkronisasi Heatmap 26 Minggu & Streak dengan Aktivitas Nyata Pengguna
+
+### 1. Ringkasan
+Menghubungkan kartu konsistensi latihan dan visualisasi heatmap 26 minggu di Beranda (`/home`) ke data riil sesi wawancara dari database, menggantikan data mock/stub terdahulu:
+1. **Penyelarasan Props & State Komponen (`components/home/StudyStreakCard.tsx`)**:
+   - Menambahkan pola sinkronisasi `prevDaysIn` vs `daysIn` saat render agar perubahan data dari query backend langsung merefleksikan perubahan warna cell heatmap, rekor hari berturut, dan persentase target mingguan tanpa cascading render.
+2. **Integrasi Data Riil di Halaman Beranda (`app/(app)/home/page.tsx`)**:
+   - Mengambil `summary.studyDays` dari `useHomeSummary` dan fallback ke `buildEmptyStudyDays()` saat data belum ada.
+   - Mengintegrasikan handler `onLog` untuk penambahan waktu latihan manual (`+ Catat 15 mnt`) dengan persistensi `localStorage` per pengguna dan tanggal hari ini.
+3. **Penyelarasan Stub Hook (`hooks/use-home.ts`)**:
+   - Menyediakan `studyDays` dari `buildStubStudyDays()` saat flag `USE_STUB_BE` aktif.
+
+### 2. Keputusan dan Alasan
+| Keputusan | Alasan | Alternatif yang dipertimbangkan |
+|---|---|---|
+| Menggunakan data agregasi sesi backend (`summary.studyDays`) untuk mengisi `StudyStreakCard` | Heatmap harus merefleksikan konsistensi nyata seperti GitHub contribution graph, bukan angka palsu (AC-HOME-FE-001) | Membiarkan data stub acak (menipu pengguna dan juri) |
+| Menambahkan persistensi manual log di `localStorage` per `userId` dan tanggal | Klik "+ Catat 15 mnt" tetap bertahan saat refresh halaman tanpa memerlukan penambahan tabel khusus di DB | Mengabaikan klik atau membiarkan reset saat refresh |
+| Menggunakan penyesuaian state render-time (`prevDaysIn !== daysIn`) di `StudyStreakCard.tsx` | Menghindari `react-hooks/set-state-in-effect` dan cascading renders sambil memastikan update query langsung ter-render | Memakai `useEffect` dengan `setState` (melanggar aturan linter) |
+
+### 3. Routing
+Tidak ada perubahan rute. Rute terdampak: `/home`.
+
+### 4. Files Changed
+- `components/home/StudyStreakCard.tsx` (DIUBAH) - Sinkronisasi state internal saat prop `daysIn` berganti dari parent.
+- `app/(app)/home/page.tsx` (DIUBAH) - Membaca `summary?.studyDays`, memoization yang aman, dan penanganan manual log.
+- `hooks/use-home.ts` (DIUBAH) - Menambahkan `studyDays` pada stub payload.
+
+### 5. Acceptance Evidence
+- Kotak heatmap 26 minggu di `/home` hanya terisi pada hari-hari di mana akun pengguna benar-benar memiliki sesi di database.
+- Hari ini dan kemarin yang memiliki sesi selesai/parsial langsung menyala dengan tingkatan warna yang sesuai (Level 1–2).
+- Rekor streak dan hari aktif menampilkan angka riil yang dihitung dari riwayat database.
+
+### 6. Verification
+- `npm run typecheck` (`tsc --noEmit`) -> 0 error.
+- `npm run lint` (`eslint .`) -> 0 error, 0 warning.
+- `npm run test` (`vitest run`) -> 34 test files passed (274 tests passed).
+
+### 7. Known Issues / Next Step
+1. Entri berikutnya: **FE-EXEC-056**.
+
+

@@ -1,11 +1,13 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import { languageNotes, reports, sessions } from "@/lib/db/schema";
 import { getUsageSummary } from "@/lib/quota/usage";
+import { calculateStudyDays } from "@/lib/study-streak";
 import type {
   HomeActiveSessionDTO,
   HomeScoreTrendItemDTO,
+  HomeStudyDayDTO,
   HomeSummaryDTO,
 } from "@/types/home";
 import type {
@@ -92,19 +94,35 @@ async function countActiveNotes(userId: string): Promise<number> {
   return rows[0]?.count ?? 0;
 }
 
+async function getStudyDays(userId: string): Promise<HomeStudyDayDTO[]> {
+  const sinceDate = new Date(Date.now() - 190 * 24 * 60 * 60 * 1000);
+  const rows = await db
+    .select({
+      status: sessions.status,
+      currentTurn: sessions.currentTurn,
+      createdAt: sessions.createdAt,
+      lastActivityAt: sessions.lastActivityAt,
+    })
+    .from(sessions)
+    .where(and(eq(sessions.userId, userId), gte(sessions.createdAt, sinceDate)));
+
+  return calculateStudyDays(rows);
+}
+
 /**
  * API-HOME-001 - ringkasan beranda.
  *
- * Empat query ringan berjalan paralel; tidak ada `select *` pada kolom
+ * Query ringan berjalan paralel; tidak ada `select *` pada kolom
  * JSONB besar. Semua query di-scope `user_id`.
  */
 export async function buildHomeSummary(userId: string): Promise<HomeSummaryDTO> {
-  const [activeSession, scoreTrend, topLanguageNotesCount, usage] =
+  const [activeSession, scoreTrend, topLanguageNotesCount, usage, studyDays] =
     await Promise.all([
       getActiveSession(userId),
       getScoreTrend(userId),
       countActiveNotes(userId),
       getUsageSummary(userId),
+      getStudyDays(userId),
     ]);
 
   return {
@@ -120,5 +138,6 @@ export async function buildHomeSummary(userId: string): Promise<HomeSummaryDTO> 
       speechSecondsUsed: usage.speechSecondsUsed,
       speechSecondsLimit: usage.speechSecondsLimit,
     },
+    studyDays,
   };
 }

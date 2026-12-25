@@ -4,6 +4,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { apiRequest, USE_STUB_BE } from "@/lib/api-client";
 import { listStubSessions, removeStubSession } from "@/lib/demo/stub-sessions";
 import { queryKeys } from "@/lib/query-keys";
+import { buildStubStudyDays } from "@/lib/study-streak";
 import type { PaginatedList } from "@/types/api";
 import type { HomeSummaryDTO, SessionListItemDTO } from "@/types/home";
 
@@ -43,6 +44,7 @@ export function useHomeSummary(userId: string) {
             speechSecondsUsed: 120,
             speechSecondsLimit: 900,
           },
+          studyDays: buildStubStudyDays(),
         } satisfies HomeSummaryDTO;
       }
       return apiRequest<HomeSummaryDTO>("/api/home/summary");

@@ -178,6 +178,13 @@ export function StudyStreakCard({
 }: StudyStreakCardProps) {
   const uid = useId();
   const [days, setDays] = useState<StudyDay[]>(daysIn);
+  const [prevDaysIn, setPrevDaysIn] = useState(daysIn);
+
+  if (prevDaysIn !== daysIn) {
+    setPrevDaysIn(daysIn);
+    setDays(daysIn);
+  }
+
   const [goal, setGoal] = useState(weeklyGoal);
   const [edit, setEdit] = useState(false);
   const [cursor, setCursor] = useState<number | null>(null);
