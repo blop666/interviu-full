@@ -2,6 +2,7 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "@/lib/db";
+import { env } from "@/lib/env";
 import {
   answers as answersTable,
   corrections,
@@ -399,22 +400,67 @@ export async function buildReport(params: {
         })),
     }));
 
-  const generation = await runStructuredJson({
-    component: "generate-report",
-    system: GENERATE_REPORT_SYSTEM,
-    user: buildGenerateReportUser({
-      targetLang: session.targetLang as TargetLang,
-      mode: session.mode as SessionMode,
-      isPartial,
-      turns: promptTurns,
-      contentScore: scores.contentScore,
-      languageScore: scores.languageScore,
-    }),
-    schema: reportGenerationSchema,
-    userId: params.userId,
-    sessionId: session.id,
-    isMeaningful: (data) => data.summaryId.trim().length > 0,
-  });
+  let summaryId = "";
+  let topPriorities: string[] = [];
+
+  try {
+    const generation = await runStructuredJson({
+      component: "generate-report",
+      system: GENERATE_REPORT_SYSTEM,
+      user: buildGenerateReportUser({
+        targetLang: session.targetLang as TargetLang,
+        mode: session.mode as SessionMode,
+        isPartial,
+        turns: promptTurns,
+        contentScore: scores.contentScore,
+        languageScore: scores.languageScore,
+      }),
+      schema: reportGenerationSchema,
+      userId: params.userId,
+      sessionId: session.id,
+      isMeaningful: (data) => data.summaryId.trim().length > 0,
+    });
+    summaryId = sanitizeIndonesianText(generation.summaryId);
+    topPriorities = sanitizeIndonesianArray(generation.topPriorities).slice(0, 5);
+  } catch (error) {
+    if (env.DEMO_ONLY) {
+      throw error;
+    }
+    // Fallback deterministik berbasis skor bila LLM gateway gagal/kuota habis.
+    // Skor dihitung murni di kode, sehingga laporan tetap valid dan tidak menghasilkan HTTP 502.
+    const langLabel =
+      session.targetLang === "ja-JP"
+        ? "Jepang"
+        : session.targetLang === "de-DE"
+          ? "Jerman"
+          : "Inggris";
+
+    const overall = combineScores(scores.contentScore, scores.languageScore);
+    const perfDesc =
+      overall >= 80
+        ? "sangat baik dan menunjukkan kesiapan wawancara kerja yang solid"
+        : overall >= 60
+          ? "cukup baik dengan beberapa aspek yang dapat diasah lebih mendalam"
+          : "memerlukan latihan terfokus pada penguasaan kosakata dan struktur kalimat";
+
+    summaryId = `Latihan wawancara kerja dalam bahasa ${langLabel} telah selesai dievaluasi. Performa Anda ${perfDesc}, dengan skor isi ${scores.contentScore}/100 dan kemampuan bahasa ${scores.languageScore}/100. Simak rincian per giliran untuk meninjau masukan spesifik.`;
+
+    const priorities: string[] = [];
+    if (scores.languageScore < 70) {
+      priorities.push("Perhatikan struktur kalimat dan pilihan kosakata profesional saat menyampaikan jawaban.");
+    }
+    if (scores.contentScore < 70) {
+      priorities.push("Gunakan metode STAR (Situation, Task, Action, Result) untuk menjelaskan pengalaman dengan lebih konkret.");
+    }
+    if (scores.verifiedCorrectionsCount > 0) {
+      priorities.push("Tinjau koreksi tata bahasa pada ulasan per giliran untuk menghindari pengulangan kekeliruan serupa.");
+    }
+    if (priorities.length === 0) {
+      priorities.push("Pertahankan kelancaran dan perbanyak variasi ungkapan profesional untuk pertanyaan teknis.");
+      priorities.push("Latih artikulasi dan jeda alami agar penyampaian terdengar semakin percaya diri.");
+    }
+    topPriorities = priorities.slice(0, 3);
+  }
 
   const notesUpdatedCount = await upsertLanguageNotes({
     userId: params.userId,
@@ -433,8 +479,8 @@ export async function buildReport(params: {
       contentScore: scores.contentScore,
       languageScore: scores.languageScore,
       overallScore: overallScore.toFixed(2),
-      summaryId: sanitizeIndonesianText(generation.summaryId),
-      topPriorities: sanitizeIndonesianArray(generation.topPriorities).slice(0, 5),
+      summaryId,
+      topPriorities,
       decisionTrace: {
         turnsEvaluated: scores.turnsEvaluated,
         verifiedCorrectionsCount: scores.verifiedCorrectionsCount,

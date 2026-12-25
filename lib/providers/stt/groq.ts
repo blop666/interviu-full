@@ -13,6 +13,16 @@ const GROQ_TRANSCRIPTION_URL =
 const GROQ_MODEL = "whisper-large-v3-turbo";
 const GROQ_TIMEOUT_MS = 15_000;
 
+/** Prompt pemandu Whisper untuk meningkatkan kejelasan pengenalan konteks wawancara kerja. */
+const WHISPER_PROMPTS: Record<string, string> = {
+  "en-US":
+    "Job interview response in English, discussion of work experience, projects, skills, education, and technical background.",
+  "de-DE":
+    "Vorstellungsgespräch auf Deutsch, Berufserfahrung, Projekte, Fähigkeiten und Ausbildung.",
+  "ja-JP":
+    "日本語での面接の回答、職務経験、プロジェクト、スキル、自己PR。",
+};
+
 type GroqSegment = {
   avg_logprob?: number;
   no_speech_prob?: number;
@@ -65,6 +75,10 @@ export const groqSttProvider: SpeechToTextProvider = {
     form.append("response_format", "verbose_json");
     form.append("language", STT_LANGUAGE_CODES[request.targetLang]);
     form.append("temperature", "0");
+    const guidePrompt = WHISPER_PROMPTS[request.targetLang];
+    if (guidePrompt) {
+      form.append("prompt", guidePrompt);
+    }
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), GROQ_TIMEOUT_MS);

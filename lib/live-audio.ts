@@ -1,5 +1,5 @@
-/** RMS di atas nilai ini dianggap suara manusia, bukan noise latar. */
-export const SPEECH_RMS = 0.05;
+/** RMS di atas nilai ini dianggap suara manusia, bukan noise latar (responsif terhadap suara lembut/pemula). */
+export const SPEECH_RMS = 0.025;
 /** Diam selama ini membuat segmen jawaban dipotong dan dikirim. */
 export const SILENCE_MS = 1500;
 /** Segmen lebih pendek dari ini dibuang (bukan jawaban). */

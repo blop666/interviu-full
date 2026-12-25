@@ -68,7 +68,7 @@ export async function POST(request: Request) {
 
     const cached = readTtsCache(cacheKey);
     if (cached) {
-      return new NextResponse(cached.audio as unknown as BodyInit, {
+      return new NextResponse(Buffer.from(cached.audio) as unknown as BodyInit, {
         status: 200,
         headers: buildHeaders({
           requestId,
@@ -105,7 +105,7 @@ export async function POST(request: Request) {
     });
 
     return new NextResponse(
-      result.audio as unknown as BodyInit,
+      Buffer.from(result.audio) as unknown as BodyInit,
       {
         status: 200,
         headers: buildHeaders({

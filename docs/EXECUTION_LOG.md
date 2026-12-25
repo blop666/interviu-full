@@ -2042,3 +2042,41 @@ Menjawab 4 keluhan ruang wawancara di sisi backend terkait pembuatan giliran ber
 1. Sisi FE diperbaiki dan dicatat di `docs/EXECUTION_LOG_FE.md` (`FE-EXEC-053`).
 2. Entri berikutnya: **EXEC-021**.
 
+---
+
+## EXEC-021 (25 Des 2026) - Kepekaan VAD, Panduan Domain STT Whisper, Integritas Biner TTS, dan Ketahanan Laporan Terhadap Error 502
+
+### Ringkasan
+Menyelesaikan masalah ruang wawancara di sisi backend terkait penangkapan suara, kejelasan STT bahasa Inggris, transmisi biner TTS, dan eliminasi error 502 Bad Gateway pada laporan:
+1. **Kepekaan VAD untuk Penangkapan Suara Bahasa Inggris (`lib/live-audio.ts`)**:
+   - Menurunkan nilai ambang batas aktivitas suara manusia `SPEECH_RMS` dari `0.05` menjadi `0.025`.
+   - Sebelumnya, ambang 0.05 terlalu tinggi untuk mikrofon bawaan laptop atau pengguna yang berbicara bahasa Inggris dengan nada lembut/ragu-ragu, sehingga VAD menganggap pengguna diam dan butuh waktu lama sebelum ucapan tertangkap atau segmen dibuang. Nilai 0.025 sangat responsif namun tetap kebal terhadap desis noise latar statis.
+2. **Pemandu Domain Wawancara pada STT Groq Whisper (`lib/providers/stt/groq.ts`)**:
+   - Menambahkan parameter `prompt` pada panggilan `whisper-large-v3-turbo` Groq API berdasarkan `targetLang`.
+   - Khusus `en-US`: `"Job interview response in English, discussion of work experience, projects, skills, education, and technical background."`.
+   - Panduan prompt domain ini membimbing decoding Whisper agar secara tepat mengenali istilah teknis, frasa wawancara kerja, dan aksen non-native bahasa Inggris peserta Indonesia tanpa mengarang teks.
+3. **Integritas Respon Biner TTS (`app/api/speech/tts/route.ts`)**:
+   - Membungkus respon biner audio (`result.audio` dan `cached.audio`) secara eksplisit ke dalam `Buffer.from(audio)` sebelum dimasukkan ke `NextResponse`.
+   - Mencegah inkonsistensi byte streaming pada beberapa versi runtime Node.js/Next.js ketika mentransmisikan `Uint8Array` mentah.
+4. **Ketahanan Laporan Penilaian Terhadap Error 502 Bad Gateway (`lib/report/builder.ts`)**:
+   - Di InterviU, seluruh skor dihitung secara deterministik di kode (`lib/scoring/`), dan ulasan giliran serta kartu pelafalan dirangkum dari data tersimpan. Bagian LLM pada laporan hanya menyusun teks narasi ringkasan (`summaryId`) dan daftar saran (`topPriorities`).
+   - Sebelumnya, jika penyedia LLM gateway mengalami kendala (kuota mingguan habis / rate limit 429 / provider timeout), gateway melempar `PROVIDER_UNAVAILABLE` (HTTP 502), yang menggagalkan pembuatan laporan secara menyeluruh.
+   - Ditambahkan fallback deterministik berbasis skor capaian di `lib/report/builder.ts` saat LLM gateway gagal (dan bukan mode `DEMO_ONLY`). Laporan tetap tersimpan di database dan mengembalikan HTTP 200 OK dengan skor yang valid, memastikan dashboard laporan tidak pernah crash dengan 502 Bad Gateway.
+
+### Files Changed
+- `lib/live-audio.ts` (DIUBAH) - `SPEECH_RMS` diubah dari 0.05 menjadi 0.025.
+- `lib/providers/stt/groq.ts` (DIUBAH) - Menambahkan `WHISPER_PROMPTS` per bahasa target pada form request ke Groq Whisper API.
+- `app/api/speech/tts/route.ts` (DIUBAH) - Membungkus audio biner dengan `Buffer.from` pada respon `NextResponse`.
+- `lib/report/builder.ts` (DIUBAH) - Fallback deterministik berbasis skor untuk `summaryId` dan `topPriorities` saat LLM gateway gagal, mencegah HTTP 502.
+
+### Verification
+- `npm run test` -> 33 test files passed (271 tests passed).
+- `npm run speech:smoke` -> 6/6 langkah lulus (Edge TTS en/de/ja & Groq Whisper confidence 0.891, 1051ms).
+- `npm run typecheck` -> lulus (0 error).
+- `npm run lint` -> lulus (0 error, 0 warning).
+
+### Known Issues / Next Step
+1. Sisi FE diperbaiki dan dicatat di `docs/EXECUTION_LOG_FE.md` (`FE-EXEC-054`).
+2. Entri berikutnya: **EXEC-022**.
+
+
