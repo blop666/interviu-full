@@ -1,4 +1,5 @@
 import { env, isGroqConfigured } from "@/lib/env";
+import { HttpError } from "@/lib/http";
 import {
   deriveConfidence,
   STT_LANGUAGE_CODES,
@@ -80,27 +81,69 @@ export const groqSttProvider: SpeechToTextProvider = {
       form.append("prompt", guidePrompt);
     }
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), GROQ_TIMEOUT_MS);
+    const sendRequest = async () => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), GROQ_TIMEOUT_MS);
+      try {
+        const response = await fetch(GROQ_TRANSCRIPTION_URL, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${env.GROQ_API_KEY as string}`,
+          },
+          body: form,
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          const rawError = await response.text().catch(() => "");
+          let parsedMessage = "";
+          try {
+            const errJson = JSON.parse(rawError);
+            parsedMessage = errJson?.error?.message ?? rawError;
+          } catch {
+            parsedMessage = rawError;
+          }
+
+          console.error("[interviu] Groq STT gagal:", {
+            status: response.status,
+            message: parsedMessage,
+          });
+
+          return { ok: false as const, status: response.status, message: parsedMessage };
+        }
+
+        const payload = (await response.json()) as GroqVerboseResponse;
+        return { ok: true as const, payload };
+      } finally {
+        clearTimeout(timer);
+      }
+    };
 
     try {
-      const response = await fetch(GROQ_TRANSCRIPTION_URL, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${env.GROQ_API_KEY as string}`,
-        },
-        body: form,
-        signal: controller.signal,
-      });
+      let res = await sendRequest();
 
-      if (!response.ok) {
+      // Retry 1x untuk galat sementara (429 rate limit atau 5xx server error)
+      if (!res.ok && (res.status === 429 || res.status >= 500)) {
+        await new Promise((r) => setTimeout(r, 750));
+        res = await sendRequest();
+      }
+
+      if (!res.ok) {
+        // Bedakan file media tidak valid (desah/noise) dari kegagalan server
+        if (res.status === 400 || res.message.includes("valid media file")) {
+          throw new HttpError(
+            "VALIDATION_ERROR",
+            "Suara tidak terdengar jelas, silakan ulangi jawaban Anda.",
+          );
+        }
+
         throw new SttProviderError(
           "groq",
-          `Layanan menolak permintaan (HTTP ${response.status}).`,
+          `Layanan menolak permintaan (HTTP ${res.status}): ${res.message}`,
         );
       }
 
-      const payload = (await response.json()) as GroqVerboseResponse;
+      const payload = res.payload;
       const segments = payload.segments ?? [];
       const first = segments[0];
 
@@ -119,12 +162,10 @@ export const groqSttProvider: SpeechToTextProvider = {
         provider: "groq",
       };
     } catch (error) {
-      if (error instanceof SttProviderError) throw error;
+      if (error instanceof HttpError || error instanceof SttProviderError) throw error;
       const reason =
         error instanceof Error ? error.message : "Kesalahan tidak diketahui.";
       throw new SttProviderError("groq", reason);
-    } finally {
-      clearTimeout(timer);
     }
   },
 };

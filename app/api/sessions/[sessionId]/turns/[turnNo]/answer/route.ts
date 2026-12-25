@@ -1,9 +1,13 @@
 import { after } from "next/server";
+import { eq } from "drizzle-orm";
 
 import { requireAuth } from "@/lib/auth/session";
+import { db } from "@/lib/db";
+import { sessions } from "@/lib/db/schema";
 import {
   submitAnswerSchema,
   turnNumberSchema,
+  TOTAL_TURNS,
 } from "@/lib/domain/interview";
 import { evaluateAnswer } from "@/lib/evaluation/runner";
 import { fail, handleError, newRequestId, ok, parseJsonBody } from "@/lib/http";
@@ -161,6 +165,19 @@ export async function POST(
     }
 
     const answer = inserted.answer;
+    const isLastTurn = turn.turnNumber >= TOTAL_TURNS;
+
+    if (isLastTurn) {
+      await db
+        .update(sessions)
+        .set({
+          status: "completed",
+          currentTurn: TOTAL_TURNS,
+          lastActivityAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(eq(sessions.id, sessionId));
+    }
 
     // Evaluasi + pembuatan giliran berikutnya berjalan DI LUAR jalur request
     // (BR-EVAL-007). Respons 201 terkirim lebih dulu.
@@ -169,19 +186,26 @@ export async function POST(
       // berikutnya, dan penautan hasil pengucapan ke baris jawaban.
       // Menggunakan Promise.allSettled agar kegagalan evaluasi tidak
       // menggagalkan pembuatan pertanyaan berikutnya (BR-EVAL-007).
-      const results = await Promise.allSettled([
+      const tasks: Promise<unknown>[] = [
         evaluateAnswer(answer.id),
-        advanceSession({
-          session,
-          answeredTurn: turn,
-          answerCharCount: answer.charCount,
-        }),
         linkPronunciationToAnswer({
           sessionId,
           turnNumber: turn.turnNumber,
           answerId: answer.id,
         }),
-      ]);
+      ];
+
+      if (!isLastTurn) {
+        tasks.push(
+          advanceSession({
+            session,
+            answeredTurn: turn,
+            answerCharCount: answer.charCount,
+          }),
+        );
+      }
+
+      const results = await Promise.allSettled(tasks);
 
       for (const res of results) {
         if (res.status === "rejected") {
@@ -201,10 +225,10 @@ export async function POST(
       turnNumber: turn.turnNumber,
       evaluationStatus: "pending",
       nextTurn: null,
-      // Pertanyaan berikutnya dibuat oleh pekerjaan latar, jadi FE perlu
-      // polling `GET /api/sessions/[id]/state` (BR-EVAL-007).
-      nextTurnPending: true,
-      sessionStatus: "in_progress",
+      // Pertanyaan berikutnya dibuat oleh pekerjaan latar untuk turn 1-5;
+      // Pada turn terakhir (6), sesi langsung rampung (tidak ada giliran lanjutan).
+      nextTurnPending: !isLastTurn,
+      sessionStatus: isLastTurn ? "completed" : "in_progress",
     };
 
     return ok(response, { status: 201, requestId });

@@ -26,8 +26,8 @@ export const AZURE_VOICES: Record<SpeechTargetLang, string> = {
  * tidak terdengar robot (BR-SPCH-002).
  */
 export const INTERVIEWER_PROSODY = {
-  rate: "-10%",
-  pitch: "-2%",
+  rate: "+2%",
+  pitch: "0%",
 } as const;
 
 export function escapeSsmlText(text: string): string {

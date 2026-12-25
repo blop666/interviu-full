@@ -65,6 +65,27 @@ export function usePlayTts() {
 const activeAudioSet = new Set<HTMLAudioElement>();
 const activeUtteranceSet = new Set<SpeechSynthesisUtterance>();
 
+/** Buka izin audio di browser (autoplay unlock) saat tombol ditekan oleh gestur pengguna. */
+export function unlockAudioContext() {
+  if (typeof window === "undefined") return;
+  try {
+    const AudioCtx =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (AudioCtx) {
+      const ctx = new AudioCtx();
+      if (ctx.state === "suspended") {
+        void ctx.resume();
+      }
+      setTimeout(() => {
+        void ctx.close();
+      }, 500);
+    }
+  } catch {
+    // ignore
+  }
+}
+
 function stopAllActiveAudio() {
   for (const audio of activeAudioSet) {
     try {
@@ -110,7 +131,7 @@ export function useTtsSpeaker() {
         const blob = await requestRef.current({ text, targetLang, purpose });
         if (blob) {
           const url = URL.createObjectURL(blob);
-          await new Promise<void>((resolve) => {
+          await new Promise<void>((resolve, reject) => {
             const audio = new Audio();
             activeAudioSet.add(audio);
 
@@ -142,14 +163,18 @@ export function useTtsSpeaker() {
             const playPromise = audio.play();
             if (playPromise !== undefined) {
               playPromise.catch(() => {
-                finish();
+                // Autoplay dicekal atau decoder gagal → batalkan & fallback ke SpeechSynthesis
+                activeAudioSet.delete(audio);
+                setIsPlaying(false);
+                URL.revokeObjectURL(url);
+                reject(new Error("Audio playback failed or autoplay blocked"));
               });
             }
           });
           return;
         }
       } catch {
-        // TTS BE gagal → lanjut ke SpeechSynthesis browser.
+        // TTS BE gagal / autoplay dicekal → lanjut ke SpeechSynthesis browser.
       }
 
       if (typeof window === "undefined" || !("speechSynthesis" in window)) return;

@@ -42,7 +42,7 @@ interface LiveCallOptions {
   turnNo: number;
   /** Balasan: giliran berikutnya, atau `null` bila sesi selesai. */
   onSegment: (segment: LiveSegment) => Promise<LiveTurn | null>;
-  onError: (message: string) => void;
+  onError: (message: string | null) => void;
 }
 
 /**
@@ -175,6 +175,8 @@ export function useLiveCall({
         turnNo: spokenTurnNo,
         assessPronunciation: true,
       });
+      // Berhasil transkripsi: bersihkan pesan peringatan sebelumnya
+      opts.current.onError(null);
     } catch (err) {
       const msg =
         err instanceof Error

@@ -2112,5 +2112,44 @@ Menghubungkan visualisasi heatmap konsistensi latihan dan streak di Beranda deng
 1. Sisi FE diperbarui untuk merender `studyDays` riil dari summary query di `docs/EXECUTION_LOG_FE.md` (`FE-EXEC-055`).
 2. Entri berikutnya: **EXEC-023**.
 
+---
+
+## EXEC-023 (25 Des 2026) - Resiliensi STT Groq Whisper, Eliminasi 502 Bad Gateway, dan Penyelesaian Otomatis Sesi Turn 6
+
+### Ringkasan
+Menyelesaikan kendala kualitas dan alur panggilan wawancara pada backend berdasarkan evaluasi menyeluruh Quality Control (QC):
+1. **Resiliensi & Auto-Retry STT Groq Whisper (`lib/providers/stt/groq.ts` & `lib/providers/stt/index.ts`)**:
+   - Menambahkan mekanisme auto-retry 1x dengan jeda backoff (750 ms) untuk galat jaringan sementara (HTTP 429 rate limit atau 5xx provider error).
+   - Membedakan audio yang tidak dapat diproses / desah napas tanpa vokal (`invalid_media_file` atau status 400) sebagai `VALIDATION_ERROR` (HTTP 400), bukan `PROVIDER_UNAVAILABLE` (HTTP 502). Dengan begitu, kegagalan menangkap kata tidak merusak status layanan suara di mata pengguna.
+   - Menginspeksi dan mencatat isi badan pesan galat dari Groq API secara eksplisit ke konsol untuk audit transparansi.
+2. **Penyelesaian Otomatis Giliran Terakhir Turn 6 (`app/api/sessions/[sessionId]/turns/[turnNo]/answer/route.ts`)**:
+   - Sebelumnya, respon `POST /answer` selalu mengembalikan `nextTurnPending: true` dan `sessionStatus: "in_progress"`, sekalipun pada giliran ke-6 (`turn.turnNumber >= TOTAL_TURNS`).
+   - Akibatnya, pada Turn 6 frontend menunggu giliran 7 yang tidak pernah ada, polling selesai, dan pengguna terjebak di 6/6 sehingga terpaksa menghentikan sesi secara manual (menjadikan statusnya `partial`).
+   - Kini, pada Turn 6 (`isLastTurn = true`), status sesi di database langsung diperbarui menjadi `status: "completed"`, `nextTurnPending: false`, dan mengembalikan `sessionStatus: "completed"`.
+3. **Penyelarasan Prosodi TTS Pewawancara (`lib/providers/tts/voices.ts`)**:
+   - Mengubah kecepatan bicara `INTERVIEWER_PROSODY.rate` dari `"-10%"` menjadi `"+2%"` dan `pitch: "0%"`.
+   - Suara pewawancara terdengar lebih segar, dinamis, tegas, dan tidak lambat/lelet.
+4. **Pelonggaran Jeda Hening VAD (`lib/live-audio.ts`)**:
+   - Menaikkan `SILENCE_MS` dari 1.500 ms menjadi 2.200 ms dan `MIN_SEGMENT_MS` menjadi 1.000 ms agar pengguna memiliki jeda berpikir alami saat menyusun kalimat tanpa terpotong prematur.
+
+### Files Changed
+- `lib/providers/stt/groq.ts` (DIUBAH) - Penambahan retry 1x, klasifikasi HTTP 400 vs 502, dan logging pesan error detail.
+- `lib/providers/stt/index.ts` (DIUBAH) - Melewatkan `HttpError` validasi langsung ke klien tanpa membungkus ulang ke 502.
+- `app/api/sessions/[sessionId]/turns/[turnNo]/answer/route.ts` (DIUBAH) - Penyelesaian langsung `sessionStatus: "completed"` dan `nextTurnPending: false` pada Turn 6.
+- `lib/providers/tts/voices.ts` (DIUBAH) - Penyesuaian prosodi ke `rate: "+2%"` dan `pitch: "0%"`.
+- `lib/live-audio.ts` (DIUBAH) - Pelonggaran ambang hening VAD ke 2.200 ms.
+
+### Verification
+- `npm run test` -> 34 test files passed (274 tests passed).
+- `npm run speech:smoke` -> 6/6 langkah lulus (Edge TTS & Groq Whisper).
+- `npm run typecheck` -> lulus (0 error).
+- `npm run lint` -> lulus (0 error, 0 warning).
+- `npm run build` -> lulus (Next.js production build berhasil).
+
+### Known Issues / Next Step
+1. Perbaikan sisi FE dicatat di `docs/EXECUTION_LOG_FE.md` (`FE-EXEC-057`).
+2. Entri berikutnya: **EXEC-024**.
+
+
 
 

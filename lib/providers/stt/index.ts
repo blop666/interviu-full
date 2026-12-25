@@ -42,6 +42,7 @@ export async function transcribeSpeech(request: SttRequest): Promise<SttResult> 
     try {
       return await provider.transcribe(request);
     } catch (error) {
+      if (error instanceof HttpError) throw error;
       console.error("[interviu] penyedia STT gagal, mencoba cadangan", {
         provider: provider.name,
         reason: error instanceof Error ? error.message : "unknown",

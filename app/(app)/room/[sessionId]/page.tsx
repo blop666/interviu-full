@@ -37,7 +37,7 @@ import {
 } from "@/hooks/use-live-call";
 import { useBriefing, useGeneratePlan } from "@/hooks/use-plan";
 import { useMascotState, type MascotAppState } from "@/hooks/use-mascot-state";
-import { useTtsSpeaker } from "@/hooks/use-speech";
+import { useTtsSpeaker, unlockAudioContext } from "@/hooks/use-speech";
 import { queryKeys } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
 import { ApiClientError } from "@/types/api";
@@ -187,6 +187,20 @@ export default function InterviewRoomPage({
   }, [phase, countdown]);
 
   const startCountdown = () => {
+    unlockAudioContext();
+    // Prefetch audio pertanyaan 1 lebih awal ke server cache / HTTP cache
+    if (activeTurn?.questionText && state?.targetLang) {
+      void fetch("/api/speech/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: activeTurn.questionText,
+          targetLang: state.targetLang,
+          purpose: "question",
+        }),
+      }).catch(() => {});
+    }
+
     if (
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -316,7 +330,7 @@ export default function InterviewRoomPage({
           idempotencyKey: crypto.randomUUID(),
         },
       });
-      if (res.sessionStatus === "completed") {
+      if (res.sessionStatus === "completed" || segment.turnNo >= (state?.totalTurns ?? 6)) {
         setMascotState("happy");
         router.push(`/report/${sessionId}`);
         return null;
@@ -324,6 +338,14 @@ export default function InterviewRoomPage({
       setAdvancingStep("generating");
       const nextTurn = await resolveNextTurn(res);
       if (!nextTurn) {
+        // Cek jika resolveNextTurn mendapati sesi sudah selesai
+        const currentData = queryClient.getQueryData<InterviewStateDTO>(queryKeys.turns(sessionId));
+        if (currentData?.status === "completed") {
+          setMascotState("happy");
+          router.push(`/report/${sessionId}`);
+          return null;
+        }
+
         if (res.nextTurnPending) {
           setErrorMsg(
             "Giliran berikutnya belum siap. Tunggu sebentar lalu coba kirim lagi.",
@@ -415,7 +437,7 @@ export default function InterviewRoomPage({
         },
       });
       setTextAnswer("");
-      if (res.sessionStatus === "completed") {
+      if (res.sessionStatus === "completed" || activeTurn.turnNumber >= (state?.totalTurns ?? 6)) {
         setMascotState("happy");
         router.push(`/report/${sessionId}`);
         return;
@@ -423,6 +445,13 @@ export default function InterviewRoomPage({
       setAdvancingStep("generating");
       const nextTurn = await resolveNextTurn(res);
       if (!nextTurn) {
+        const currentData = queryClient.getQueryData<InterviewStateDTO>(queryKeys.turns(sessionId));
+        if (currentData?.status === "completed") {
+          setMascotState("happy");
+          router.push(`/report/${sessionId}`);
+          return;
+        }
+
         if (res.nextTurnPending) {
           setErrorMsg(
             "Giliran berikutnya belum siap. Tunggu sebentar lalu coba kirim lagi.",
@@ -657,13 +686,15 @@ export default function InterviewRoomPage({
      ACTIVE INTERVIEW ROOM — mode panggilan layar penuh
   ══════════════════════════════════════════════════════════════ */
   const isJp = state.targetLang === "ja-JP";
-  const pronunciationWords = lastSegment?.pronunciation.words ?? [];
+  const pronunciationWords =
+    lastSegment?.turnNo === activeTurn.turnNumber
+      ? (lastSegment.pronunciation.words ?? [])
+      : [];
   const questionText = displayQuestion ?? activeTurn.questionText;
-  /** Jawaban terakhir yang sudah terkirim (suara atau ketik). */
-  const lastAnswer =
-    state.turns.filter((t) => t.answer !== null).at(-1)?.answer?.answerText ??
-    lastSegment?.transcript ??
-    null;
+  /** Jawaban giliran saat ini: hanya tampilkan bila milik giliran yang sedang aktif */
+  const activeAnswer =
+    activeTurn.answer?.answerText ??
+    (lastSegment?.turnNo === activeTurn.turnNumber ? lastSegment.transcript : null);
 
   /* ─── Voice orb: level mikrofon → look orb (bukan meter bar) ────── */
   const voiceKey: VoiceBucket = muted
@@ -778,6 +809,59 @@ export default function InterviewRoomPage({
             </div>
           </div>
 
+          {/* Kartu Pertanyaan Panggung Utama (Subtitle Card) */}
+          <div className="relative z-10 mx-auto w-full max-w-xl px-3 pb-2 sm:px-4 sm:pb-3">
+            <div
+              key={turnNumber}
+              className="card-glass relative overflow-hidden rounded-2xl border border-[var(--color-border-card)] bg-white/95 p-3.5 text-center shadow-sm backdrop-blur-md transition-all duration-300 sm:p-4"
+            >
+              <div className="mb-1.5 flex flex-wrap items-center justify-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-primary)]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-primary)]">
+                  <span className="relative flex size-1.5">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--color-primary)] opacity-75" />
+                    <span className="relative inline-flex size-1.5 rounded-full bg-[var(--color-primary)]" />
+                  </span>
+                  Pertanyaan {turnNumber} dari {state.totalTurns}
+                </span>
+                <span className="text-xs font-medium text-[var(--color-secondary)]">
+                  • {activeTurn.topicTitle}
+                </span>
+              </div>
+
+              {/* Teks Pertanyaan Utama */}
+              <p
+                className={cn(
+                  "font-serif-display text-sm font-semibold leading-relaxed text-[var(--color-on-surface)] sm:text-base",
+                  isJp && "font-jp",
+                )}
+              >
+                &ldquo;{questionText}&rdquo;
+              </p>
+
+              {/* Status Giliran Berbicara / Mendengarkan */}
+              <div className="mt-2 flex items-center justify-center gap-2 text-[11px]">
+                {live.phase === "speaking" ? (
+                  <span className="flex items-center gap-1.5 font-medium text-[var(--color-primary)]">
+                    <SoundHigh className="h-3.5 w-3.5 animate-pulse" />
+                    Visi sedang membacakan pertanyaan…
+                  </span>
+                ) : live.phase === "listening" && !isAdvancing ? (
+                  <span className="flex items-center gap-1.5 font-medium text-emerald-600">
+                    <span className="inline-block size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    Giliran Anda: silakan bicara sekarang
+                  </span>
+                ) : isAdvancing ? (
+                  <span className="flex items-center gap-1.5 font-medium text-[var(--color-secondary)]">
+                    <span className="inline-block size-1.5 rounded-full bg-[var(--color-primary)] animate-pulse" />
+                    {advancingStep === "generating"
+                      ? "Menyiapkan pertanyaan berikutnya…"
+                      : "Menganalisis jawaban Anda…"}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          </div>
+
           {/* Banner: galat mikrofon / layanan */}
           {(live.micError || errorMsg) && (
             <div className="relative z-10 mx-3 mb-2 sm:mx-4 sm:mb-3">
@@ -820,7 +904,7 @@ export default function InterviewRoomPage({
                 topicTitle={activeTurn.topicTitle}
                 question={questionText}
                 targetLang={state.targetLang}
-                answer={lastAnswer}
+                answer={activeAnswer}
                 pronunciation={pronunciationWords}
                 isJp={isJp}
                 speakerEnabled={speakerOn}

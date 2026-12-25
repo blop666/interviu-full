@@ -3339,5 +3339,60 @@ Tidak ada perubahan rute. Rute terdampak: `/register` dan modal consent autentik
 ### 7. Known Issues / Next Step
 1. Entri berikutnya: **FE-EXEC-057**.
 
+---
+
+## FE-EXEC-057 (25 Des 2026) - Peningkatan Responsivitas Panggilan Wawancara: Audio Unlock, Kartu Subtitle Panggung, Isolasi Jawaban Per Giliran, dan Auto-Redirect Turn 6
+
+### 1. Ringkasan
+Menyelesaikan 6 keluhan Quality Control (QC) sesi wawancara di sisi antarmuka pengguna (`room/[sessionId]`):
+1. **Pencegahan Suara Tertahan / Lambat di Awal Sesi (`hooks/use-speech.ts` & `room/[sessionId]/page.tsx`)**:
+   - Menambahkan fungsi `unlockAudioContext()` yang dipicu seketika saat pengguna menekan tombol "Mulai Latihan" (membuka kunci autoplay policy browser).
+   - Menambahkan prefetch audio pertanyaan 1 (`/api/speech/tts`) selama hitung mundur berlangsung sehingga saat panggilan aktif, audio pertanyaan pertama langsung terputar tanpa jeda hening.
+   - Menambahkan penanganan penolakan audio play otomatis (fallback mulus ke browser `SpeechSynthesis` jika browser memblokir elemen audio).
+2. **Isolasi Jawaban Per Giliran (`room/[sessionId]/page.tsx`)**:
+   - Sebelumnya, `lastAnswer` mengambil jawaban terakhir yang ada di sesi meskipun pertanyaan sudah berganti ke nomor berikutnya.
+   - Diganti dengan `activeAnswer` yang strictly scoped ke `activeTurn.turnNumber`. Ketika pertanyaan beralih ke pertanyaan baru, teks jawaban otomatis bersih ("Belum ada jawaban yang terkirim") sampai pengguna memberikan jawaban baru.
+3. **Kartu Subtitle Pertanyaan Panggung Utama (`room/[sessionId]/page.tsx`)**:
+   - Menambahkan *Card Subtitle Pertanyaan* elegan di panggung utama tepat di bawah maskot Visi dan Voice Orb.
+   - Memuat badge status animasi ("Pertanyaan X dari 6" + topik), kutipan teks pertanyaan, serta indikator visual giliran ("Visi sedang membacakan...", "Giliran Anda: silakan bicara sekarang", atau "Menganalisis jawaban Anda...").
+   - Menjadikan pergantian pertanyaan terasa sangat jelas dan dinamis secara visual tanpa mengharuskan pengguna membuka panel obrolan kanan bawah.
+4. **Alur Penyelesaian Otomatis Giliran Terakhir Turn 6 (`room/[sessionId]/page.tsx`)**:
+   - Mengintegrasikan deteksi `sessionStatus === "completed"` dan penanda giliran ke-6 (`turnNo >= totalTurns`).
+   - Begitu jawaban ke-6 terkirim (baik lewat suara maupun teks), maskot Visi berekspresi gembira (`setMascotState("happy")`) dan pengguna langsung diarahkan secara otomatis ke `/report/${sessionId}` tanpa perlu menghentikan sesi secara manual sebagai parsial.
+
+### 2. Keputusan dan Alasan
+| Keputusan | Alasan | Alternatif yang dipertimbangkan |
+|---|---|---|
+| Memanggil `unlockAudioContext()` dan prefetch TTS saat tombol "Mulai Latihan" diklik | Memanfaatkan interaksi klik pengguna untuk membuka izin autoplay dan memanaskan cache server sehingga pertanyaan pertama bersuara instan | Membiarkan pemutaran otomatis tanpa unlock (sering dibisukan oleh browser tanpa error) |
+| Menampilkan Kartu Subtitle Pertanyaan di panggung utama | Pengguna membutuhkan kepastian visual saat pertanyaan berganti tanpa harus terus-menerus membuka panel obrolan di pojok kanan bawah | Hanya mengandalkan badge kecil di bar atas (tidak menarik perhatian pengguna) |
+| Mengisolasi jawaban ke giliran aktif (`activeAnswer`) | Mencegah jawaban nomor sebelumnya menempel pada pertanyaan nomor baru | Menghapus riwayat jawaban (merusak review di laporan) |
+| Auto-redirect ke `/report/${sessionId}` saat turn 6 dijawab | Menyelesaikan sesi secara tuntas dan formal menjadi `completed`, bukan `partial` | Memaksa pengguna menekan tombol akhiri sesi manual |
+
+### 3. Routing
+Tidak ada perubahan rute. Rute terdampak: `/room/[sessionId]`.
+
+### 4. Files Changed
+- `hooks/use-speech.ts` (DIUBAH) - Penambahan fungsi `unlockAudioContext()` dan penanganan rejection audio play ke speech synthesis fallback.
+- `hooks/use-live-call.ts` (DIUBAH) - Pembersihan pesan error saat transkrip berhasil (`onError(null)`).
+- `app/(app)/room/[sessionId]/page.tsx` (DIUBAH) - Integrasi unlock audio, TTS prefetch, kartu subtitle pertanyaan panggung utama, isolasi jawaban per turn, dan auto-redirect Turn 6.
+
+### 5. Acceptance Evidence
+- Pertanyaan pertama dibacakan segera setelah hitung mundur selesai dengan suara yang jernih dan tegas.
+- Kartu subtitle pertanyaan menyala di panggung utama dengan penanda visual giliran berbicara/mendengarkan.
+- Saat pertanyaan berganti (misal Q1 -> Q2), teks jawaban sebelumnya tidak lagi menempel di Q2.
+- Jeda hening lebih bersahabat (2.2 detik) sehingga pengguna tidak terpotong saat berpikir sejenak.
+- Pada pertanyaan 6/6, pengiriman jawaban langsung menyelesaikan sesi dan mengarahkan otomatis ke laporan akhir (`completed`).
+
+### 6. Verification
+- `npm run typecheck` (`tsc --noEmit`) -> 0 error.
+- `npm run lint` (`eslint .`) -> 0 error, 0 warning.
+- `npm run test` (`vitest run`) -> 34 test files passed (274 tests passed).
+- `npm run speech:smoke` -> 6/6 langkah lulus.
+- `npm run build` (`next build` Turbopack) -> lolos tanpa error.
+
+### 7. Known Issues / Next Step
+1. Entri berikutnya: **FE-EXEC-058**.
+
+
 
 

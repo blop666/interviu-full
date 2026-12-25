@@ -1,9 +1,9 @@
 /** RMS di atas nilai ini dianggap suara manusia, bukan noise latar (responsif terhadap suara lembut/pemula). */
 export const SPEECH_RMS = 0.025;
-/** Diam selama ini membuat segmen jawaban dipotong dan dikirim. */
-export const SILENCE_MS = 1500;
+/** Diam selama ini membuat segmen jawaban dipotong dan dikirim (2.2 detik agar tidak memotong jeda berpikir alami). */
+export const SILENCE_MS = 2200;
 /** Segmen lebih pendek dari ini dibuang (bukan jawaban). */
-export const MIN_SEGMENT_MS = 900;
+export const MIN_SEGMENT_MS = 1000;
 /** Segmen lebih panjang dari ini dipotong otomatis. */
 export const MAX_SEGMENT_MS = 45000;
 
