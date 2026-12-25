@@ -40,7 +40,7 @@ describe("skema keluaran LLM toleran", () => {
       },
     });
 
-    expect(parsed.decisionTrace.rationaleId).toHaveLength(800);
+    expect(parsed.decisionTrace.rationaleId).toHaveLength(320);
   });
 
   it("memotong topik berlebih, bukan menolak rencana", () => {
@@ -74,7 +74,7 @@ describe("skema keluaran LLM toleran", () => {
     });
 
     expect(parsed.topics[0].title).toHaveLength(120);
-    expect(parsed.topics[0].focus).toHaveLength(240);
+    expect(parsed.topics[0].focus).toHaveLength(180);
   });
 
   it("menjepit skor aspek yang di luar 1..5 ke batas terdekat", () => {

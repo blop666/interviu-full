@@ -31,7 +31,14 @@ export const INTERVIEW_LEVELS = [
 export const SESSION_MODES = ["practice", "simulation"] as const;
 
 export const TOPIC_TITLE_MAX = 120;
-export const TOPIC_FOCUS_MAX = 240;
+/**
+ * Batas panjang "focus" per topik.
+ *
+ * Nilai 180 (bukan 240) dipilih karena latensi: keluaran rencana adalah
+ * bagian terbesar dari token keluaran model, dan 6 topik x 240 karakter
+ * membuat panggilan model ~2x lebih lama tanpa menambah nilai.
+ */
+export const TOPIC_FOCUS_MAX = 180;
 
 export const topicTitleSchema = llmText(TOPIC_TITLE_MAX, {
   min: 1,
@@ -45,16 +52,16 @@ export const topicFocusSchema = llmText(TOPIC_FOCUS_MAX, {
 
 export const matchSummarySchema = z.object({
   level: llmText(80).default("umum"),
-  matchedSkills: llmTextList(20, 80).default([]),
-  gaps: llmTextList(20, 160).default([]),
-  note: llmText(600).default(""),
+  matchedSkills: llmTextList(8, 80).default([]),
+  gaps: llmTextList(8, 120).default([]),
+  note: llmText(280).default(""),
 });
 
 export const decisionTraceSchema = z.object({
-  cvFactsUsed: llmTextList(20, 200).default([]),
-  jobRequirementsUsed: llmTextList(20, 200).default([]),
-  languageNotesApplied: llmTextList(10, 200).default([]),
-  rationaleId: llmText(800).default(""),
+  cvFactsUsed: llmTextList(8, 160).default([]),
+  jobRequirementsUsed: llmTextList(8, 160).default([]),
+  languageNotesApplied: llmTextList(5, 160).default([]),
+  rationaleId: llmText(320).default(""),
 });
 
 /**
@@ -152,19 +159,19 @@ export function sanitizeDecisionTrace(
   trace: DecisionTraceDTO,
 ): DecisionTraceDTO {
   const clean = (items: string[], max: number) =>
-    items
-      .map((item) => item.trim())
+    (items ?? [])
+      .map((item) => String(item ?? "").trim())
       .filter((item) => item.length > 0)
       .slice(0, max);
 
   return {
-    cvFactsUsed: clean(trace.cvFactsUsed, 20),
-    jobRequirementsUsed: clean(trace.jobRequirementsUsed, 20),
-    languageNotesApplied: clean(trace.languageNotesApplied, 10),
+    cvFactsUsed: clean(trace.cvFactsUsed, 8),
+    jobRequirementsUsed: clean(trace.jobRequirementsUsed, 8),
+    languageNotesApplied: clean(trace.languageNotesApplied, 5),
     // Jejak keputusan selalu ada. Bila model tidak memberikan alasan,
     // kode memakai alasan deterministik (benar, bukan dikarang).
     rationaleId:
-      sanitizeIndonesianText(trace.rationaleId).slice(0, 800) ||
+      sanitizeIndonesianText(trace.rationaleId).slice(0, 320) ||
       "Rencana disusun dari profil karier dan lowongan yang dipilih peserta, lalu diurutkan mengikuti bobot slot tetap.",
   };
 }
@@ -173,17 +180,17 @@ export function sanitizeMatchSummary(
   summary: MatchSummaryDTO,
 ): MatchSummaryDTO {
   const clean = (items: string[], max: number) =>
-    items
-      .map((item) => sanitizeIndonesianText(item))
+    (items ?? [])
+      .map((item) => sanitizeIndonesianText(String(item ?? "")))
       .filter((item) => item.length > 0)
       .slice(0, max);
 
   return {
     level: sanitizeIndonesianText(summary.level).slice(0, 80) || "umum",
-    matchedSkills: clean(summary.matchedSkills, 20),
-    gaps: clean(summary.gaps, 20),
+    matchedSkills: clean(summary.matchedSkills, 8),
+    gaps: clean(summary.gaps, 8),
     note:
-      sanitizeIndonesianText(summary.note).slice(0, 600) ||
+      sanitizeIndonesianText(summary.note).slice(0, 280) ||
       "Profil karier dan lowongan sudah dibandingkan; tidak ada catatan tambahan.",
   };
 }

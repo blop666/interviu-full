@@ -365,10 +365,10 @@ AUTH_SESSION_TTL_DAYS=30
 LLM_BASE_URL=https://cgapi.aerolink.lat/v1
 LLM_API_KEY
 LLM_MODEL_PRIMARY=gpt-6.1-terra
-LLM_MODEL_FALLBACK=gpt-6-luna
+LLM_MODEL_FALLBACK=gpt-5.6-luna
 LLM_PROVIDER_MODE=live
 LLM_TIMEOUT_MS=45000
-LLM_TOTAL_TIMEOUT_MS=50000
+LLM_TOTAL_TIMEOUT_MS=55000
 LLM_REASONING_EFFORT=low
 LLM_MAX_OUTPUT_TOKENS=        # WAJIB KOSONG - lihat catatan di bawah
 
@@ -405,18 +405,30 @@ NEXT_PUBLIC_USE_STUB_BE=false   # WAJIB false di produksi
 > 5 permintaan per 15 menit per IP. Aktifkan untuk domain lomba agar juri
 > bisa masuk tanpa daftar; matikan (`false`) untuk domain pribadi.
 
-> **`LLM_TOTAL_TIMEOUT_MS`** (default kode 50.000) dan
+> **`LLM_TOTAL_TIMEOUT_MS`** (default kode 55.000) dan
 > **`QUOTA_USER_SPEECH_SECONDS_PER_DAY`** (default kode 900) sengaja ditulis
 > eksplisit di sini. Nilai default kodenya sama persis, tapi env var eksplisit
 > lebih mudah diverifikasi di dashboard Vercel.
 
-> **PENTING - urutan model (EXEC-018, 25 Des 2026).** `LLM_MODEL_PRIMARY`
-> sekarang `gpt-6.1-terra` dan `LLM_MODEL_FALLBACK` `gpt-6-luna` (sebelumnya
-> dibalik). Alasannya terukur dari tabel `ai_runs` 14 hari: `gpt-6.1-terra`
-> **~2x lebih cepat** untuk beban yang sama - menyusun rencana 13,4 s vs
-> 30,5 s rata-rata, ekstraksi profil 3,5 s vs 6,6 s, evaluasi bahasa 7,6 s
-> vs 15,2 s. Env var di dashboard Vercel **wajib** disamakan, kalau tidak
-> produksi tetap memakai model lama yang lambat.
+> **PENTING - urutan model (EXEC-018 + EXEC-019, 25 Des 2026).**
+> `LLM_MODEL_PRIMARY` = `gpt-6.1-terra`, `LLM_MODEL_FALLBACK` =
+> `gpt-5.6-luna`. Alasannya dua lapis:
+>
+> 1. **EXEC-018** - dari tabel `ai_runs` 14 hari: `gpt-6.1-terra` **~2x lebih
+>    cepat** untuk beban yang sama - menyusun rencana 13,4 s vs 30,5 s
+>    rata-rata, ekstraksi profil 3,5 s vs 6,6 s, evaluasi bahasa 7,6 s vs
+>    15,2 s.
+> 2. **EXEC-019** - benchmark langsung ke penyedia memakai **prompt aplikasi
+>    yang asli**: `gpt-6.1-terra` **14/14 keluaran valid** (rata-rata 8,7 s),
+>    dan **paling irit token keluar** (665 token; `gpt-5.6-terra` 497-737,
+>    `gpt-5.6-luna` 770-829). Sementara `gpt-6-luna` (model cadangan lama)
+>    **hanya 3 dari 20** permintaan `generate-plan` berhasil di produksi - 14
+>    di antaranya `PROVIDER_ERROR` (timeout), dan yang berhasil butuh 27-44
+>    detik (melebihi budget 30 s percobaan kedua). `gpt-6.2-astra` juga
+>    dibuang: paling boros (total 2.586 token per rencana).
+>
+> Env var di dashboard Vercel **wajib** disamakan, kalau tidak produksi tetap
+> memakai model lama yang lambat dan sering gagal.
 >
 > **`LLM_MAX_OUTPUT_TOKENS` WAJIB DIKOSONGKAN.** Diuji langsung ke penyedia:
 > `max_completion_tokens = 2000` -> JSON terpotong (`Unterminated string`),

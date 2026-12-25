@@ -21,7 +21,7 @@ export const runtime = "nodejs";
 /**
  * 120 detik (batas Hobby Vercel = 300 detik).
  *
- * `LLM_TOTAL_TIMEOUT_MS` default 50.000 ms + overhead DB terukur 54 detik
+ * `LLM_TOTAL_TIMEOUT_MS` default 55.000 ms + overhead DB terukur 54 detik
  * di dev. Batas lama 60 detik hanya menyisakan margin 6 detik, dan itu
  * SEBELUM cold start + latency jaringan -> `504 FUNCTION_INVOCATION_TIMEOUT`.
  */

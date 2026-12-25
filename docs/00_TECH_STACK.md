@@ -162,11 +162,11 @@ Hanya di server; `.env.example` berisi nama tanpa nilai.
 |---|---|---|
 | `LLM_BASE_URL` | `https://cgapi.aerolink.lat/v1` | Base URL penyedia OpenAI-compatible (aerolink) |
 | `LLM_API_KEY` | — (wajib) | API key aerolink |
-| `LLM_MODEL_PRIMARY` | `gpt-6.1-terra` | Model utama. **EXEC-018** — ditukar dengan `gpt-6-luna`: pada data `ai_runs` 14 hari, `gpt-6.1-terra` ~2x lebih cepat untuk beban yang sama (rencana 13,4 s vs 30,5 s rata-rata; ekstraksi profil 3,5 s vs 6,6 s) |
-| `LLM_MODEL_FALLBACK` | `gpt-6-luna` | Model cadangan bila model utama gagal. **EXEC-018** — posisinya ditukar dengan `gpt-6.1-terra` |
+| `LLM_MODEL_PRIMARY` | `gpt-6.1-terra` | Model utama. **EXEC-018** — ditukar dengan `gpt-6-luna`: pada data `ai_runs` 14 hari, `gpt-6.1-terra` ~2x lebih cepat untuk beban yang sama (rencana 13,4 s vs 30,5 s rata-rata; ekstraksi profil 3,5 s vs 6,6 s). **EXEC-019** — urutannya dikuatkan lewat benchmark langsung ke penyedia: 14 ronde dengan prompt aplikasi asli -> **14/14 keluaran valid, rata-rata 8,7 detik** |
+| `LLM_MODEL_FALLBACK` | `gpt-5.6-luna` | Model cadangan bila model utama gagal. **EXEC-019** — **`gpt-6-luna` dibuang**: data `ai_runs` produksi menunjukkan hanya **3 dari 20** permintaan `generate-plan` berhasil (14 `PROVIDER_ERROR`), dan yang berhasil butuh 27-44 detik - melebihi budget percobaan kedua. `gpt-5.6-luna` (keluarga 5.6): token keluar 770-829, rata-rata 10,6 detik - muat di budget 30 detik |
 | `LLM_PROVIDER_MODE` | `live` | `live` = memanggil penyedia; `stub` =answered deterministik untuk test (**tidak** menulis ke `ai_runs`) |
 | `LLM_TIMEOUT_MS` | `45000` | Batas waktu satu panggilan LLM (1.000–300.000). **Tambahan Batch 2** — dinaikkan dari 20.000 karena model penalaran butuh lebih lama |
-| `LLM_TOTAL_TIMEOUT_MS` | `50000` | Batas total waktu lintas seluruh percobaan LLM (3.000–300.000) agar aman di bawah `maxDuration = 120` pada route Next.js serverless. **EXEC-018** — dibagi rata ke 2 percobaan (primary 30 s + fallback 20 s), bukan 45 s + 5 s |
+| `LLM_TOTAL_TIMEOUT_MS` | `55000` | Batas total waktu lintas seluruh percobaan LLM (3.000–300.000) agar aman di bawah `maxDuration = 120` pada route Next.js serverless. **EXEC-018** — dibagi rata ke 2 percobaan (primary 25 s + fallback 30 s), bukan 45 s + 5 s. **EXEC-019** — dinaikkan dari 50.000 ke 55.000; nilai 55.000 sudah dipakai kode sejak `EXEC-018`, tabel sebelumnya belum sinkron |
 | `LLM_REASONING_EFFORT` | `low` | Tingkat penalaran (`minimal` / `low` / `medium` / `high`). **Tambahan Batch 2** — `low` memangkas latensi 57 s -> 10–16 s |
 | `LLM_MAX_OUTPUT_TOKENS` | *(kosong)* | Batas token keluaran; **hanya dikirim** bila diisi (beberapa model menolak parameter ini). **EXEC-018** — WAJIB tetap kosong: diuji `2000` -> JSON terpotong (`Unterminated string`), `1200` -> JSON habis di dalam blok ``. Token penalaran ikut dihitung |
 

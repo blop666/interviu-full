@@ -1,16 +1,18 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import {
   jobPostings,
   languageNotes,
   profiles,
+  sessions,
 } from "@/lib/db/schema";
 import {
   buildPlanTopics,
   planGenerationSchema,
   sanitizeDecisionTrace,
   sanitizeMatchSummary,
+  TOPIC_COUNT,
   type PlanGeneration,
 } from "@/lib/domain/plan";
 import { getBriefingContent } from "@/lib/domain/briefing";
@@ -114,6 +116,104 @@ export type PlanSources = {
   jobText: string | null;
   notesText: string;
 };
+
+/**
+ * Umur maksimum rencana yang boleh dipakai ulang.
+ *
+ * Rencana yang lebih tua dari ini dianggap sudah tidak mencerminkan
+ * profil terbaru, jadi rencana baru dihitung ulang.
+ */
+const PLAN_REUSE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Cari rencana yang masih layak dipakai ulang.
+ *
+ * Rencana hanya bergantung pada profil + lowongan + bahasa + level + mode.
+ * Kalau semua itu sama dan profil tidak berubah sejak rencana itu dibuat,
+ * rencana yang sama PUNYA JADI dipakai ulang - tanpa memanggil LLM lagi.
+ *
+ * Dampaknya besar untuk pengguna: sesi kedua dan seterusnya tidak lagi
+ * menunggu ~13 detik (satu panggilan LLM) dan kuota 40 panggilan AI per
+ * hari tidak terpakai untuk hal yang sama berulang kali.
+ *
+ * Syarat yang diperiksa:
+ * - pemilik sesi sama (scoping `user_id`, bukan delegesi);
+ * - profil, lowongan, bahasa, level, dan mode identik;
+ * - profil TIDAK diubah setelah rencana itu dibuat;
+ * - lowongan TIDAK diubah setelah rencana itu dibuat;
+ * - umur rencana masih di bawah 24 jam.
+ */
+async function findReusablePlan(params: {
+  userId: string;
+  profileId: string | null;
+  jobPostingId: string | null;
+  targetLang: TargetLang;
+  level: InterviewLevel;
+  mode: SessionMode;
+}): Promise<SessionPlanPayload | null> {
+  const rows = await db
+    .select({
+      plan: sessions.plan,
+      sessionUpdatedAt: sessions.updatedAt,
+      profileUpdatedAt: profiles.updatedAt,
+      jobPostingUpdatedAt: jobPostings.updatedAt,
+    })
+    .from(sessions)
+    .leftJoin(
+      profiles,
+      and(eq(profiles.id, sessions.profileId), eq(profiles.userId, sessions.userId)),
+    )
+    .leftJoin(jobPostings, eq(jobPostings.id, sessions.jobPostingId))
+    .where(
+      and(
+        eq(sessions.userId, params.userId),
+        // Hanya sesi yang SUDAH punya rencana yang boleh dipakai ulang.
+        // Tanpa filter ini, sesi yang sedang dibuat (rencana masih null)
+        // selalu menjadi baris terbaru dan cache selalu miss.
+        isNotNull(sessions.plan),
+        params.profileId === null
+          ? isNull(sessions.profileId)
+          : eq(sessions.profileId, params.profileId),
+        params.jobPostingId === null
+          ? isNull(sessions.jobPostingId)
+          : eq(sessions.jobPostingId, params.jobPostingId),
+        eq(sessions.targetLang, params.targetLang),
+        eq(sessions.level, params.level),
+        eq(sessions.mode, params.mode),
+      ),
+    )
+    .orderBy(desc(sessions.updatedAt))
+    .limit(1);
+
+  const row = rows[0];
+  if (!row?.plan) return null;
+
+  // Waktu penyusunan rencana: dari payload (`generatedAt`). Baris lama yang
+  // belum punya penanda itu memakai `sessions.updated_at` sebagai perkiraan.
+  const generatedAtMs = row.plan.generatedAt
+    ? Date.parse(row.plan.generatedAt)
+    : row.sessionUpdatedAt.getTime();
+  if (!Number.isFinite(generatedAtMs)) return null;
+
+  const ageMs = Date.now() - generatedAtMs;
+  if (ageMs > PLAN_REUSE_MAX_AGE_MS) return null;
+  // Tanggal di masa depan = jam sistem tidak sinkron -> jangan dipakai.
+  if (ageMs < 0) return null;
+
+  // Profil diubah setelah rencana dibuat -> rencana lama sudah basi.
+  // `leftJoin` membuat `profileUpdatedAt` bisa null (sesi tanpa profil),
+  // jadi tidak boleh diasumsikan selalu ada.
+  if (row.profileUpdatedAt && row.profileUpdatedAt.getTime() > generatedAtMs) {
+    return null;
+  }
+
+  // Lowongan diubah setelah rencana dibuat -> rencana lama sudah basi.
+  if (row.jobPostingUpdatedAt && row.jobPostingUpdatedAt.getTime() > generatedAtMs) {
+    return null;
+  }
+
+  return row.plan;
+}
 
 export async function loadPlanSources(params: {
   userId: string;
@@ -227,6 +327,25 @@ export async function generateSessionPlan(params: {
   level: InterviewLevel;
   mode: SessionMode;
 }): Promise<SessionPlanPayload> {
+  // Rencana yang sama untuk profil/lowongan/bahasa/level/mode yang sama
+  // dipakai ulang - tanpa memanggil LLM lagi (EXEC-018). Ini yang membuat
+  // sesi kedua dan seterusnya langsung masuk ke ruang wawancara.
+  const reusable = await findReusablePlan(params);
+  if (reusable) {
+    console.info("[interviu] memakai ulang rencana yang sudah ada", {
+      userId: params.userId,
+      generatedAt: reusable.generatedAt ?? null,
+      planSource: reusable.planSource ?? "llm",
+    });
+    return {
+      ...reusable,
+      targetLang: params.targetLang,
+      level: params.level,
+      mode: params.mode,
+      reusedAt: new Date().toISOString(),
+    };
+  }
+
   const sources = await loadPlanSources({
     userId: params.userId,
     profileId: params.profileId,
@@ -250,9 +369,12 @@ export async function generateSessionPlan(params: {
       }),
       schema: planGenerationSchema,
       userId: params.userId,
-      // Rencana tanpa satu pun topik tidak berguna - perlakukan sebagai
-      // keluaran tidak valid agar gateway mencoba model fallback.
-      isMeaningful: (data) => data.topics.length > 0,
+      // Rencana harus berisi 6 topik (BR-PLAN-001). Model kadang menulis
+      // hanya 1 topik lalu berhenti - kalau itu diterima, lima topik
+      // sisanya diisi placeholder "Topik N" oleh `buildPlanTopics` dan
+      // pengguna melihat rencana yang rusak. Perlakukan sebagai keluaran
+      // tidak valid agar gateway mencoba model fallback.
+      isMeaningful: (data) => data.topics.length >= TOPIC_COUNT,
     });
   } catch (error) {
     // Jaring pengaman: penyedia LLM sesekali gagal/timeout. Demo dan
@@ -281,6 +403,7 @@ export async function generateSessionPlan(params: {
     level: params.level,
     mode: params.mode,
     planSource: "llm",
+    generatedAt: new Date().toISOString(),
   };
 }
 
@@ -356,6 +479,7 @@ function buildFallbackPlan(
     level: params.level,
     mode: params.mode,
     planSource: "fallback",
+    generatedAt: new Date().toISOString(),
   };
 }
 

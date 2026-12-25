@@ -348,6 +348,16 @@ export type SessionPlanPayload = {
   level: InterviewLevel;
   mode: SessionMode;
   planSource?: "llm" | "fallback";
+  /**
+   * ISO timestamp saat rencana disusun (LLM atau cadangan).
+   *
+   * Dipakai untuk memutuskan apakah rencana masih boleh dipakai ulang:
+   * `sessions.updated_at` berubah setiap kali baris sesi disentuh, jadi
+   * tidak bisa dipakai sebagai penanda waktu penyusunan rencana.
+   */
+  generatedAt?: string;
+  /** ISO timestamp saat rencana dipakai ulang dari sesi lain. */
+  reusedAt?: string;
 };
 
 /* ------------------------------------------------------------------ *

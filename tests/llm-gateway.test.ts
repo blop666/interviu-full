@@ -17,7 +17,7 @@ vi.mock("@/lib/env", () => ({
     LLM_MODEL_PRIMARY: "model-primary",
     LLM_MODEL_FALLBACK: "model-fallback",
     LLM_TIMEOUT_MS: 45_000,
-    LLM_TOTAL_TIMEOUT_MS: 50_000,
+    LLM_TOTAL_TIMEOUT_MS: 55_000,
   },
 }));
 
@@ -200,12 +200,13 @@ describe("gateway LLM", () => {
       schema,
     });
 
-    // Percobaan pertama TIDAK boleh memakai seluruh 50.000 ms: minimal
-    // 20.000 ms wajib disimpan untuk percobaan fallback (EXEC-018).
+    // Percobaan pertama TIDAK boleh memakai seluruh budget: minimal
+    // 30.000 ms wajib disimpan untuk percobaan fallback, karena model
+    // cadangan memang butuh ~30 detik (EXEC-018/EXEC-019).
     const first = state.providerTimeouts[0];
     const second = state.providerTimeouts[1];
 
-    expect(first).toBeLessThanOrEqual(30_000);
-    expect(second).toBeGreaterThanOrEqual(20_000);
+    expect(first).toBeLessThanOrEqual(25_000);
+    expect(second).toBeGreaterThanOrEqual(30_000);
   });
 });

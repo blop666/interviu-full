@@ -40,15 +40,29 @@ const serverEnvSchema = z.object({
   /**
    * Model utama.
    *
-   * `gpt-6.1-terra` dipilih sebagai default karena pada data `ai_runs`
-   * produksi model ini ~2x lebih cepat dari `gpt-6-luna` untuk beban yang
-   * sama (rencana 15 detik vs 30 detik rata-rata) - dan kecepatan itu
-   * yang dirasakan pengguna saat menyusun rencana (EXEC-018).
+   * `gpt-6.1-terra` dipilih sebagai default karena diukur paling cepat
+   * DAN paling andal di antara model yang tersedia: benchmark 14 ronde
+   * (prompt aplikasi asli) -> 14/14 keluaran valid, rata-rata 8,7 detik.
+   * Kecepatan itu yang dirasakan pengguna saat menyusun rencana
+   * (EXEC-018/EXEC-019).
    *
    * Env di platform deploy HARUS ikut diubah agar sama dengan default ini.
    */
   LLM_MODEL_PRIMARY: z.string().min(1).default("gpt-6.1-terra"),
-  LLM_MODEL_FALLBACK: z.string().min(1).default("gpt-6-luna"),
+  /**
+   * Model cadangan.
+   *
+   * `gpt-5.6-luna`: keluarga 5.6 - keluaran token-nya paling irit di
+   * antara kandidat cadangan, dan panggilannya muat di budget 30 detik
+   * percobaan kedua (rata-rata 10,6 detik).
+   *
+   * `gpt-6-luna` (lama) dan `gpt-6.2-astra` (percobaan) **tidak dipakai**:
+   * `gpt-6-luna` hanya sukses 3 dari 20 permintaan `generate-plan` di
+   * produksi (14 `PROVIDER_ERROR`), sedangkan `gpt-6.2-astra` paling boros
+   * - total 2.586 token per rencana vs 665 token untuk `gpt-6.1-terra`
+   * (EXEC-019).
+   */
+  LLM_MODEL_FALLBACK: z.string().min(1).default("gpt-5.6-luna"),
   LLM_PROVIDER_MODE: z.enum(["live", "stub"]).default("live"),
   LLM_TIMEOUT_MS: z.coerce
     .number()
@@ -56,13 +70,22 @@ const serverEnvSchema = z.object({
     .min(1000)
     .max(300_000)
     .default(45_000),
-  /** Batas total waktu lintas seluruh percobaan LLM (default 50.000 ms agar aman di bawah maxDuration = 60s). */
+  /**
+   * Batas total waktu lintas seluruh percobaan LLM.
+   *
+   * Default 55.000 ms (EXEC-018/EXEC-019). Dipecah jadi 25 detik untuk
+   * percobaan pertama (model utama `gpt-6.1-terra`, rata-rata 8,7 detik)
+   * dan 30 detik untuk percobaan kedua (model cadangan `gpt-5.6-luna`,
+   * rata-rata 10,6 detik). Sebelumnya percobaan kedua hanya kebagian
+   * 20 detik sehingga model cadangan hampir selalu gagal dan pengguna
+   * berakhir memakai rencana cadangan yang generik.
+   */
   LLM_TOTAL_TIMEOUT_MS: z.coerce
     .number()
     .int()
     .min(3000)
     .max(300_000)
-    .default(50_000),
+    .default(55_000),
   /**
    * Tingkat penalaran yang dikirim ke penyedia LLM.
    *

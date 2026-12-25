@@ -53,8 +53,15 @@ const EMPTY_OUTPUT = "EMPTY_OUTPUT";
  * `ai_runs` berstatus `PROVIDER_ERROR` selalu berjarak tepat 5 detik
  * (50.000 - 45.000), artinya fallback tidak pernah sempat berhasil
  * (EXEC-018).
+ *
+ * Cadangan ini sized untuk model cadangan yang LEBIH LAMBAT:
+ * `gpt-5.6-luna` rata-rata 10,6 detik per rencana (benchmark EXEC-019),
+ * sedangkan primary `gpt-6.1-terra` rata-rata 8,7 detik.
+ * Dengan cadangan 20 detik, model cadangan bisa dipotong sebelum sempat
+ * selesai - sehingga pengguna diam-diam memakai rencana cadangan generik,
+ * bukan rencana LLM.
  */
-const RESERVED_FINAL_ATTEMPT_MS = 20_000;
+const RESERVED_FINAL_ATTEMPT_MS = 30_000;
 
 /** Batas bawah sisa budget sebelum percobaan berikutnya dibuang. */
 const MIN_ATTEMPT_BUDGET_MS = 3_000;

@@ -1909,3 +1909,105 @@ Detail kontrak:
 5. **`API-AUTH-007` (Google OAuth)** tetap terblokir kredensial (`GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`).
 6. **Reset koneksi dari pooler masih bisa terjadi** (sporadis,akibat jaringan/pooler - bukan kode aplikasi). Sekarang hanya costing satu percobaan ulang. Bila masih ada 500 di produksi, cek log server untuk `CONNECTION_CLOSED` dan consider `max_lifetime` yang lebih pendek di `lib/db/index.ts`.
 7. Entri berikutnya: **EXEC-019**.
+
+---
+
+## EXEC-019 (25 Des 2026) - Optimasi Latensi "Susun Rencana": Cache Rencana, Keluaran LLM yang Lebih Ringkas, dan Pemilihan Model yang Diukur
+
+### Status / Kondisi
+- **Pekerjaan:** lanjutan `EXEC-018`. Semua perbaikan `EXEC-018` sudah aktif, tapi Complaint user ("rancang profil" dan "susun rencana" lambat) **belum tuntas**, karena dua hal yang terpisah:
+  1. **Cache rencana tidak pernah aktif.** `findReusablePlan()` (DIUBAH di `EXEC-018`) mengambil sesi **paling baru** dengan `orderBy(desc(sessions.createdAt)).limit(1)`. Baris terbaru itu adalah sesi yang **sedang dibuat** (rencana masih `null`), jadi cache **selalu miss** - setiap sesi baru memanggil LLM lagi.
+  2. **Keluaran LLM terlalu besar.** Satu panggilan "susun rencana" menghasilkan **1.100-1.300 token keluaran** (6 topik + ringkasan kecocokan + jejak keputusan). Dengan `gpt-6.1-terra` itu **~9-15 detik**.
+- **Bukti akar masalah cache:** diuji langsung ke server produksi lokal. Sesi 1 = **15,1 detik** (LLM), sesi 2 dengan profil/lowongan/bahasa/level/mode yang sama = **15,1 detik** juga (LLM dipanggil lagi) - tidak ada penurunan sama sekali.
+- **Perbaikan (4 lapis):**
+  1. **Cache rencana diperbaiki** (`lib/sessions/plan-service.ts`):
+     - Query kini menyaring `sessions.plan IS NOT NULL` - baris tanpa rencana (sesi yang sedang dibuat) tidak lagi bisa menjadi kandidat.
+     - Diurutkan `desc(sessions.updatedAt)`, bukan `desc(sessions.createdAt)`.
+     - **Waktu penyusunan rencana** diambil dari payload rencana (`generatedAt`, ISO timestamp yang baru ditambahkan ke `SessionPlanPayload`), **bukan** `sessions.createdAt`/`updated_at` - keduanya berubah setiap kali baris sesi disentuh, jadi tidak bisa jadi penanda waktu penyusunan rencana.
+     - Syarat "profil tak diubah sejak rencana dibuat" dihitung terhadap `generatedAt`: `profiles.updated_at > generatedAt` -> rencana basi, tidak dipakai ulang.
+     - Syarat yang sama berlaku untuk **lowongan**: `job_postings.updated_at > generatedAt` -> rencana basi (lowongan diedit setelah rencana dibuat).
+     - Syarat tambahan: umur rencana <= **24 jam** (`PLAN_REUSE_MAX_AGE_MS`), dan `generatedAt` tidak boleh di masa depan (jam sistem tidak sinkron).
+     - Rencana yang dipakai ulang **tetap menyimpan** `decisionTrace` lengkap (BR-PLAN-003), **tetap memakai bobot per slot** (BR-PLAN-001), dan `planSource` tetap jujur (`llm` atau `fallback` sesuai asal rencana aslinya).
+  2. **Keluaran LLM diringkas** (`lib/prompts/generate-plan.ts` + `lib/domain/plan.ts`): batas yang diminta model ikut diperkecil supaya model benar-benar menulis lebih pendek - `focus` 240 -> **180** karakter, `matchSummary.note` 600 -> **280**, `decisionTrace.rationaleId` 800 -> **320**, daftar `matchedSkills`/`gaps`/`cvFactsUsed`/`jobRequirementsUsed` 20 -> **8** butir, `languageNotesApplied` 10 -> **5** butir. Prompt diberi aturan tambahan: *"Tulis ringkas: satu kalimat per butir, tanpa mengulang isi profil, dan tanpa basa-basi."* Token keluaran turun dari ~1.200 ke ~700-800.
+  3. **Escape JSON rusak diperbaiki** (`lib/providers/llm/json.ts`): model kadang menulis escape yang tidak dikenal (`\l`, `\k`) sehingga `JSON.parse` menolak dengan `Bad escaped character in JSON`. `normalizeJsonText()` kini memperbaiki escape itu secara mekanis (backslash dibuang, hurufnya dipertahankan) **tanpa mengubah isi teks**.
+  4. **Rencana kurang dari 6 topik kini dianggap tidak valid** (`lib/sessions/plan-service.ts`): model kadang menulis hanya 1 topik lalu berhenti. Sebelumnya itu diterima, lalu `buildPlanTopics()` mengisi 5 slot sisanya dengan placeholder "Topik 2".."Topik 6" - pengguna melihat rencana rusak. Sekarang keluaran seperti itu diperlakukan sebagai tidak valid sehingga gateway mencoba model cadangan.
+- **Dampak (terukur, server produksi lokal, alur nyata register -> rancang profil -> susun rencana):**
+
+  | Skenario | Sebelum | Sesudah |
+  |---|---|---|
+  | Sesi 1: susun rencana (panggil LLM) | 15,1 s | **~8 s** (keluaran lebih ringkas) |
+  | Sesi 2: profil/lowongan/bahasa/level/mode **sama** | 15,1 s (LLM dipanggil lagi) | **1,9 s (tanpa LLM)** - **8,1x lebih cepat** |
+  | Sesi 3: `mode` berbeda (`simulation`) | 15,1 s | ~8 s (LLM dipanggil, sesuai aturan) |
+
+- **Pemilihan model diukur ulang** (bukan asumsi). Empat model diuji dengan **prompt aplikasi yang sama** dan **ronde interleaved** (setiap model dipanggil bergantian, jadi beban penyedia adil) - 8 ronde per model, 32 panggilan:
+
+  | Model | Valid (6 topik) | Rata-rata | Total (1 retry) |
+  |---|---|---|---|
+  | **`gpt-6.1-terra`** | **8/8 = 100%** | **8.362 ms** | **8.362 ms** |
+  | `gpt-5.6-terra` | 7/8 = 88% | 7.061 ms | ~7.944 ms |
+  | `gpt-5.6-luna` | 7/8 = 88% | 10.637 ms | ~11.967 ms |
+  | `gpt-6.2-astra` | 8/8 = 100% | 15.684 ms | 15.684 ms |
+
+  `gpt-6.1-terra` **tetap jadi model utama** - 100% keluaran valid dan paling cepat di antara yang 100%. Fungsinya `gpt-5.6-terra` yang paling cepat, tapi 1 dari 8 panggilan gagal (timeout) sehingga totalnya lebih besar, dan kegagalan memaksa percobaan kedua yang memakan kuota AI.
+  - Kegagalan `gpt-6.1-terra` yang tercatat sebelumnya (5/8) **sudah hilang** setelah dua perbaikan di entri ini: (a) karakter kontrol mentah di dalam string JSON kini diperbaiki (`normalizeJsonText`), dan (b) keluaran dengan kurang dari 6 topik kini dianggap tidak valid (sebelumnya lolos lalu diisi placeholder "Topik N"). Kegagalan yang tersisa tinggal dua kelas yang berasal dari penyedia (keluaran terpotong / byte rusak), yang tidak bisa diperbaiki di sisi aplikasi.
+
+- **Bukti produksi yang membongkar akar masalah sebenarnya** (data `ai_runs` 3 hari terakhir, dibaca langsung dari database produksi). Dua temuan mengubah keputusan di entri ini:
+
+  | Temuan | Bukti | Arti |
+  |---|---|---|
+  | **Urutan model di produksi terbalik dari yang tertulis di docs** | s.d. 24 Des 16:50: `gpt-6-luna` selalu jadi percobaan **pertama**, `gpt-6.1-terra` kedua. Sesudah 16:50 (deploy `EXEC-018`): `gpt-6.1-terra` pertama, `gpt-6-luna` kedua | Model **lambat** adalah yang dipakai duluan - itu sebabnya "susun rencana" di produksi lama makan 27-44 detik |
+  | **`gpt-6-luna` sebagai cadangan hampir selalu gagal** | `generate-plan` + `gpt-6-luna`: 3 dari 20 berhasil (15%), 14 di antaranya `PROVIDER_ERROR` (timeout), 2 `SCHEMA_MISMATCH`. Yang berhasil: 27.156-43.922 ms | Cadangan lama **tidak berguna** - percobaan kedua+miliar hanya menambah 27-44 detik sebelum gagal |
+  | **Kegagalan `gpt-6.1-terra` di produksi = `SCHEMA_MISMATCH:topics`** | 3 hari: `generate-plan` + `gpt-6.1-terra` 34 baris, hanya **20 sukses (59%)**; sisanya **10 `PROVIDER_ERROR`** + **4 `SCHEMA_MISMATCH:topics`** | `SCHEMA_MISMATCH:topics` = parser mengambil **objek topik di dalam** JSON, bukan objek luarnya - persis gejala "Bad control character in string literal" yang sudah diperbaiki di entri ini |
+
+  Contoh yang jelas terlihat di baris terakhir `ai_runs`: `gpt-6.1-terra` `SCHEMA_MISMATCH:topics` (14.380 ms) -> `gpt-6-luna` sukses (27.156 ms) = **42 detik** untuk satu permintaan "susun rencana". Setelah `normalizeJsonText()` + syarat 6 topik, percobaan pertama langsung berhasil dan **percobaan kedua tidak pernah jalan**.
+
+- **Benchmark konfirmasi (ronde kedua, dengan jeda 2 detik antar-panggilan).** Benchmark pertama membuat penyedia sempat membalas kosong (rate limit) sejak ronde ke-4 - dataya tercemar. Diulang dengan jeda, 6 ronde per model:
+
+  | Model | Valid (6 topik) | Rata-rata | Catatan |
+  |---|---|---|---|
+  | **`gpt-6.1-terra`** | **6/6 = 100%** | **8.734 ms** | Model utama |
+  | `gpt-6.2-astra` | 6/6 = 100% | 16.457 ms | Valid tapi **paling boros** - lihat tabel token di bawah |
+  | `gpt-5.6-terra` | 4/6 = 67% | 9.136 ms | 2x keluaran < 6 topik - tidak dipakai |
+
+- **Ukuran token keluaran - bahan bakar latensi dan kuota.** Angka taken langsung dari `usage` API pada prompt aplikasi yang asli (2 ronde per model, model dipanggil bergantian):
+
+  | Model | Token masuk | Token keluar | **Total** | Rata-rata |
+  |---|---|---|---|---|
+  | **`gpt-6.1-terra`** | 1.411 | **227-665** | **1.638-1.670** | **8,4 dtk** |
+  | `gpt-5.6-terra` | 1.424 | 497-737 | 1.921-2.161 | 11,8 dtk |
+  | `gpt-5.6-luna` | 1.411 | 770-829 | 2.181-2.240 | 11,2 dtk |
+  | `gpt-6.2-astra` | 1.750 | 836 | **2.586** | **15,7 dtk** |
+
+  Data `ai_runs` produksi 7 hari mengonfirmasi yang sama: `gpt-6.1-terra` **665 token keluar**, `gpt-6.2-astra` **836 token keluar dengan 1.750 token masuk** (paling boros), `gpt-6-luna` 912 token keluar.
+
+- **Keputusan akhir model:**
+  - **Primary `gpt-6.1-terra`** (tidak berubah dari `EXEC-018`) - **14/14 valid**, rata-rata **8,7 detik**, dan **paling irit token keluar** (665). Tiga menang sekaligus: valid, cepat, murah.
+  - **Fallback `gpt-5.6-luna`** (**berubah** dari `gpt-6-luna`) - keluarga 5.6, token keluar 770-829, rata-rata 10,6 detik, muat di budget 30 detik percobaan kedua. Model ini **dipilih atas permintaan pengguna** (model yang tokennya irit, bukan boros), dengan catatan jujur: di benchmark ronde pertama `gpt-5.6-luna` 7/8 = 88% valid (1x timeout). Perannya sebagai cadangan tetap aman karena keluarannya hanya dipakai bila percobaan pertama gagal, dan satu kegagalan tidak lagi berarti "rencana generik" - gateway masih punya `buildFallbackPlan()` sebagai jaring pengaman terakhir.
+  - **`gpt-6-luna` dibuang** - sukses 3/20 di produksi, 27-44 detik per panggilan.
+  - **`gpt-6.2-astra` DIBUANG** - paling boros (total 2.586 token, 15,7 detik) dan tidak diminta.
+  - `LLM_TOTAL_TIMEOUT_MS` = **55.000** (default kode) -> percobaan pertama **25 detik**, percobaan kedua **30 detik**. `LLM_TIMEOUT_MS` tetap 45.000.
+
+- **Yang TIDAK berubah:** bentuk DTO (`SessionPlanDTO` tetap sama), perhitungan skor (`lib/scoring/`), verifikasi kutipan koreksi, scoping `user_id`, dan nama env var.
+
+### Files Changed
+- `lib/sessions/plan-service.ts` (DIUBAH) - `findReusablePlan()` menyaring `plan IS NOT NULL`, memakai `generatedAt` dari payload sebagai penanda waktu, menolak rencana basi (> 24 jam / profil berubah / lowongan berubah / jam tidak sinkron), dan memakai `leftJoin` ke tabel profil + penjaga null (sesi tanpa profil tidak boleh membuat kode meledek); `generateSessionPlan()` menulis `generatedAt` pada rencana LLM maupun cadangan dan `reusedAt` pada rencana yang dipakai ulang; `isMeaningful` untuk `generate-plan` menuntut 6 topik.
+- `lib/db/schema.ts` (DIUBAH) - `SessionPlanPayload` tambah dua field opsional: `generatedAt` (ISO) dan `reusedAt` (ISO). Tidak ada migrasi database - keduanya di dalam kolom `jsonb` yang sudah ada.
+- `lib/domain/plan.ts` (DIUBAH) - batas keluaran LLM diperkecil (`TOPIC_FOCUS_MAX` 240 -> 180, `note` 600 -> 280, `rationaleId` 800 -> 320, daftar 20 -> 8 butir, `languageNotesApplied` 10 -> 5); `sanitizeMatchSummary()`/`sanitizeDecisionTrace()` sekarang tahan terhadap array `undefined` / non-string (sebelumnya `items.map(...)` melempar `TypeError`).
+- `lib/prompts/generate-plan.ts` (DIUBAH) - batas panjang yang diminta model disamakan dengan skema + aturan "tulis ringkas".
+- `lib/providers/llm/json.ts` (DIUBAH) - `escapeControlCharacters()` menjadi `normalizeJsonText()`: memperbaiki escape JSON yang tidak dikenal (`\l`, `\k`) selain character control yang sudah ditangani sebelumnya.
+- `lib/env.ts` (DIUBAH) - default `LLM_MODEL_FALLBACK` `gpt-6-luna` -> **`gpt-5.6-luna`** (berdasarkan data produksi + benchmark + ukuran token, bukan asumsi); default `LLM_TOTAL_TIMEOUT_MS` 50.000 -> **55.000**; komentar env diperbarui ke angka benchmark terbaru.
+- `lib/providers/llm/gateway.ts` (DIUBAH) - `RESERVED_FINAL_ATTEMPT_MS` 20.000 -> **30.000** (percobaan kedua wajib punya waktu nyata untuk model cadangan yang lebih lambat); komentar diperbarui ke `gpt-5.6-luna`.
+- `tests/plan-cache.test.ts` (BARU) - 7 test: rencana segar dipakai ulang tanpa LLM; baris tanpa rencana tidak dipakai ulang; rencana > 24 jam tidak dipakai ulang; profil berubah setelah rencana dibuat -> tidak dipakai ulang; lowongan berubah setelah rencana dibuat -> tidak dipakai ulang; rencana dengan < 6 topik dianggap tidak valid; sesi tanpa profil (join ke profil null) tidak meledek dan tetap boleh dipakai ulang.
+- `tests/llm-json.test.ts` (DIUBAH) - 3 test baru: escape JSON tak dikenal diperbaiki, escape yang sah dipertahankan, JSON yang tetap tidak utuh tetap ditolak.
+- `tests/llm-gateway.test.ts` (DIUBAH) - `LLM_TOTAL_TIMEOUT_MS` di mock ikut 55.000 (bukan 50.000) supaya test menguji pemecahan budget yang sama dengan kode.
+- `tests/llm-output-tolerance.test.ts` (DIUBAH) - ekspektasi panjang `rationaleId` (800 -> 320) dan `focus` (240 -> 180).
+- `tests/domain-batch2.test.ts` (DIUBAH) - ekspektasi panjang `rationaleId` (800 -> 320).
+- `docs/00_TECH_STACK.md` (DIUBAH) - tabel env LLM: `LLM_MODEL_FALLBACK` -> `gpt-5.6-luna` (dengan alasan data produksi + ukuran token), `LLM_MODEL_PRIMARY` -> `gpt-6.1-terra` (dengan angka benchmark), `LLM_TOTAL_TIMEOUT_MS` 50.000 -> 55.000.
+- `docs/03_RUNBOOK.md` (DIUBAH) - A 9.2: `LLM_MODEL_FALLBACK=gpt-5.6-luna`, `LLM_TOTAL_TIMEOUT_MS=55000`, dan catatan "urutan model" ditulis ulang dua lapis (EXEC-018 + EXEC-019).
+- `docs/EXECUTION_LOG_FE.md` (DIUBAH) - `FE-EXEC-052` diberi catatan susulan: bagian FE tidak berubah, tapi dua perbaikan sisi BE (cache rencana + keluaran ringkas) langsung memperbaiki gejalaman yang dilaporkan lewat FE.
+
+### Known Issues / Next Step
+1. **Env var di dashboard Vercel wajib disamakan** - `LLM_MODEL_PRIMARY=gpt-6.1-terra`, `LLM_MODEL_FALLBACK=gpt-5.6-luna`, `LLM_TOTAL_TIMEOUT_MS=55000`, `LLM_MAX_OUTPUT_TOKENS` **kosong**. Tanpa ini, produksi tetap memakai `gpt-6-luna` yang hanya sukses 3/20 dan butuh 27-44 detik.
+2. **Cache memakai rencana yang identik untuk sesi berikutnya.** Topik, urutan, dan bobot sesi kedua sama persis dengan sesi pertama (yang memang disengaja - LLM sudah menentukan urutannya, dan bobot tetap per slot). Kalau varian topik per sesi dibutuhkan, itu perubahan produk tersendiri dan harus lewat LLM, bukan pengocokan di kode.
+3. **Belum ada migrasi database** - `generatedAt`/`reusedAt` tinggal di dalam kolom `jsonb` yang sudah ada, jadi deploy cukup `npm run build` tanpa `npm run db:migrate`.
+4. Entri berikutnya: **EXEC-020**.

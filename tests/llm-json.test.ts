@@ -70,4 +70,69 @@ describe("extractJsonPayload", () => {
     const raw = '{"note":"sebuah } kurung","a":1}';
     expect(extractJsonPayload(raw)).toEqual({ note: "sebuah } kurung", a: 1 });
   });
+
+  it("membaca JSON yang punya newline mentah di dalam string", () => {
+    // Model sering menulis newline mentah di dalam nilai string.
+    // Secara teknis JSON tidak valid, dan `JSON.parse` menolak dengan
+    // `Bad control character in string literal`. Dulu kegagalan itu
+    // membuat ekstraktor mengambil objek PERTAMA DI DALAM JSON (satu
+    // topik), sehingga keluaran ditolak `SCHEMA_MISMATCH` dan gateway
+    // memanggil LLM kedua (EXEC-018).
+    const raw = '{"topics":[{"title":"Perkenalan","focus":"baris 1\nbaris 2"}]}';
+
+    expect(extractJsonPayload(raw)).toEqual({
+      topics: [{ title: "Perkenalan", focus: "baris 1\nbaris 2" }],
+    });
+  });
+
+  it("membaca objek luar utuh walau ada karakter kontrol di dalam", () => {
+    const raw = [
+      "{",
+      '  "topics": [',
+      '    { "title": "A", "focus": "satu\ttab" },',
+      '    { "title": "B", "focus": "dua\r\nbaris" }',
+      "  ],",
+      '  "matchSummary": { "level": "umum" }',
+      "}",
+    ].join("\n");
+
+    const parsed = extractJsonPayload(raw) as {
+      topics: Array<{ title: string; focus: string }>;
+      matchSummary: { level: string };
+    };
+
+    expect(Object.keys(parsed)).toEqual(["topics", "matchSummary"]);
+    expect(parsed.topics).toHaveLength(2);
+    expect(parsed.topics[0].focus).toBe("satu\ttab");
+    expect(parsed.topics[1].focus).toBe("dua\r\nbaris");
+  });
+
+  it("memperbaiki escape JSON yang tidak dikenal", () => {
+    // Model kadang menulis `\l` atau `\k` - bukan escape JSON yang sah.
+    // `JSON.parse` menolak dengan "Bad escaped character in JSON".
+    const raw = '{"a":"ialect\\leftrightarrow keputusan"}';
+
+    expect(extractJsonPayload(raw)).toEqual({
+      a: "ialectleftrightarrow keputusan",
+    });
+  });
+
+  it("mempertahankan escape JSON yang sah", () => {
+    const raw = '{"a":"tab\\there\\nnewline \\u00e9 \\\\ backslash"}';
+
+    expect(extractJsonPayload(raw)).toEqual({
+      a: "tab\there\nnewline \u00e9 \\ backslash",
+    });
+  });
+
+  it("tidak mengarang isi saat escape rusak dan JSON tetap tidak utuh", () => {
+    const raw = '{"a":"truncated \\l here';
+
+    expect(extractJsonPayload(raw)).toBeUndefined();
+  });
+
+  it("tetap menolak JSON yang rusak secara nyata", () => {
+    expect(extractJsonPayload('{"a":1,,}')).toBeUndefined();
+    expect(extractJsonPayload('{"a":"tidak ditutup}')).toBeUndefined();
+  });
 });

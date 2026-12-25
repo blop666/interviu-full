@@ -124,7 +124,7 @@ describe("sanitasi jejak keputusan", () => {
     });
 
     expect(trace.cvFactsUsed).toEqual(["fakta"]);
-    expect(trace.rationaleId).toHaveLength(800);
+    expect(trace.rationaleId).toHaveLength(320);
   });
 
   it("memberi alasan deterministik bila model tidak memberi alasan", () => {

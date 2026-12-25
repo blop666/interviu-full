@@ -110,6 +110,114 @@ function findJsonPayload(candidate: string): unknown {
   return undefined;
 }
 
+/** Karakter yang boleh mengikuti `\` di dalam string JSON. */
+const VALID_ESCAPES = new Set(['"', "\\", "/", "b", "f", "n", "r", "t"]);
+
+const HEX_PATTERN = /^[0-9a-fA-F]{4}$/;
+
+/**
+ * Normalisasi teks JSON yang rusak secara mekanis.
+ *
+ * Dua kelas kerusakan yang paling sering muncul dari model:
+ *
+ * 1. **Karakter kontrol mentah di dalam string.** Model menulis newline/tab
+ *    mentah (mis. `"focus": "baris 1
+ *    baris 2"`). Secara teknis itu JSON tidak valid dan `JSON.parse`
+ *    menolak dengan `Bad control character in string literal`. Dulu
+ *    kegagalan itu membuat ekstraktor jatuh ke pencarian "kurung pertama",
+ *    sehingga yang diambil adalah objek PERTAMA DI DALAM JSON (mis. satu
+ *    topik) - bukan objek luarnya. Akibatnya keluaran ditolak sebagai
+ *    `SCHEMA_MISMATCH`, gateway mencoba model lagi, dan satu permintaan
+ *    berubah jadi dua panggilan LLM (latensi +10 sampai +30 detik).
+ * 2. **Escape yang tidak dikenal.** Model menulis `\l` atau `\k` (bukan
+ *    escape JSON yang sah), dan `JSON.parse` menolak dengan `Bad escaped
+ *    character in JSON`.
+ *
+ * Perbaikannya HANYA mekanis: newline -> `\n`, tab -> `\t`, dan escape
+ * tak dikenal -> karakternya saja (tanpa backslash). Isi teks tidak pernah
+ * diubah atau dikarang, jadi tidak ada data yang dipalsukan.
+ */
+function normalizeJsonText(text: string): string {
+  let result = "";
+  let inString = false;
+
+  for (let i = 0; i < text.length; i += 1) {
+    const char = text[i];
+    const code = char.codePointAt(0) ?? 0;
+
+    if (inString) {
+      if (char === "\\") {
+        const next = text[i + 1];
+
+        if (next === undefined) {
+          // Backslash di ujung teks - tidak ada yang bisa dipulihkan.
+          break;
+        }
+
+        if (next === "u") {
+          const hex = text.slice(i + 2, i + 6);
+          if (HEX_PATTERN.test(hex)) {
+            result += `\\u${hex}`;
+            i += 5;
+            continue;
+          }
+          // `\u` tanpa 4 digit hex: pertahankan hurufnya saja.
+          result += "u";
+          i += 1;
+          continue;
+        }
+
+        if (VALID_ESCAPES.has(next)) {
+          result += `\\${next}`;
+          i += 1;
+          continue;
+        }
+
+        // Escape tak dikenal: simpan karakternya, buang backslashnya.
+        result += next;
+        i += 1;
+        continue;
+      }
+
+      if (char === '"') {
+        result += char;
+        inString = false;
+        continue;
+      }
+
+      if (code < 0x20) {
+        if (char === "\n") result += "\\n";
+        else if (char === "\r") result += "\\r";
+        else if (char === "\t") result += "\\t";
+        else if (char === "\b") result += "\\b";
+        else if (char === "\f") result += "\\f";
+        else result += `\\u${code.toString(16).padStart(4, "0")}`;
+        continue;
+      }
+
+      result += char;
+      continue;
+    }
+
+    if (char === '"') {
+      result += char;
+      inString = true;
+      continue;
+    }
+
+    // Di luar string, karakter kontrol selain spasi putih tidak valid
+    // di JSON - buang saja. Newline/tab/spasi tetap dibiarkan karena
+    // di luar string they are whitespace JSON yang sah.
+    if (code < 0x20 && char !== "\n" && char !== "\r" && char !== "\t") {
+      continue;
+    }
+
+    result += char;
+  }
+
+  return result;
+}
+
 export function extractJsonPayload(raw: string): unknown {
   if (typeof raw !== "string") return undefined;
 
@@ -119,11 +227,13 @@ export function extractJsonPayload(raw: string): unknown {
   const fenced = withoutReasoning.match(/```(?:json)?\s*([\s\S]*?)```/i);
   const candidate = (fenced?.[1] ?? withoutReasoning).trim();
 
+  const sanitized = normalizeJsonText(candidate);
+
   try {
-    return JSON.parse(candidate);
+    return JSON.parse(sanitized);
   } catch {
     // Bukan JSON utuh - lanjut ke pencarian objek JSON di dalam teks.
   }
 
-  return findJsonPayload(candidate);
+  return findJsonPayload(sanitized);
 }
