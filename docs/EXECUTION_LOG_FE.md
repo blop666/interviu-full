@@ -1,4 +1,4 @@
-﻿# Execution Log ΓÇö InterviU
+# Execution Log ΓÇö InterviU
 
 Berkas ini mencatat setiap pekerjaan spesifikasi (SRS) dan implementasi FE/BE secara berurutan. Entri baru ditambahkan di bagian akhir tanpa menimpa entri lama.
 
@@ -3139,7 +3139,8 @@ Tidak ada komponen baru dari pustaka. Tetap memakai HeroUI (`Button`, `Card`, `S
 Kontrak API tidak berubah. Yang berubah hanya **pemakaian** endpoint yang sudah ada: `POST /api/sessions/[id]/start` kini benar-benar dipanggil (sebelumnya tidak pernah), dan `POST /api/sessions/[id]/plan` dipanggil dengan id sesi yang benar.
 
 ### 10. Known Issues / Next Step
-- **Env var Vercel harus disamakan**: `LLM_MODEL_PRIMARY=gpt-6.1-terra`, `LLM_MODEL_FALLBACK=gpt-6-luna`, `LLM_MAX_OUTPUT_TOKENS` kosong. Detail + bukti ada di `EXEC-018`.
+- **Env var Vercel harus disamakan**: `LLM_MODEL_PRIMARY=gpt-6.1-terra`, `LLM_MODEL_FALLBACK=gpt-5.6-luna`, `LLM_TOTAL_TIMEOUT_MS=55000`, `LLM_MAX_OUTPUT_TOKENS` kosong. Detail + bukti ada di `EXEC-018` dan `EXEC-019`. Catatan: `LLM_MODEL_FALLBACK` **tidak lagi `gpt-6-luna`** - data produksi menunjukkan model itu hanya sukses 3 dari 20 permintaan "susun rencana" dan butuh 27-44 detik.
+- **Susulan FE-EXEC-052 (EXEC-019):** complaint "rancang profil" dan "susun rencana" lambat **bukan** karena kode FE. Setelah FE-EXEC-052 aktif, bottleneck-nya ada di sisi BE: (a) cache rencana tidak pernah aktif (selalu miss), dan (b) keluaran LLM terlalu panjang. Keduanya diperbaiki di `EXEC-019` - **tidak ada berkas FE yang berubah** di entri susulan ini, jadi bentuk DTO dan kontrak API tetap sama.
 - **Smoke test manual di browser pada domain Vercel** masih harus dijalankan setelah deploy (daftar -> unggah CV -> rancang profil -> susun rencana -> 6 giliran -> laporan), memakai domain yang sama karena cookie `interviu_session` host-only.
 - **Deploy Vercel belum dijalankan** setelah commit ini.
 - **`API-AUTH-007` (Google OAuth)** masih terblokir kredensial; tombol Google belum ada di FE.
