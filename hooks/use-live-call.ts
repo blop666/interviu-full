@@ -116,10 +116,32 @@ export function useLiveCall({
     segmentTurnRef.current = nextTurnNo;
     vadRef.current = IDLE_VAD;
     segmentMsRef.current = 0;
-        // Timeslice 250ms: audio masuk dalam potongan, jadi mute benar-benar
-        // membuang rekaman (bukan hanya menahan buffer di akhir).
-        rec.start(250);
+    // Timeslice 250ms: audio masuk dalam potongan, jadi mute benar-benar
+    // membuang rekaman (bukan hanya menahan buffer di akhir).
+    rec.start(250);
   }, []);
+
+  useEffect(() => {
+    segmentTurnRef.current = turnNo;
+  }, [turnNo]);
+
+  useEffect(() => {
+    if (streamRef.current) {
+      streamRef.current.getAudioTracks().forEach((track) => {
+        track.enabled = !muted;
+      });
+    }
+    const rec = recorderRef.current;
+    if (muted) {
+      chunksRef.current = [];
+      vadRef.current = IDLE_VAD;
+      if (rec && rec.state !== "inactive") {
+        rec.stop();
+      }
+    } else if (aliveRef.current && (!rec || rec.state === "inactive")) {
+      startRecorder(segmentTurnRef.current);
+    }
+  }, [muted, startRecorder]);
 
   const handleSegmentStop = useCallback(async () => {
     if (!aliveRef.current) return;
@@ -142,38 +164,67 @@ export function useLiveCall({
 
     setPhase("processing");
     const spokenTurnNo = segmentTurnRef.current;
+
+    // Langkah 1: Transkripsi audio ke teks (STT)
+    let res: TranscribeResponseDTO;
     try {
-      const res = await transcribeRef.current({
+      res = await transcribeRef.current({
         audio: blob,
         targetLang: opts.current.targetLang,
         sessionId: opts.current.sessionId,
         turnNo: spokenTurnNo,
         assessPronunciation: true,
       });
-      const next = await opts.current.onSegment({
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Layanan suara sedang tidak tersedia. Percakapan dapat dilanjutkan lewat panel obrolan teks.";
+      opts.current.onError(msg);
+      if (!aliveRef.current) return;
+      startRecorder(segmentTurnRef.current);
+      setPhase("listening");
+      return;
+    }
+
+    // Langkah 2: Kirim jawaban dan dapatkan giliran berikutnya
+    let next: LiveTurn | null = null;
+    try {
+      next = await opts.current.onSegment({
         turnNo: spokenTurnNo,
         transcript: res.transcript,
         confidence: res.confidence,
         pronunciation: res.pronunciation,
       });
-      if (!aliveRef.current) return;
-      if (next) {
-        setPhase("speaking");
-        if (opts.current.speakerEnabled) {
-          await speak(next.question, opts.current.targetLang, "question");
-        }
-        if (!aliveRef.current) return;
-        startRecorder(next.turnNo);
-      }
-      setPhase("listening");
-    } catch {
-      opts.current.onError(
-        "Layanan suara sedang tidak tersedia. Percakapan dilanjutkan tanpa penilaian suara.",
-      );
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Gagal memproses jawaban. Silakan coba lagi.";
+      opts.current.onError(msg);
       if (!aliveRef.current) return;
       startRecorder(segmentTurnRef.current);
       setPhase("listening");
+      return;
     }
+
+    if (!aliveRef.current) return;
+
+    // Langkah 3: Giliran berikutnya siap -> bacakan dengan TTS (bila aktif)
+    if (next) {
+      setPhase("speaking");
+      if (opts.current.speakerEnabled) {
+        try {
+          await speak(next.question, opts.current.targetLang, "question");
+        } catch {
+          // Kegagalan audio TTS tidak boleh memblokir jalannya giliran;
+          // teks pertanyaan sudah tampil di panggung dan panel obrolan.
+        }
+      }
+      if (!aliveRef.current) return;
+      startRecorder(next.turnNo);
+    }
+    setPhase("listening");
   }, [speak, startRecorder]);
 
   const cut = useCallback(() => {
@@ -233,9 +284,8 @@ export function useLiveCall({
         }
       }
 
-      // Mikrofon bisu: buang audio masuk, jangan potong segmen.
+      // Mikrofon bisu: jangan potong segmen.
       if (opts.current.muted) {
-        chunksRef.current = [];
         vadRef.current = IDLE_VAD;
         return;
       }
@@ -289,7 +339,9 @@ export function useLiveCall({
       try {
         const rec = new MediaRecorder(stream);
         rec.ondataavailable = (e) => {
-          if (e.data.size > 0) chunksRef.current.push(e.data);
+          if (e.data.size > 0 && !opts.current.muted) {
+            chunksRef.current.push(e.data);
+          }
         };
         rec.onstop = () => {
           void handleSegmentStop();

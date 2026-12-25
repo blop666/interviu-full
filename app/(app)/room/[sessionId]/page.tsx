@@ -3,6 +3,7 @@
 import { use, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { AlertDialog, Button, Skeleton } from "@heroui/react";
 import {
   ChatLines,
@@ -37,10 +38,15 @@ import {
 import { useBriefing, useGeneratePlan } from "@/hooks/use-plan";
 import { useMascotState, type MascotAppState } from "@/hooks/use-mascot-state";
 import { useTtsSpeaker } from "@/hooks/use-speech";
+import { queryKeys } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
 import { ApiClientError } from "@/types/api";
 import type { EtiquetteTipDTO } from "@/types/plan";
-import type { InterviewTurnDTO, SubmitAnswerResponse } from "@/types/interview";
+import type {
+  InterviewStateDTO,
+  InterviewTurnDTO,
+  SubmitAnswerResponse,
+} from "@/types/interview";
 
 /** Fase panggilan → status maskot. */
 const PHASE_TO_MASCOT: Record<LivePhase, MascotAppState> = {
@@ -87,6 +93,7 @@ export default function InterviewRoomPage({
   const router = useRouter();
   const searchParams = useSearchParams();
   const autostart = searchParams.get("autostart") === "1";
+  const queryClient = useQueryClient();
 
   const {
     data: state,
@@ -204,6 +211,9 @@ export default function InterviewRoomPage({
   const [prevLivePhase, setPrevLivePhase] = useState<LivePhase>("idle");
   /** Pertanyaan saat ini; dipakai saat mikrofon mati dan giliran maju lewat teks. */
   const [displayQuestion, setDisplayQuestion] = useState<string | null>(null);
+  /** Umpan balik kemajuan AI saat memproses jawaban & menyusun pertanyaan berikutnya. */
+  const [isAdvancing, setIsAdvancing] = useState(false);
+  const [advancingStep, setAdvancingStep] = useState<"analyzing" | "generating" | null>(null);
 
   const { mascotState, setMascotState } = useMascotState("listening");
   const { speak } = useTtsSpeaker();
@@ -242,15 +252,42 @@ export default function InterviewRoomPage({
    * Backend membuat pertanyaan berikutnya di pekerjaan latar (BR-EVAL-007),
    * jadi ketika `nextTurnPending` true FE polling
    * `GET /api/sessions/[id]/state` sampai giliran baru siap.
+   *
+   * Begitu giliran siap, cache TanStack Query diperbarui seketika agar
+   * `activeTurn`, nomor pertanyaan (Qx/6), teks pertanyaan, dan giliran
+   * yang dituju langsung sinkron (FE-EXEC-053).
    */
   const resolveNextTurn = async (
     res: SubmitAnswerResponse,
   ): Promise<InterviewTurnDTO | null> => {
-    if (res.nextTurn) return res.nextTurn;
+    if (res.nextTurn) {
+      queryClient.setQueryData<InterviewStateDTO | undefined>(
+        queryKeys.turns(sessionId),
+        (old) => {
+          if (!old) return old;
+          const exists = old.turns.some(
+            (t) => t.turnNumber === res.nextTurn!.turnNumber,
+          );
+          return {
+            ...old,
+            currentTurn: res.nextTurn!.turnNumber,
+            turns: exists ? old.turns : [...old.turns, res.nextTurn!],
+          };
+        },
+      );
+      return res.nextTurn;
+    }
     if (!res.nextTurnPending) return null;
 
+    setAdvancingStep("generating");
     const nextTurnNumber = res.turnNumber + 1;
     const nextState = await waitForNextTurn(sessionId, nextTurnNumber);
+
+    if (nextState) {
+      // Perbarui query cache TanStack Query dengan data server terbaru
+      queryClient.setQueryData(queryKeys.turns(sessionId), nextState);
+      queryClient.invalidateQueries({ queryKey: queryKeys.session(sessionId) });
+    }
 
     if (
       nextState?.status === "completed" ||
@@ -268,6 +305,8 @@ export default function InterviewRoomPage({
   /* ── Mode panggilan: jawaban terkirim otomatis, tanpa tombol kirim ── */
   const handleSegment = async (segment: LiveSegment): Promise<LiveTurn | null> => {
     setLastSegment(segment);
+    setIsAdvancing(true);
+    setAdvancingStep("analyzing");
     try {
       const res = await submitAnswer.mutateAsync({
         turnNo: segment.turnNo,
@@ -282,6 +321,7 @@ export default function InterviewRoomPage({
         router.push(`/report/${sessionId}`);
         return null;
       }
+      setAdvancingStep("generating");
       const nextTurn = await resolveNextTurn(res);
       if (!nextTurn) {
         if (res.nextTurnPending) {
@@ -291,6 +331,7 @@ export default function InterviewRoomPage({
         }
         return null;
       }
+      setDisplayQuestion(null);
       return { turnNo: nextTurn.turnNumber, question: nextTurn.questionText };
     } catch (err) {
       setMascotState("error");
@@ -298,6 +339,9 @@ export default function InterviewRoomPage({
         err instanceof Error ? err.message : "Gagal mengirim jawaban Anda.",
       );
       return null;
+    } finally {
+      setIsAdvancing(false);
+      setAdvancingStep(null);
     }
   };
 
@@ -325,23 +369,25 @@ export default function InterviewRoomPage({
     }
   }
 
-  /* ── Status maskot mengikuti fase panggilan ── */
+  /* ── Status maskot mengikuti fase panggilan & pemrosesan AI ── */
   const mascotAppState = manualSpeaking
     ? ("speaking" as MascotAppState)
-    : PHASE_TO_MASCOT[live.phase];
+    : isAdvancing || live.phase === "processing"
+      ? ("thinking" as MascotAppState)
+      : PHASE_TO_MASCOT[live.phase];
   useEffect(() => {
     setMascotState(mascotAppState);
   }, [mascotAppState, setMascotState]);
 
-  /* ── Timer jawaban berjalan saat giliran aktif ── */
+  /* ── Timer jawaban berjalan saat giliran aktif mendengarkan ── */
   useEffect(() => {
-    if (live.phase !== "listening") return;
+    if (live.phase !== "listening" || isAdvancing) return;
     const timer = window.setInterval(
       () => setAnswerSeconds((prev) => prev + 1),
       1000,
     );
     return () => window.clearInterval(timer);
-  }, [live.phase]);
+  }, [live.phase, isAdvancing]);
 
   const handleStop = async () => {
     const res = await stopSession.mutateAsync();
@@ -355,8 +401,10 @@ export default function InterviewRoomPage({
 
   const handleTextSubmit = async () => {
     const trimmed = textAnswer.trim();
-    if (!activeTurn || trimmed.length === 0) return;
+    if (!activeTurn || trimmed.length === 0 || isAdvancing) return;
     setErrorMsg(null);
+    setIsAdvancing(true);
+    setAdvancingStep("analyzing");
     try {
       const res = await submitAnswer.mutateAsync({
         turnNo: activeTurn.turnNumber,
@@ -372,6 +420,7 @@ export default function InterviewRoomPage({
         router.push(`/report/${sessionId}`);
         return;
       }
+      setAdvancingStep("generating");
       const nextTurn = await resolveNextTurn(res);
       if (!nextTurn) {
         if (res.nextTurnPending) {
@@ -382,7 +431,7 @@ export default function InterviewRoomPage({
         return;
       }
       // Mikrofon tidak aktif: giliran berikutnya dibacakan manual.
-      setDisplayQuestion(nextTurn.questionText);
+      setDisplayQuestion(null);
       setChatOpen(true);
       if (speakerOn) {
         await speak(
@@ -396,6 +445,9 @@ export default function InterviewRoomPage({
       setErrorMsg(
         err instanceof Error ? err.message : "Gagal mengirim jawaban Anda.",
       );
+    } finally {
+      setIsAdvancing(false);
+      setAdvancingStep(null);
     }
   };
 
@@ -672,7 +724,7 @@ export default function InterviewRoomPage({
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <TimerRoot className="bg-white shadow-sm">
-                <TimerIcon loading={live.phase === "processing"} />
+                <TimerIcon loading={live.phase === "processing" || isAdvancing} />
                 <TimerDisplay seconds={answerSeconds} maxSeconds={120} />
               </TimerRoot>
               <button
@@ -706,6 +758,23 @@ export default function InterviewRoomPage({
                   className="text-[var(--color-primary)]"
                 />
               </div>
+              {(isAdvancing || live.phase === "processing") && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="mt-1 flex items-center gap-2 rounded-full border border-[var(--color-border-card)] bg-white/95 px-4 py-2 shadow-sm backdrop-blur-sm"
+                >
+                  <span className="relative flex size-2">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--color-primary)] opacity-75" />
+                    <span className="relative inline-flex size-2 rounded-full bg-[var(--color-primary)]" />
+                  </span>
+                  <span className="text-xs font-medium text-[var(--color-on-surface)]">
+                    {advancingStep === "generating"
+                      ? "Visi sedang menyusun pertanyaan berikutnya…"
+                      : "Visi sedang menganalisis jawaban Anda…"}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -756,11 +825,17 @@ export default function InterviewRoomPage({
                 isJp={isJp}
                 speakerEnabled={speakerOn}
                 onSpeakingChange={setManualSpeaking}
-                showTextFallback={Boolean(live.micError)}
+                showTextFallback={muted || Boolean(live.micError) || Boolean(errorMsg)}
                 textValue={textAnswer}
                 onTextChange={setTextAnswer}
                 onTextSubmit={handleTextSubmit}
                 textPending={submitAnswer.isPending}
+                isAdvancing={isAdvancing}
+                advancingStatus={
+                  advancingStep === "generating"
+                    ? "Menyiapkan pertanyaan berikutnya…"
+                    : "Menganalisis jawaban…"
+                }
                 onClose={() => setChatOpen(false)}
               />
             </div>

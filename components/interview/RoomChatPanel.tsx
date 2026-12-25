@@ -22,6 +22,8 @@ interface RoomChatPanelProps {
   onTextChange: (value: string) => void;
   onTextSubmit: () => void;
   textPending?: boolean;
+  isAdvancing?: boolean;
+  advancingStatus?: string | null;
   onClose: () => void;
 }
 
@@ -44,8 +46,12 @@ export function RoomChatPanel({
   onTextChange,
   onTextSubmit,
   textPending = false,
+  isAdvancing = false,
+  advancingStatus = null,
   onClose,
 }: RoomChatPanelProps) {
+  const isBusy = textPending || isAdvancing;
+
   return (
     <div className="card-flat flex w-[min(360px,calc(100vw-2rem))] flex-col gap-3 p-4">
       <div className="flex items-center justify-between gap-2">
@@ -96,12 +102,22 @@ export function RoomChatPanel({
           Jawaban kita
         </h3>
         {answer ? (
-          <p className="mt-1.5 rounded-[14px] bg-[var(--color-surface-tint)] px-3 py-2 text-sm leading-relaxed text-[var(--color-on-surface)]">
-            {answer}
-          </p>
+          <div>
+            <p className="mt-1.5 rounded-[14px] bg-[var(--color-surface-tint)] px-3 py-2 text-sm leading-relaxed text-[var(--color-on-surface)]">
+              {answer}
+            </p>
+            {isAdvancing && (
+              <div className="mt-1 flex items-center gap-1.5 px-1 text-[11px] text-[var(--color-primary)]">
+                <span className="size-1.5 rounded-full bg-[var(--color-primary)] animate-ping" />
+                <span>{advancingStatus ?? "Sedang dianalisis oleh Visi…"}</span>
+              </div>
+            )}
+          </div>
         ) : (
           <p className="mt-1.5 text-xs text-[var(--color-secondary)]">
-            Belum ada jawaban yang terkirim.
+            {isAdvancing
+              ? (advancingStatus ?? "Sedang memproses rekaman suara…")
+              : "Belum ada jawaban yang terkirim."}
           </p>
         )}
 
@@ -111,11 +127,16 @@ export function RoomChatPanel({
               rows={3}
               value={textValue}
               onChange={(e) => onTextChange(e.target.value)}
-              placeholder="Ketik jawaban Anda di sini…"
+              placeholder={
+                isBusy
+                  ? "Tunggu Visi selesai menyiapkan pertanyaan berikutnya…"
+                  : "Ketik jawaban Anda di sini…"
+              }
+              disabled={isBusy}
               maxLength={4000}
               aria-label="Kolom jawaban teks"
               className={cn(
-                "mt-2 w-full resize-none rounded-[14px] border border-[var(--color-border)] bg-white p-2.5 text-sm leading-relaxed",
+                "mt-2 w-full resize-none rounded-[14px] border border-[var(--color-border)] bg-white p-2.5 text-sm leading-relaxed disabled:opacity-60",
                 isJp && "font-jp",
               )}
             />
@@ -126,10 +147,10 @@ export function RoomChatPanel({
               <button
                 type="button"
                 onClick={onTextSubmit}
-                disabled={textPending || textValue.trim().length === 0}
+                disabled={isBusy || textValue.trim().length === 0}
                 className="rounded-full bg-[var(--color-primary)] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--color-primary-hover)] disabled:opacity-40"
               >
-                {textPending ? "Mengirim..." : "Kirim jawaban"}
+                {isBusy ? "Memproses…" : "Kirim jawaban"}
               </button>
             </div>
           </>

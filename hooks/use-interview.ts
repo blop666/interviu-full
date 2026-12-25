@@ -29,9 +29,13 @@ const NEXT_TURN_MAX_ATTEMPTS = 60;
 export async function waitForNextTurn(
   sessionId: string,
   nextTurnNumber: number,
+  onAttempt?: (attempt: number) => void,
 ): Promise<InterviewStateDTO | null> {
   for (let attempt = 0; attempt < NEXT_TURN_MAX_ATTEMPTS; attempt++) {
-    await new Promise((resolve) => setTimeout(resolve, NEXT_TURN_POLL_MS));
+    const delay =
+      attempt === 0 ? 800 : attempt < 3 ? 1000 : NEXT_TURN_POLL_MS;
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    onAttempt?.(attempt + 1);
 
     try {
       const state = await apiRequest<InterviewStateDTO>(

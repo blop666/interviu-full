@@ -3145,3 +3145,60 @@ Kontrak API tidak berubah. Yang berubah hanya **pemakaian** endpoint yang sudah 
 - **Deploy Vercel belum dijalankan** setelah commit ini.
 - **`API-AUTH-007` (Google OAuth)** masih terblokir kredensial; tombol Google belum ada di FE.
 - Entri berikutnya: **FE-EXEC-053**.
+
+---
+
+## FE-EXEC-053 (25 Des 2026) - Sinkronisasi Cache Giliran React Query, Umpan Balik Visual Pemrosesan AI, dan Perbaikan Penanganan Audio Panggilan Langsung
+
+### 1. Ringkasan
+Menyelesaikan 4 keluhan ruang wawancara di sisi FE:
+1. **Keluhan #3 & #6**: Pertanyaan berikutnya tidak muncul setelah menjawab / submit jawaban giliran ke-2 tidak diproses (ditolak backend `SESSION_STATE_INVALID`).
+2. **Keluhan #4**: Tidak ada indikator visual bahwa AI sedang memproses jawaban, sehingga pengguna mengira sistem hang dan menjawab berkali-kali.
+3. **Keluhan #5**: Muncul pesan keliru "Layanan suara sedang tidak tersedia" saat proses giliran berikutnya berlangsung atau saat TTS gagal.
+
+### 2. Keputusan dan Alasan
+| Keputusan | Alasan | Alternatif yang dipertimbangkan |
+|---|---|---|
+| Memperbarui cache TanStack Query `queryKeys.turns(sessionId)` di `resolveNextTurn` dengan `nextState` server | Tanpa `queryClient.setQueryData`, cache sesi tetap menyimpan giliran 1. UI terus menampilkan giliran 1, dan submit berikutnya mengirim `turnNo: 1` lagi sehingga ditolak backend | Menunggu refetch otomatis `staleTime` (lambat dan tidak sinkron) |
+| Menambahkan banner indikator kemajuan AI di panggung bawah maskot & di dalam `RoomChatPanel` (`isAdvancing`, `advancingStep`) | Pengguna perlu kepastian visual bahwa sistem sedang menganalisis jawaban dan menyusun pertanyaan berikutnya | Hanya mengandalkan ikon jam pasir kecil di timer bar atas (tidak cukup terlihat) |
+| Mengubah status maskot ke `"thinking"` selama `isAdvancing` atau `phase === "processing"` | Maskot Visi harus mencerminkan proses berpikir AI dan timer jawaban dijeda selama AI menyusun pertanyaan | Membiarkan maskot tetap `"listening"` atau `"idle"` |
+| Memisahkan penanganan error di `use-live-call.ts` (STT vs submission vs TTS) | Sebelumnya satu try/catch memukul rata semua galat menjadi "Layanan suara sedang tidak tersedia", meskipun kegagalan sebenarnya berasal dari pengiriman jawaban atau browser TTS | Membiarkan try/catch tunggal (menyesatkan pengguna) |
+| Mengatur `audioTrack.enabled = !muted` dan menonaktifkan MediaRecorder secara tertib saat mute | Mengosongkan `chunksRef.current = []` di loop VAD merusak header container EBML/WebM dan menyebabkan rekaman berikutnya invalid | Membiarkan perekam berjalan terus saat mic dimatikan |
+| Mengaktifkan fallback kolom input teks di `RoomChatPanel` saat mic di-mute (`muted`) | Pengguna yang sengaja mematikan mikrofon harus tetap dapat mengirimkan jawaban melalui teks | Mewajibkan mikrofon aktif untuk menjawab |
+
+### 3. Routing
+Tidak ada perubahan rute FE. Rute terdampak: `/room/[sessionId]`.
+
+### 4. Files Changed
+- `app/(app)/room/[sessionId]/page.tsx` (DIUBAH) - Sinkronisasi query cache `queryKeys.turns` di `resolveNextTurn`; penambahan state `isAdvancing` & `advancingStep`; penambahan banner badge status AI di panggung; status maskot beralih ke `"thinking"`; jeda timer jawaban selama AI memproses; fallback chat saat mic di-mute.
+- `components/interview/RoomChatPanel.tsx` (DIUBAH) - Penambahan prop `isAdvancing` & `advancingStatus`; indikator pulsing kemajuan analisis di bawah jawaban; disable textarea dan tombol kirim selama proses pemrosesan untuk mencegah submit ganda.
+- `hooks/use-interview.ts` (DIUBAH) - Optimasi jeda awal polling `waitForNextTurn` (800ms pada percobaan pertama, 1000ms pada percobaan ke-2-3, lalu 1200ms) agar lebih responsif menangkap pekerjaan latar BE yang selesai dalam 1-3 detik.
+- `hooks/use-live-call.ts` (DIUBAH) - Pemisahan try/catch untuk transkripsi STT, submit jawaban ke BE, dan pemutaran TTS; kegagalan TTS tidak lagi menghentikan transisi giliran; sinkronisasi `track.enabled = !muted` dan stop/start MediaRecorder bersih tanpa merusak header file audio.
+
+### 5. UI Library yang Dipakai
+- Komponen dan token desain yang sudah ada: HeroUI, `iconoir-react`, `VisiMascot`, `ThinkingOrbs`.
+- Tidak ada penambahan dependensi baru.
+
+### 6. Acceptance Evidence
+- Cache React Query ter-update seketika setelah giliran berikutnya selesai dibuat di backend, nomor giliran dan pertanyaan berpindah ke turn 2.
+- Pengguna melihat banner *"Visi sedang menganalisis jawaban Anda…"* dan *"Visi sedang menyusun pertanyaan berikutnya…"*, serta maskot berpikir.
+- Textarea dan tombol submit terlindungi dari pengiriman ganda.
+- Pesan galat "Layanan suara sedang tidak tersedia" hanya muncul bila layanan STT benar-benar gagal.
+
+### 7. Verification
+- `npm run typecheck` (`tsc --noEmit`) -> 0 error.
+- `npm run lint` (`eslint .`) -> 0 error, 0 warning.
+- `npm run test` (`vitest run`) -> 33 berkas lulus (271 tests passed).
+- `npm run build` (`next build`) -> sukses (exit code 0).
+
+### 8. Skills dan Docs yang Dibaca
+- `docs/EXECUTION_LOG.md` (`EXEC-020`)
+- `docs/EXECUTION_LOG_FE.md` (`FE-EXEC-052`)
+- `docs/00_CODEBASE.md`
+- `AGENTS.md`
+
+### 9. Dampak ke Sisi Lain (kontrak/wiring)
+Tidak mengubah kontrak API backend maupun bentuk DTO.
+
+### 10. Known Issues / Next Step
+1. Entri berikutnya: **FE-EXEC-054**.
