@@ -2011,3 +2011,34 @@ Detail kontrak:
 2. **Cache memakai rencana yang identik untuk sesi berikutnya.** Topik, urutan, dan bobot sesi kedua sama persis dengan sesi pertama (yang memang disengaja - LLM sudah menentukan urutannya, dan bobot tetap per slot). Kalau varian topik per sesi dibutuhkan, itu perubahan produk tersendiri dan harus lewat LLM, bukan pengocokan di kode.
 3. **Belum ada migrasi database** - `generatedAt`/`reusedAt` tinggal di dalam kolom `jsonb` yang sudah ada, jadi deploy cukup `npm run build` tanpa `npm run db:migrate`.
 4. Entri berikutnya: **EXEC-020**.
+
+---
+
+## EXEC-020 (25 Des 2026) - Ketahanan Latar Wawancara (Promise.allSettled) & Dukungan Audio M4A pada STT
+
+### Ringkasan
+Menjawab 4 keluhan ruang wawancara di sisi backend terkait pembuatan giliran berikutnya dan kestabilan transmisi audio STT:
+1. **Ketahanan pekerjaan latar `POST /api/sessions/[sessionId]/turns/[turnNo]/answer` (BR-EVAL-007)**:
+   - Sebelumnya, fungsi `after()` membungkus tiga pekerjaan latar (`evaluateAnswer`, `advanceSession`, `linkPronunciationToAnswer`) dalam satu `Promise.all`. Jika salah satu tugas (mis. evaluasi jawaban) gagal atau mengalami timeout dari penyedia LLM, `Promise.all` langsung reject sehingga eksekusi pembuatan giliran berikutnya (`advanceSession`) berisiko terinterupsi atau tidak tercatat rapi.
+   - Diubah menjadi `Promise.allSettled`: ketiga pekerjaan berjalan sepenuhnya independen. Kegagalan atau penolakan evaluasi tidak lagi menggagalkan pembuatan pertanyaan giliran berikutnya. Status penolakan dicatat per tugas di log server.
+2. **Dukungan MIME audio `.m4a` pada STT Groq (`lib/providers/stt/groq.ts`)**:
+   - `extensionForMime()` sebelumnya memetakan `webm`, `ogg`, `wav`, `mp4`, dan `mpeg`. Audio dengan MIME `audio/m4a` atau `audio/x-m4a` (sering dihasilkan oleh Safari/WebKit atau container rekaman tertentu) jatuh ke ekstensi `.bin`.
+   - Groq API menolak berkas audio dengan ekstensi yang tidak dikenali (`HTTP 400`). Ditambahkan pemetaan eksplisit `if (mimeType.includes("m4a")) return "m4a";`.
+3. **Uji Unit Pemilihan Topik Giliran (`tests/interview-turn-advance.test.ts`)**:
+   - Menambahkan pengujian komprehensif untuk fungsi `pickNextPlanTopic` guna memastikan urutan topik dari rencana (slot 1 hingga slot 6) dipilih secara deterministik sesuai topik yang sudah terpakai dan memiliki fallback yang aman.
+
+### Files Changed
+- `app/api/sessions/[sessionId]/turns/[turnNo]/answer/route.ts` (DIUBAH) - Mengganti `Promise.all` di dalam blok `after()` menjadi `Promise.allSettled` dan mencatat galat per pekerjaan latar.
+- `lib/providers/stt/groq.ts` (DIUBAH) - Menambahkan pemetaan ekstensi `"m4a"` pada `extensionForMime()`.
+- `tests/interview-turn-advance.test.ts` (BARU) - 5 skenario test unit untuk pemilihan topik berikutnya (`pickNextPlanTopic`).
+
+### Verification
+- `npm run test` -> 33 berkas lulus (271 tests passed), termasuk `tests/interview-turn-advance.test.ts`.
+- `npm run typecheck` -> lulus (0 error).
+- `npm run lint` -> lulus (0 warning, 0 error).
+- `npm run build` -> lulus (exit code 0).
+
+### Known Issues / Next Step
+1. Sisi FE diperbaiki dan dicatat di `docs/EXECUTION_LOG_FE.md` (`FE-EXEC-053`).
+2. Entri berikutnya: **EXEC-021**.
+

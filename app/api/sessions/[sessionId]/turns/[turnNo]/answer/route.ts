@@ -165,29 +165,34 @@ export async function POST(
     // Evaluasi + pembuatan giliran berikutnya berjalan DI LUAR jalur request
     // (BR-EVAL-007). Respons 201 terkirim lebih dulu.
     after(async () => {
-      try {
-        // Ketiganya saling bebas: penilaian jawaban, pembuatan pertanyaan
-        // berikutnya, dan penautan hasil pengucapan ke baris jawaban.
-        // Semuanya dijalankan bersamaan agar pekerjaan latar tidak
-        // melebihi maxDuration.
-        await Promise.all([
-          evaluateAnswer(answer.id),
-          advanceSession({
-            session,
-            answeredTurn: turn,
-            answerCharCount: answer.charCount,
-          }),
-          linkPronunciationToAnswer({
-            sessionId,
-            turnNumber: turn.turnNumber,
-            answerId: answer.id,
-          }),
-        ]);
-      } catch (error) {
-        console.error("[interviu] pekerjaan latar gagal", {
+      // Ketiganya saling bebas: penilaian jawaban, pembuatan pertanyaan
+      // berikutnya, dan penautan hasil pengucapan ke baris jawaban.
+      // Menggunakan Promise.allSettled agar kegagalan evaluasi tidak
+      // menggagalkan pembuatan pertanyaan berikutnya (BR-EVAL-007).
+      const results = await Promise.allSettled([
+        evaluateAnswer(answer.id),
+        advanceSession({
+          session,
+          answeredTurn: turn,
+          answerCharCount: answer.charCount,
+        }),
+        linkPronunciationToAnswer({
+          sessionId,
+          turnNumber: turn.turnNumber,
           answerId: answer.id,
-          reason: error instanceof Error ? error.message : "unknown",
-        });
+        }),
+      ]);
+
+      for (const res of results) {
+        if (res.status === "rejected") {
+          console.error("[interviu] pekerjaan latar gagal", {
+            answerId: answer.id,
+            reason:
+              res.reason instanceof Error
+                ? res.reason.message
+                : String(res.reason),
+          });
+        }
       }
     });
 
