@@ -24,6 +24,11 @@ export function CvUploadPanel({ userId, currentCv }: CvUploadPanelProps) {
   const [rawText, setRawText] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showProcessingPipeline, setShowProcessingPipeline] = useState(false);
+  /**
+   * Keempat tahap pemrosesan CV sudah selesai ditampilkan.
+   * Badge "CV siap" baru muncul setelah tahap terakhir benar-benar tampil.
+   */
+  const [extractionStagesDone, setExtractionStagesDone] = useState(true);
 
   const uploadDoc = useUploadDocument(userId);
   const pasteDoc = usePasteDocument(userId);
@@ -45,11 +50,13 @@ export function CvUploadPanel({ userId, currentCv }: CvUploadPanelProps) {
     }
 
     try {
+      setExtractionStagesDone(false);
       setShowProcessingPipeline(true);
       await uploadDoc.mutateAsync({ file, kind: "cv" });
     } catch (err) {
       if (err instanceof ApiClientError && err.code === "EXTRACTION_FAILED") {
         setShowProcessingPipeline(false);
+        setExtractionStagesDone(true);
         setErrorMsg(
           "Berkas tidak terbaca (kemungkinan hasil scan gambar). Silakan tempel teks CV Anda di sini."
         );
@@ -60,6 +67,7 @@ export function CvUploadPanel({ userId, currentCv }: CvUploadPanelProps) {
         err instanceof Error ? err.message : "Gagal mengunggah berkas CV."
       );
       setShowProcessingPipeline(false);
+      setExtractionStagesDone(true);
     }
   };
 
@@ -72,12 +80,16 @@ export function CvUploadPanel({ userId, currentCv }: CvUploadPanelProps) {
       return;
     }
     try {
+      setExtractionStagesDone(false);
+      setShowProcessingPipeline(true);
       await pasteDoc.mutateAsync({
         kind: "cv",
         title: pasteTitle.trim() || "CV Tempel",
         rawText: trimmed,
       });
     } catch (err) {
+      setShowProcessingPipeline(false);
+      setExtractionStagesDone(true);
       setErrorMsg(
         err instanceof Error ? err.message : "Gagal menyimpan teks CV."
       );
@@ -95,7 +107,7 @@ export function CvUploadPanel({ userId, currentCv }: CvUploadPanelProps) {
             Hanya teks yang disimpan. Berkas asli langsung dibuang setelah diekstrak.
           </p>
         </div>
-        {currentCv && !isPending && (
+        {currentCv && !isPending && extractionStagesDone && (
           <span className="motion-safe:animate-[interviu-ai-pop_260ms_cubic-bezier(.23,1,.32,1)_both] inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">
             <Check className="h-3.5 w-3.5 motion-safe:animate-[interviu-ai-pop_260ms_cubic-bezier(.23,1,.32,1)_both]" aria-hidden="true" />
             CV siap
@@ -171,24 +183,6 @@ export function CvUploadPanel({ userId, currentCv }: CvUploadPanelProps) {
             </p>
           </div>
 
-          {(uploadDoc.isPending || showProcessingPipeline) && (
-            <div className="mt-3 space-y-2" aria-live="polite">
-              <AiProcessingPipeline
-                isComplete={!uploadDoc.isPending}
-                onComplete={() => setShowProcessingPipeline(false)}
-                className="w-full"
-                detail="Mengekstrak teks dan memeriksa isi dokumen..."
-                steps={[
-                  "Menerima berkas CV",
-                  "Membaca isi dokumen",
-                  "Menyiapkan profil untuk ditinjau",
-                ]}
-              />
-              <div className="relative h-1 overflow-hidden rounded-full bg-[var(--color-surface-tint)]" aria-hidden="true">
-                <span className="absolute inset-y-0 left-0 w-1/3 rounded-full bg-[var(--color-primary)] motion-safe:animate-[interviu-ai-shimmer_1.15s_ease-in-out_infinite]" />
-              </div>
-            </div>
-          )}
         </Tabs.Panel>
 
         <Tabs.Panel id="paste">
@@ -238,7 +232,31 @@ export function CvUploadPanel({ userId, currentCv }: CvUploadPanelProps) {
         </Tabs.Panel>
       </Tabs>
 
-      {currentCv && !isPending && (
+      {/* Pipeline di luar tab supaya jalur unggah berkas dan tempel teks
+          memakai tahapan AI yang sama. */}
+      {(isPending || showProcessingPipeline) && (
+        <div className="mt-3 space-y-2" aria-live="polite">
+          <AiProcessingPipeline
+            isComplete={!isPending}
+            onComplete={() => {
+              setShowProcessingPipeline(false);
+              setExtractionStagesDone(true);
+            }}
+            className="w-full"
+            detail="Mengekstrak teks dan memeriksa isi dokumen..."
+            steps={[
+              "Menerima berkas CV",
+              "Membaca isi dokumen",
+              "Menyiapkan profil untuk ditinjau",
+            ]}
+          />
+          <div className="relative h-1 overflow-hidden rounded-full bg-[var(--color-surface-tint)]" aria-hidden="true">
+            <span className="absolute inset-y-0 left-0 w-1/3 rounded-full bg-[var(--color-primary)] motion-safe:animate-[interviu-ai-shimmer_1.15s_ease-in-out_infinite]" />
+          </div>
+        </div>
+      )}
+
+      {currentCv && !isPending && extractionStagesDone && (
         <div className="mt-4 rounded-xl bg-[var(--color-surface-mist)]/50 p-3.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">

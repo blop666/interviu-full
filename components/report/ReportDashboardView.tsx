@@ -39,7 +39,7 @@ import { Progress, ProgressCircle } from "@/components/ui/progress";
 import { useSessionReport } from "@/hooks/use-report";
 import { LANG_NAME, formatShortDate } from "@/lib/session-format";
 import { cn } from "@/lib/utils";
-import { AiStatusTracker } from "@/components/ui/spectrum-ai";
+import { AiProcessingPipeline } from "@/components/ui/spectrum-ai";
 
 /* ─── Chart config ───────────────────────────────────────────── */
 const reportChartConfig = {
@@ -126,6 +126,12 @@ function SkillItem({ label, value }: { label: string; value: number }) {
 export function ReportDashboardView({ sessionId }: { sessionId: string }) {
   const { data: report, isLoading, isError, refetch } = useSessionReport(sessionId);
   const [checkedSteps, setCheckedSteps] = useState<string[]>([]);
+  /**
+   * Id sesi yang keempat tahap analisisnya sudah selesai terlihat.
+   * Disimpan per sesi supaya pindah sesi selalu memulai pipeline dari awal.
+   */
+  const [analysisStagesDoneFor, setAnalysisStagesDoneFor] = useState<string | null>(null);
+  const analysisStagesDone = analysisStagesDoneFor === sessionId;
 
   /* ── State galat memuat laporan ── */
   if (isError && !report) {
@@ -151,7 +157,7 @@ export function ReportDashboardView({ sessionId }: { sessionId: string }) {
   }
 
   /* ── Analisis report: jangan tampilkan skeleton tanpa konteks ── */
-  if (isLoading || !report) {
+  if (isLoading || !report || !analysisStagesDone) {
     return (
       <div className="flex min-h-[calc(100dvh-8rem)] items-center justify-center px-4">
         <div className="w-full max-w-xl rounded-[28px] border border-[var(--color-border-subtle)] bg-white/85 p-5 shadow-[0_20px_50px_-36px_rgba(57,48,184,.8)] sm:p-7 motion-safe:animate-[interviu-ai-enter_420ms_cubic-bezier(.23,1,.32,1)_both]">
@@ -166,13 +172,15 @@ export function ReportDashboardView({ sessionId }: { sessionId: string }) {
             terverifikasi, dan merangkumnya menjadi laporan. Halaman ini akan
             diperbarui otomatis — tidak perlu mengirim ulang sesi.
           </p>
-          <AiStatusTracker
+          <AiProcessingPipeline
             className="mt-5"
+            isComplete={Boolean(report)}
+            onComplete={() => setAnalysisStagesDoneFor(sessionId)}
             steps={[
-              { label: "Menyimpan jawaban sesi", status: "done" },
-              { label: "Menganalisis isi dan bahasa", status: "active" },
-              { label: "Memverifikasi koreksi", status: "pending" },
-              { label: "Menyusun ringkasan laporan", status: "pending" },
+              "Menyimpan jawaban sesi",
+              "Menganalisis isi dan bahasa",
+              "Memverifikasi koreksi",
+              "Menyusun ringkasan laporan",
             ]}
           />
           <p className="mt-3 text-center text-[11px] text-[var(--color-secondary)]">

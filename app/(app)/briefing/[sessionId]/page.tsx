@@ -12,7 +12,7 @@ import {
   WarningTriangle,
 } from "iconoir-react";
 import { useBriefing } from "@/hooks/use-plan";
-import { AiStatusTracker } from "@/components/ui/spectrum-ai";
+import { AiProcessingPipeline } from "@/components/ui/spectrum-ai";
 
 export default function BriefingPage({
   params,
@@ -24,6 +24,12 @@ export default function BriefingPage({
   const { data: briefing, isLoading } = useBriefing(sessionId);
 
   const [micStatus, setMicStatus] = useState<"idle" | "ready" | "denied">("idle");
+  /**
+   * Id sesi yang keempat tahap briefnya sudah selesai ditampilkan.
+   * Disimpan per sesi supaya pindah sesi selalu memulai pipeline dari awal.
+   */
+  const [briefingStagesDoneFor, setBriefingStagesDoneFor] = useState<string | null>(null);
+  const briefingStagesDone = briefingStagesDoneFor === sessionId;
 
   const handleCheckMic = async () => {
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -39,16 +45,18 @@ export default function BriefingPage({
     }
   };
 
-  if (isLoading || !briefing) {
+  if (isLoading || !briefing || !briefingStagesDone) {
     return (
       <div className="mx-auto max-w-3xl space-y-4 motion-safe:animate-[interviu-ai-enter_360ms_cubic-bezier(.23,1,.32,1)_both]">
         <Skeleton className="h-10 w-56 rounded-xl" />
-        <AiStatusTracker
+        <AiProcessingPipeline
           compact
+          isComplete={Boolean(briefing)}
+          onComplete={() => setBriefingStagesDoneFor(sessionId)}
           steps={[
-            { label: "Memuat ringkasan rencana", status: "active" },
-            { label: "Menyiapkan briefing etiket", status: "pending" },
-            { label: "Mengecek kesiapan ruang", status: "pending" },
+            "Memuat ringkasan rencana",
+            "Menyiapkan briefing etiket",
+            "Mengecek kesiapan ruang",
           ]}
         />
       </div>

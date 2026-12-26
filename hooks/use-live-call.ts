@@ -1,8 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useTtsSpeaker, useTranscribeAudio } from "@/hooks/use-speech";
-import { IDLE_VAD, MIN_SEGMENT_MS, stepVad, type VadState } from "@/lib/live-audio";
+import {
+  stopSpeaking,
+  useTtsSpeaker,
+  useTranscribeAudio,
+} from "@/hooks/use-speech";
+import {
+  canRecordAnswer,
+  IDLE_VAD,
+  MIN_SEGMENT_BYTES,
+  MIN_SEGMENT_MS,
+  stepVad,
+  type VadState,
+} from "@/lib/live-audio";
 import type { TargetLang } from "@/types/profile";
 import type { TranscribeResponseDTO } from "@/types/speech";
 
@@ -36,6 +47,12 @@ interface LiveCallOptions {
   muted: boolean;
   /** Saat mati, interviewer tidak membacakan pertanyaan dengan suara. */
   speakerEnabled: boolean;
+  /**
+   * True ketika ada suara lain yang sedang berbunyi (mis. tombol "Putar
+   * ulang" di panel obrolan). Recorder dijeda supaya suara AI tidak
+   * tertangkap mikrofon dan dianalisis sebagai jawaban pengguna.
+   */
+  speakerBusy?: boolean;
   sessionId: string;
   targetLang: TargetLang;
   question: string;
@@ -48,6 +65,33 @@ interface LiveCallOptions {
 }
 
 /**
+ * Batas waktu pemutaran TTS sebelum alur tetap dilanjutkan (ms).
+ *
+ * Pemutaran audio di browser bisa menggantung (audio tidak pernah memicu
+ * `ended`). Tanpa batas ini, giliran berikutnya tidak pernah dimulai dan
+ * teks pertanyaan tetap tertahan di placeholder.
+ */
+const TTS_PLAYBACK_TIMEOUT_MS = 30_000;
+
+/** Jalankan promise dengan batas waktu; `null` bila melewati batas. */
+async function withTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs: number,
+): Promise<T | null> {
+  let timer: number | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<null>((resolve) => {
+        timer = window.setTimeout(() => resolve(null), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) window.clearTimeout(timer);
+  }
+}
+
+/**
  * Mode panggilan: mikrofon terus menyala, jenjang diam memotong jawaban,
  * transkrip dikirim otomatis, lalu interviewer membacakan pertanyaan berikutnya.
  * Tidak ada tombol kirim — pengguna bicara seperti pada panggilan biasa.
@@ -56,6 +100,7 @@ export function useLiveCall({
   enabled,
   muted,
   speakerEnabled,
+  speakerBusy = false,
   sessionId,
   targetLang,
   question,
@@ -94,6 +139,7 @@ export function useLiveCall({
     onError,
     muted,
     speakerEnabled,
+    speakerBusy,
   });
   useEffect(() => {
     opts.current = {
@@ -106,6 +152,7 @@ export function useLiveCall({
       onError,
       muted,
       speakerEnabled,
+      speakerBusy,
     };
   });
 
@@ -129,10 +176,14 @@ export function useLiveCall({
       const mime = rec?.mimeType || "audio/webm";
       const blob = new Blob(chunks, { type: mime });
 
-      // Terlalu pendek bukan jawaban (minimal 1000ms dan minimal ~2KB); lanjut mendengarkan.
-      if (blob.size < 2000 || duration < MIN_SEGMENT_MS) {
-        startRecorderRef.current(segmentTurnRef.current);
-        setPhase("listening");
+      // Terlalu pendek bukan jawaban; lanjut mendengarkan.
+      if (blob.size < MIN_SEGMENT_BYTES || duration < MIN_SEGMENT_MS) {
+        // Jangan hidupkan recorder bila suara lain (mis. "Putar ulang")
+        // sedang berbunyi - rekaman baru akan dibuat setelah suara selesai.
+        if (!opts.current.speakerBusy) {
+          startRecorderRef.current(segmentTurnRef.current);
+          setPhase("listening");
+        }
         return;
       }
 
@@ -188,19 +239,30 @@ export function useLiveCall({
       // Langkah 3: Giliran berikutnya siap -> bacakan dengan TTS (bila aktif)
       if (next) {
         setPhase("speaking");
-        if (opts.current.speakerEnabled) {
-          try {
-            await speak(next.question, opts.current.targetLang, "question");
-          } catch {
-            // Kegagalan audio TTS tidak boleh memblokir jalannya giliran;
-            // teks pertanyaan sudah tampil di panggung dan panel obrolan.
+        const nextTurnNo = next.turnNo;
+        try {
+          if (opts.current.speakerEnabled) {
+            const played = await withTimeout(
+              speak(next.question, opts.current.targetLang, "question", () => {
+                // Teks muncul begitu Visi mulai bicara, bukan setelah audio
+                // selesai - pengguna bisa langsung membaca pertanyaannya.
+                opts.current.onQuestionAudioReady?.(nextTurnNo);
+              }),
+              TTS_PLAYBACK_TIMEOUT_MS,
+            );
+            // Timeout: suara lama bisa saja masih berbunyi dan ikut
+            // tertangkap mikrofon, jadi hentikan sebelum lanjut.
+            if (played === null) stopSpeaking();
           }
-          opts.current.onQuestionAudioReady?.(next.turnNo);
-        } else {
-          opts.current.onQuestionAudioReady?.(next.turnNo);
+        } catch {
+          // Kegagalan audio TTS tidak boleh memblokir jalannya giliran;
+          // teks pertanyaan sudah tampil di panggung dan panel obrolan.
+        } finally {
+          // Teks pertanyaan WAJIB tampil: audio sukses, gagal, atau timeout.
+          opts.current.onQuestionAudioReady?.(nextTurnNo);
         }
         if (!aliveRef.current) return;
-        startRecorderRef.current(next.turnNo);
+        startRecorderRef.current(nextTurnNo);
       }
       setPhase("listening");
     },
@@ -210,6 +272,15 @@ export function useLiveCall({
   const startRecorder = useCallback(
     (nextTurnNo: number) => {
       if (!streamRef.current || !aliveRef.current) return;
+      // Saat suara lain berbunyi (mis. "Putar ulang"), rekaman harus dijeda
+      // supaya suara AI tidak dianggap sebagai jawaban pengguna.
+      if (
+        !canRecordAnswer({
+          muted: opts.current.muted,
+          speakerBusy: opts.current.speakerBusy,
+        })
+      )
+        return;
 
       // Pastikan recorder lama dihentikan bersih jika masih aktif
       const oldRec = recorderRef.current;
@@ -246,7 +317,13 @@ export function useLiveCall({
       }
 
       rec.ondataavailable = (e) => {
-        if (e.data.size > 0 && !opts.current.muted) {
+        if (
+          e.data.size > 0 &&
+          canRecordAnswer({
+            muted: opts.current.muted,
+            speakerBusy: opts.current.speakerBusy,
+          })
+        ) {
           chunksRef.current.push(e.data);
         }
       };
@@ -275,6 +352,40 @@ export function useLiveCall({
     segmentTurnRef.current = turnNo;
   }, [turnNo]);
 
+  /**
+   * Jeda rekaman ketika ada suara lain yang berbunyi ("Putar ulang").
+   *
+   * Tanpa jeda ini, suara Visi ikut tertangkap mikrofon dan dianalisis
+   * sebagai jawaban pengguna - bukan sekadar suara yang harus diabaikan.
+   */
+  useEffect(() => {
+    if (speakerBusy) {
+      const rec = recorderRef.current;
+      chunksRef.current = [];
+      vadRef.current = IDLE_VAD;
+      segmentMsRef.current = 0;
+      cuttingRef.current = false;
+      if (rec && rec.state !== "inactive") {
+        // Matikan handler supaya segmen yang dibuang tidak memicu transkripsi.
+        rec.onstop = null;
+        rec.ondataavailable = null;
+        try {
+          rec.stop();
+        } catch {
+          // Abaikan
+        }
+      }
+      recorderRef.current = null;
+      return;
+    }
+
+    if (!aliveRef.current || opts.current.muted) return;
+    const rec = recorderRef.current;
+    if (!rec || rec.state === "inactive") {
+      startRecorder(segmentTurnRef.current);
+    }
+  }, [speakerBusy, startRecorder]);
+
   useEffect(() => {
     if (streamRef.current) {
       streamRef.current.getAudioTracks().forEach((track) => {
@@ -286,8 +397,11 @@ export function useLiveCall({
       chunksRef.current = [];
       vadRef.current = IDLE_VAD;
       if (rec && rec.state !== "inactive") {
+        rec.onstop = null;
+        rec.ondataavailable = null;
         rec.stop();
       }
+      recorderRef.current = null;
     } else if (aliveRef.current && (!rec || rec.state === "inactive")) {
       startRecorder(segmentTurnRef.current);
     }
@@ -350,8 +464,16 @@ export function useLiveCall({
         }
       }
 
-      // Mikrofon bisu atau sedang tidak dalam fase mendengarkan (misal saat interviewer berbicara atau backend memproses)
-      if (opts.current.muted || phaseRef.current !== "listening") {
+      // Mikrofon bisu, sedang tidak dalam fase mendengarkan (misal saat
+      // interviewer berbicara atau backend memproses), atau ada suara lain
+      // yang berbunyi (tombol "Putar ulang").
+      if (
+        !canRecordAnswer({
+          muted: opts.current.muted,
+          speakerBusy: opts.current.speakerBusy,
+        }) ||
+        phaseRef.current !== "listening"
+      ) {
         vadRef.current = IDLE_VAD;
         return;
       }
@@ -411,13 +533,30 @@ export function useLiveCall({
 
       aliveRef.current = true;
       setPhase("speaking");
-      if (opts.current.speakerEnabled) {
-        await speak(opts.current.question, opts.current.targetLang, "question");
-        opts.current.onQuestionAudioReady?.(opts.current.turnNo);
-      } else {
-        // Tanpa TTS, teks pertanyaan menjadi fallback utama dan harus langsung
-        // dibuka agar Room tidak tertahan pada state loading.
-        opts.current.onQuestionAudioReady?.(opts.current.turnNo);
+      const bootTurnNo = opts.current.turnNo;
+      try {
+        if (opts.current.speakerEnabled) {
+          const played = await withTimeout(
+            speak(
+              opts.current.question,
+              opts.current.targetLang,
+              "question",
+              () => {
+                // Teks muncul begitu Visi mulai bicara, bukan setelah audio
+                // selesai - pengguna bisa langsung membaca pertanyaannya.
+                opts.current.onQuestionAudioReady?.(bootTurnNo);
+              },
+            ),
+            TTS_PLAYBACK_TIMEOUT_MS,
+          );
+          if (played === null) stopSpeaking();
+        }
+      } catch {
+        // Kegagalan TTS tidak boleh memblokir masuknya ke ruang wawancara.
+      } finally {
+        // Tanpa TTS, teks pertanyaan menjadi fallback utama dan harus
+        // selalu dibuka agar Room tidak tertahan pada state loading.
+        opts.current.onQuestionAudioReady?.(bootTurnNo);
       }
       if (cancelled || !aliveRef.current) return;
       setPhase("listening");

@@ -7,7 +7,7 @@ import { ArrowLeft, Microscope, Page, Suitcase, Translate } from "iconoir-react"
 import { CvUploadPanel } from "@/components/doc/CvUploadPanel";
 import { SupportingDocsList } from "@/components/doc/SupportingDocsList";
 import { JobInputPanel } from "@/components/job/JobInputPanel";
-import { AiStatusTracker } from "@/components/ui/spectrum-ai";
+import { AiProcessingPipeline } from "@/components/ui/spectrum-ai";
 import { useMe } from "@/hooks/use-auth";
 import { useDocuments } from "@/hooks/use-documents";
 import { useExtractProfile } from "@/hooks/use-profile";
@@ -47,6 +47,9 @@ export default function SetupPage() {
 
   const [activeStep, setActiveStep] = useState<1 | 2>(1);
   const [analyzedJob, setAnalyzedJob] = useState<JobPostingDTO | null>(null);
+  /** Tahap penyusunan profil: idle -> running -> done (atau error). */
+  const [profileStage, setProfileStage] = useState<"idle" | "running" | "done" | "error">("idle");
+  const [profileError, setProfileError] = useState<string | null>(null);
 
   const { data: docsData } = useDocuments(userId);
   const extractProfile = useExtractProfile(userId);
@@ -57,7 +60,19 @@ export default function SetupPage() {
 
   const handleContinueToUnderstand = async () => {
     if (!currentCv) return;
-    await extractProfile.mutateAsync(currentCv.id);
+    setProfileError(null);
+    setProfileStage("running");
+    try {
+      await extractProfile.mutateAsync(currentCv.id);
+      setProfileStage("done");
+    } catch {
+      setProfileStage("error");
+      setProfileError("Gagal menyusun profil dari CV. Coba lagi sebentar.");
+    }
+  };
+
+  /** Navigasi baru terjadi setelah keempat tahap AI selesai ditampilkan. */
+  const goToUnderstand = () => {
     const jobParam = analyzedJob ? `?jobId=${encodeURIComponent(analyzedJob.id)}` : "";
     router.push(`/understand/new${jobParam}`);
   };
@@ -143,17 +158,6 @@ export default function SetupPage() {
               <CvUploadPanel userId={userId} currentCv={currentCv} />
               <SupportingDocsList userId={userId} items={supportingDocs} />
 
-              {extractProfile.isPending && (
-                <AiStatusTracker
-                  compact
-                  steps={[
-                    { label: "CV siap diproses", status: "done" },
-                    { label: "Mengenali pengalaman dan pendidikan", status: "active" },
-                    { label: "Menyusun profil karier", status: "pending" },
-                  ]}
-                />
-              )}
-
               <Button
                 type="button"
                 variant="primary"
@@ -191,11 +195,32 @@ export default function SetupPage() {
                 onJobAnalyzed={setAnalyzedJob}
               />
 
+              {/* Penyusunan profil terjadi di langkah ini, jadi pipeline-nya
+                  juga tampil di sini - bukan di langkah CV. */}
+              {(profileStage === "running" || profileStage === "done") && (
+                <AiProcessingPipeline
+                  compact
+                  isComplete={profileStage === "done"}
+                  onComplete={goToUnderstand}
+                  steps={[
+                    "CV siap diproses",
+                    "Mengenali pengalaman dan pendidikan",
+                    "Menyusun profil karier",
+                  ]}
+                />
+              )}
+
+              {profileError && (
+                <p role="alert" className="text-xs text-red-700">
+                  {profileError}
+                </p>
+              )}
+
               <div className="flex flex-col gap-2.5 sm:flex-row">
                 <Button
                   type="button"
                   variant="outline"
-                  isDisabled={extractProfile.isPending}
+                  isDisabled={extractProfile.isPending || profileStage !== "idle"}
                   onPress={handleContinueToUnderstand}
                   className="min-h-[48px] flex-1 rounded-xl border-[var(--color-border)] bg-[var(--color-surface)] text-sm font-medium text-[var(--color-on-surface)]"
                 >
@@ -204,7 +229,7 @@ export default function SetupPage() {
                 <Button
                   type="button"
                   variant="primary"
-                  isDisabled={extractProfile.isPending}
+                  isDisabled={extractProfile.isPending || profileStage !== "idle"}
                   onPress={handleContinueToUnderstand}
                   className="min-h-[48px] flex-1 rounded-xl bg-[var(--color-on-surface)] text-sm font-medium text-white transition-[background-color,transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:bg-[var(--color-primary)] hover:shadow-[0_14px_28px_-18px_rgba(57,48,184,.95)] disabled:translate-y-0"
                 >

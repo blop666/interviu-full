@@ -20,7 +20,7 @@ import {
   Xmark,
 } from "iconoir-react";
 import { RoomChatPanel } from "@/components/interview/RoomChatPanel";
-import { AiStatusTracker } from "@/components/ui/spectrum-ai";
+import { AiProcessingPipeline } from "@/components/ui/spectrum-ai";
 import { VisiMascot } from "@/components/mascot/VisiMascot";
 import { TimerDisplay, TimerIcon, TimerRoot } from "@/components/ui/timer";
 import { Orb, type OrbLook } from "@/components/ui/thinking-orbs";
@@ -122,6 +122,12 @@ export default function InterviewRoomPage({
   const [isPreparing, setIsPreparing] = useState(false);
   const [prepareError, setPrepareError] = useState<string | null>(null);
   const [prepareAttempt, setPrepareAttempt] = useState(0);
+  /**
+   * Keempat tahap persiapan selesai ditampilkan -> baru masuk ke ruang
+   * wawancara. Di-set `false` hanya saat sesi benar-benar disiapkan ulang,
+   * sehingga pengguna yang membuka sesi berjalan tidak menunggu pipeline.
+   */
+  const [prepStagesDone, setPrepStagesDone] = useState(true);
 
   useEffect(() => {
     if (!state) return;
@@ -135,6 +141,7 @@ export default function InterviewRoomPage({
     const prepare = async () => {
       setIsPreparing(true);
       setPrepareError(null);
+      setPrepStagesDone(false);
 
       try {
         try {
@@ -234,6 +241,8 @@ export default function InterviewRoomPage({
   const [isAdvancing, setIsAdvancing] = useState(false);
   const [advancingStep, setAdvancingStep] = useState<"analyzing" | "generating" | null>(null);
   const [completionPhase, setCompletionPhase] = useState<"idle" | "analyzing" | "ready">("idle");
+  /** Laporan sudah siap diproses; gerbang untuk membuka pilihan navigasi. */
+  const [reportReady, setReportReady] = useState(false);
   const completionStartedRef = useRef(false);
 
   const { mascotState, setMascotState } = useMascotState("listening");
@@ -243,10 +252,11 @@ export default function InterviewRoomPage({
     if (completionStartedRef.current) return;
     completionStartedRef.current = true;
     setCompletionPhase("analyzing");
+    setReportReady(false);
     void waitForReportReady(sessionId, state?.totalTurns ?? 6).then(() => {
-      // Even if a provider is slow, let the user choose the report after the
-      // bounded wait; the report page itself keeps polling with a clear status.
-      setCompletionPhase("ready");
+      // Laporan sudah bisa diambil. Pilihan navigasi baru muncul setelah
+      // keempat tahap AI selesai ditampilkan (lihat AiProcessingPipeline).
+      setReportReady(true);
     });
   };
 
@@ -390,6 +400,9 @@ export default function InterviewRoomPage({
     enabled: phase === "active",
     muted,
     speakerEnabled: speakerOn,
+    // "Putar ulang" membunyikan suara Visi lewat pemutar terpisah. Recorder
+    // harus dijeda supaya suara itu tidak ikut dianalisis sebagai jawaban.
+    speakerBusy: manualSpeaking,
     sessionId,
     targetLang: state?.targetLang ?? "en-US",
     question: activeTurn?.questionText ?? "",
@@ -485,12 +498,23 @@ export default function InterviewRoomPage({
       setDisplayQuestion(null);
       setRevealedTurnNo(null);
       setChatOpen(true);
-      if (speakerOn) {
-        await speak(
-          nextTurn.questionText,
-          state?.targetLang ?? "en-US",
-          "question",
-        );
+      try {
+        if (speakerOn) {
+          await speak(
+            nextTurn.questionText,
+            state?.targetLang ?? "en-US",
+            "question",
+            () => {
+              // Teks muncul begitu Visi mulai bicara.
+              setRevealedTurnNo(nextTurn.turnNumber);
+            },
+          );
+        }
+      } catch {
+        // Kegagalan audio tidak boleh menahan teks pertanyaan.
+      } finally {
+        // Teks pertanyaan WAJIB tampil: audio sukses, gagal, atau dilewati.
+        setRevealedTurnNo(nextTurn.turnNumber);
       }
     } catch (err) {
       setMascotState("error");
@@ -546,7 +570,7 @@ export default function InterviewRoomPage({
   }
 
   /* ── Sesi belum punya pertanyaan: sedang disiapkan ── */
-  if (!activeTurn) {
+  if (!activeTurn || !prepStagesDone) {
     return (
       <div className="flex min-h-[calc(100dvh-4rem)] items-center justify-center px-4">
         <div className="card-glass w-full max-w-xl p-6 text-center sm:p-8">
@@ -592,13 +616,15 @@ export default function InterviewRoomPage({
                 Visi menyusun rencana interviewer lalu menyiapkan pertanyaan
                 pertama. Proses ini butuh 10-20 detik.
               </p>
-              <AiStatusTracker
+              <AiProcessingPipeline
                 className="mt-5 text-left"
+                isComplete={Boolean(activeTurn)}
+                onComplete={() => setPrepStagesDone(true)}
                 steps={[
-                  { label: "Memuat profil dan konteks sesi", status: "done" },
-                  { label: "Menyiapkan pertanyaan pertama", status: "active" },
-                  { label: "Menyiapkan suara interviewer", status: "pending" },
-                  { label: "Ruang wawancara siap", status: "pending" },
+                  "Memuat profil dan konteks sesi",
+                  "Menyiapkan pertanyaan pertama",
+                  "Menyiapkan suara interviewer",
+                  "Ruang wawancara siap",
                 ]}
               />
             </>
@@ -879,7 +905,12 @@ export default function InterviewRoomPage({
 
               {/* Status Giliran Berbicara / Mendengarkan */}
               <div className="mt-2 flex items-center justify-center gap-2 text-[11px]">
-                {!questionIsRevealed ? (
+                {manualSpeaking ? (
+                  <span className="flex items-center gap-1.5 font-medium text-[var(--color-primary)]">
+                    <SoundHigh className="h-3.5 w-3.5 animate-pulse" />
+                    Visi sedang mengulang pertanyaan…
+                  </span>
+                ) : !questionIsRevealed ? (
                   <span className="flex items-center gap-1.5 font-medium text-[var(--color-secondary)]">
                     <span className="size-1.5 animate-pulse rounded-full bg-[var(--color-primary)]" />
                     Menyiapkan suara pertanyaan…
@@ -1069,13 +1100,15 @@ export default function InterviewRoomPage({
                     Jawabanmu sudah tersimpan. AI sedang menganalisis isi, bahasa,
                     dan koreksi tiap jawaban sebelum laporan ditampilkan.
                   </p>
-                  <AiStatusTracker
+                  <AiProcessingPipeline
                     compact
+                    isComplete={reportReady}
+                    onComplete={() => setCompletionPhase("ready")}
                     steps={[
-                      { label: "Menyimpan jawaban terakhir", status: "done" },
-                      { label: "Menganalisis isi dan bahasa", status: "active" },
-                      { label: "Memverifikasi koreksi", status: "pending" },
-                      { label: "Menyusun laporan hasil", status: "pending" },
+                      "Menyimpan jawaban terakhir",
+                      "Menganalisis isi dan bahasa",
+                      "Memverifikasi koreksi",
+                      "Menyusun laporan hasil",
                     ]}
                   />
                 </AlertDialog.Body>

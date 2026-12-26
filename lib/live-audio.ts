@@ -1,11 +1,35 @@
-/** RMS di atas nilai ini dianggap suara manusia, bukan noise latar (responsif terhadap suara lembut/pemula). */
-export const SPEECH_RMS = 0.025;
+/**
+ * RMS di atas nilai ini dianggap suara manusia, bukan noise latar.
+ *
+ * Nilainya sengaja dibuat dekat dengan ambang "suara lembut" pada indikator
+ * mikrofon (0.015 di `use-live-call`). Sebelumnya ambang VAD (0.025) jauh lebih
+ * tinggi daripada ambang indikator, sehingga suara pelan terlihat "berbicara"
+ * di orb tapi tidak pernah terdeteksi VAD -> pengguna harus mengulang jawaban.
+ */
+export const SPEECH_RMS = 0.016;
 /** Diam selama ini membuat segmen jawaban dipotong dan dikirim (2.2 detik agar tidak memotong jeda berpikir alami). */
 export const SILENCE_MS = 2200;
 /** Segmen lebih pendek dari ini dibuang (bukan jawaban). */
-export const MIN_SEGMENT_MS = 1000;
+export const MIN_SEGMENT_MS = 700;
+/** Rekaman di bawah ukuran ini dianggap kosong (bukan suara pengguna). */
+export const MIN_SEGMENT_BYTES = 1000;
 /** Segmen lebih panjang dari ini dipotong otomatis. */
 export const MAX_SEGMENT_MS = 45000;
+
+/**
+ * Gate perekaman jawaban.
+ *
+ * Audio hanya boleh masuk ke segmen jawaban bila mikrofon hidup dan tidak
+ * ada suara lain yang berbunyi. Tanpa aturan ini, suara Visi yang diputar
+ * ulang lewat tombol "Putar ulang" ikut tertangkap mikrofon lalu dianalisis
+ * sebagai jawaban pengguna.
+ */
+export function canRecordAnswer(params: {
+  muted: boolean;
+  speakerBusy: boolean;
+}): boolean {
+  return !params.muted && !params.speakerBusy;
+}
 
 export interface VadState {
   /** Sedang ada suara manusia. */

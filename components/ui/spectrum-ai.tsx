@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, Check, Copy, WarningTriangle } from "iconoir-react";
 import { cn } from "@/lib/utils";
+import { isPipelineComplete, resolvePipelineSteps } from "@/lib/ai-pipeline";
 import { TtsPlayButton } from "@/components/speech/TtsPlayButton";
 import type { TargetLang } from "@/types/profile";
 
@@ -50,10 +51,13 @@ export function AiStatusTracker({
   steps,
   compact = false,
   className,
+  isComplete = false,
 }: {
   steps: AiStep[];
   compact?: boolean;
   className?: string;
+  /** Semua tahap sudah selesai -> header berubah dari "LIVE" ke "DONE". */
+  isComplete?: boolean;
 }) {
   return (
     <>
@@ -71,9 +75,11 @@ export function AiStatusTracker({
           <span className="relative grid size-5 place-items-center rounded-full bg-[var(--color-surface-tint)] text-[var(--color-primary)]">
             <span className="size-1.5 rounded-full bg-current motion-safe:animate-[interviu-ai-breathe_1.4s_ease-in-out_infinite]" />
           </span>
-          AI sedang bekerja
+          {isComplete ? "AI selesai bekerja" : "AI sedang bekerja"}
         </span>
-        <span className="font-mono text-[10px] text-[var(--color-secondary)]">LIVE</span>
+        <span className="font-mono text-[10px] text-[var(--color-secondary)]">
+          {isComplete ? "DONE" : "LIVE"}
+        </span>
       </li>
       {steps.map((step, index) => {
         const active = step.status === "active";
@@ -147,12 +153,15 @@ export function AiProcessingPipeline({
   steps,
   detail,
   className,
+  compact = false,
   isComplete = true,
   onComplete,
 }: {
   steps: string[];
   detail?: string;
   className?: string;
+  /** Versi rapat untuk dialog sempit. */
+  compact?: boolean;
   /** Keep the tracker mounted until the final stage is visible. */
   isComplete?: boolean;
   onComplete?: () => void;
@@ -173,7 +182,8 @@ export function AiProcessingPipeline({
   }, [steps.length]);
 
   useEffect(() => {
-    if (!isComplete || activeIndex < steps.length - 1 || !onCompleteRef.current) return;
+    if (!isPipelineComplete(activeIndex, steps.length, isComplete)) return;
+    if (!onCompleteRef.current) return;
     const timer = window.setTimeout(() => onCompleteRef.current?.(), 500);
     return () => window.clearTimeout(timer);
   }, [activeIndex, isComplete, steps.length]);
@@ -181,16 +191,9 @@ export function AiProcessingPipeline({
   return (
     <AiStatusTracker
       className={className}
-      steps={steps.map((label, index) => ({
-        label,
-        status:
-          index < activeIndex || (isComplete && index === activeIndex)
-            ? "done"
-            : index === activeIndex
-              ? "active"
-              : "pending",
-        detail: index === activeIndex ? detail : undefined,
-      }))}
+      compact={compact}
+      isComplete={isPipelineComplete(activeIndex, steps.length, isComplete)}
+      steps={resolvePipelineSteps(steps, activeIndex, isComplete, detail)}
     />
   );
 }

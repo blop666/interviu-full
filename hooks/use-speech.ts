@@ -120,6 +120,16 @@ function stopAllActiveAudio() {
 }
 
 /**
+ * Hentikan pemutaran suara yang sedang berjalan.
+ *
+ * Dipakai saat alur interview perlu keluar lebih cepat (mis. pemutaran TTS
+ * melewati batas waktu) supaya suara lama tidak ikut tertangkap mikrofon.
+ */
+export function stopSpeaking() {
+  stopAllActiveAudio();
+}
+
+/**
  * Memutar teks sebagai suara dan resolve ketika suara selesai.
  * Stub BE → fallback `SpeechSynthesis` browser.
  *

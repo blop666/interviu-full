@@ -20,6 +20,12 @@ export function JobInputPanel({ currentJob, onJobAnalyzed }: JobInputPanelProps)
   const [url, setUrl] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showProcessingPipeline, setShowProcessingPipeline] = useState(false);
+  /**
+   * Keempat tahap analisis lowongan sudah selesai ditampilkan.
+   * Hasil analisis baru muncul setelah tahap terakhir benar-benar tampil,
+   * bukan langsung setelah respons pertama diterima.
+   */
+  const [analysisStagesDone, setAnalysisStagesDone] = useState(true);
 
   const analyzeJob = useAnalyzeJob();
 
@@ -34,6 +40,7 @@ export function JobInputPanel({ currentJob, onJobAnalyzed }: JobInputPanelProps)
         return;
       }
       try {
+        setAnalysisStagesDone(false);
         setShowProcessingPipeline(true);
         const res = await analyzeJob.mutateAsync({ rawText: trimmed, url: null });
         onJobAnalyzed(res);
@@ -42,6 +49,7 @@ export function JobInputPanel({ currentJob, onJobAnalyzed }: JobInputPanelProps)
           err instanceof Error ? err.message : "Gagal menganalisis lowongan."
         );
         setShowProcessingPipeline(false);
+        setAnalysisStagesDone(true);
       }
       return;
     }
@@ -51,12 +59,14 @@ export function JobInputPanel({ currentJob, onJobAnalyzed }: JobInputPanelProps)
       return;
     }
     try {
+      setAnalysisStagesDone(false);
       setShowProcessingPipeline(true);
       const res = await analyzeJob.mutateAsync({ url: url.trim(), rawText: null });
       onJobAnalyzed(res);
     } catch (err) {
       if (err instanceof ApiClientError && err.code === "JOB_FETCH_FAILED") {
         setShowProcessingPipeline(false);
+        setAnalysisStagesDone(true);
         setErrorMsg(
           "Link lowongan tidak dapat dibaca. Silakan salin dan tempel teks lowongannya."
         );
@@ -67,6 +77,7 @@ export function JobInputPanel({ currentJob, onJobAnalyzed }: JobInputPanelProps)
         err instanceof Error ? err.message : "Gagal membaca link lowongan."
       );
       setShowProcessingPipeline(false);
+      setAnalysisStagesDone(true);
     }
   };
 
@@ -81,7 +92,7 @@ export function JobInputPanel({ currentJob, onJobAnalyzed }: JobInputPanelProps)
             Membantu agent menyusun pertanyaan yang spesifik dengan posisi tujuan Anda.
           </p>
         </div>
-        {currentJob && (
+        {currentJob && analysisStagesDone && (
           <span className="motion-safe:animate-[interviu-ai-pop_260ms_cubic-bezier(.23,1,.32,1)_both] inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">
             <Check className="h-3.5 w-3.5" aria-hidden="true" />
             Teranalisis
@@ -172,7 +183,10 @@ export function JobInputPanel({ currentJob, onJobAnalyzed }: JobInputPanelProps)
         <div className="mt-3" aria-live="polite">
           <AiProcessingPipeline
             isComplete={!analyzeJob.isPending}
-            onComplete={() => setShowProcessingPipeline(false)}
+            onComplete={() => {
+              setShowProcessingPipeline(false);
+              setAnalysisStagesDone(true);
+            }}
             className="w-full"
             detail="Menganalisis posisi, perusahaan, dan persyaratan utama..."
             steps={[
@@ -188,7 +202,7 @@ export function JobInputPanel({ currentJob, onJobAnalyzed }: JobInputPanelProps)
         </div>
       )}
 
-      {currentJob && !analyzeJob.isPending && (
+      {currentJob && !analyzeJob.isPending && analysisStagesDone && (
         <div className="mt-4 motion-safe:animate-[interviu-ai-enter_420ms_cubic-bezier(.23,1,.32,1)_both] rounded-[20px] border border-[var(--color-border-subtle)] bg-[var(--color-surface-mist)]/50 p-3.5 shadow-[0_14px_30px_-26px_rgba(57,48,184,.7)]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm font-semibold text-[var(--color-on-surface)]">

@@ -102,7 +102,6 @@ export function SessionPlanBuilder({
       });
       setPlan(generated);
       setHasDismissedPlanModal(false);
-      setPlanModalOpen(true);
     } catch (err) {
       setShowPlanPipeline(false);
       setErrorMsg(
@@ -136,7 +135,12 @@ export function SessionPlanBuilder({
             <AiProcessingPipeline
               className="w-full"
               isComplete={!isBusy}
-              onComplete={() => setShowPlanPipeline(false)}
+              onComplete={() => {
+                setShowPlanPipeline(false);
+                // Modal rencana baru dibuka setelah keempat tahap selesai,
+                // supaya proses penyusunan rencana terlihat sampai akhir.
+                setPlanModalOpen(true);
+              }}
               steps={[
                 "Profil telah dikonfirmasi",
                 "Mencocokkan pengalaman dengan konteks lowongan",
