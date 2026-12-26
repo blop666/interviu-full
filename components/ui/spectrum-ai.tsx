@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ArrowRight, Check, Copy, WarningTriangle } from "iconoir-react";
 import { cn } from "@/lib/utils";
 import { TtsPlayButton } from "@/components/speech/TtsPlayButton";
@@ -13,6 +13,33 @@ export type AiStep = {
   detail?: string;
   status: AiStepStatus;
 };
+
+const AI_KEYFRAMES = `
+@keyframes interviu-ai-enter {
+  0% { opacity: 0; transform: translateY(6px) scale(.98); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes interviu-ai-pop {
+  0% { opacity: 0; transform: scale(.72); }
+  70% { transform: scale(1.12); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes interviu-ai-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes interviu-ai-shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+@keyframes interviu-ai-breathe {
+  0%, 100% { opacity: .55; transform: scale(.92); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+`;
+
+function AiKeyframes() {
+  return <style dangerouslySetInnerHTML={{ __html: AI_KEYFRAMES }} />;
+}
 
 /**
  * InterviU adaptation of Spectrum's AI activity/status patterns.
@@ -29,25 +56,49 @@ export function AiStatusTracker({
   className?: string;
 }) {
   return (
-    <ol
+    <>
+      <AiKeyframes />
+      <ol
       className={cn(
-        "space-y-2.5 rounded-[18px] bg-[var(--color-surface-mist)]/70 p-3.5",
-        compact && "space-y-2 p-3",
+        "relative overflow-hidden rounded-[20px] border border-[var(--color-border-subtle)] bg-white/80 p-4 shadow-[0_12px_30px_-24px_rgba(57,48,184,.65)]",
+        compact && "p-3.5",
         className,
       )}
       aria-label="Status proses AI"
     >
+      <li className="mb-3 flex items-center justify-between gap-3 border-b border-[var(--color-border-subtle)] pb-3">
+        <span className="flex items-center gap-2 text-[11px] font-semibold tracking-[.12em] text-[var(--color-secondary)] uppercase">
+          <span className="relative grid size-5 place-items-center rounded-full bg-[var(--color-surface-tint)] text-[var(--color-primary)]">
+            <span className="size-1.5 rounded-full bg-current motion-safe:animate-[interviu-ai-breathe_1.4s_ease-in-out_infinite]" />
+          </span>
+          AI sedang bekerja
+        </span>
+        <span className="font-mono text-[10px] text-[var(--color-secondary)]">LIVE</span>
+      </li>
       {steps.map((step, index) => {
         const active = step.status === "active";
         const done = step.status === "done";
         const error = step.status === "error";
         return (
-          <li key={`${step.label}-${index}`} className="flex items-start gap-2.5">
+          <li
+            key={`${step.label}-${index}`}
+            className="relative flex items-start gap-2.5 motion-safe:animate-[interviu-ai-enter_360ms_cubic-bezier(.23,1,.32,1)_both]"
+            style={{ animationDelay: `${index * 70}ms` }}
+          >
+            {index < steps.length - 1 && (
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "absolute top-6 left-[10px] h-[calc(100%+10px)] w-px origin-top bg-[var(--color-border-subtle)] transition-colors duration-500",
+                  done && "bg-emerald-300",
+                )}
+              />
+            )}
             <span
               className={cn(
-                "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border text-[10px] transition-colors",
-                done && "border-emerald-200 bg-emerald-50 text-emerald-700",
-                active && "border-[var(--color-primary)] bg-[var(--color-primary)] text-white",
+                "relative z-10 mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border text-[10px] transition-[background-color,border-color,color,transform] duration-300",
+                done && "border-emerald-200 bg-emerald-50 text-emerald-700 motion-safe:animate-[interviu-ai-pop_260ms_cubic-bezier(.23,1,.32,1)_both]",
+                active && "border-[var(--color-primary)] bg-[var(--color-primary)] text-white shadow-[0_0_0_4px_var(--color-surface-tint)]",
                 error && "border-red-200 bg-red-50 text-red-700",
                 step.status === "pending" &&
                   "border-[var(--color-border)] bg-white text-[var(--color-secondary)]",
@@ -58,7 +109,7 @@ export function AiStatusTracker({
               ) : error ? (
                 <WarningTriangle className="size-3" aria-hidden="true" />
               ) : active ? (
-                <span className="size-1.5 animate-pulse rounded-full bg-white" />
+                <span className="size-2 rounded-full border-2 border-white/40 border-t-white motion-safe:animate-[interviu-ai-spin_800ms_linear_infinite]" />
               ) : (
                 <span>{index + 1}</span>
               )}
@@ -83,7 +134,43 @@ export function AiStatusTracker({
           </li>
         );
       })}
-    </ol>
+      </ol>
+    </>
+  );
+}
+
+/**
+ * Spectrum-like live pipeline. The active row advances while a mutation is
+ * pending, then unmounts naturally when the caller receives its result.
+ */
+export function AiProcessingPipeline({
+  steps,
+  detail,
+  className,
+}: {
+  steps: string[];
+  detail?: string;
+  className?: string;
+}) {
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  useEffect(() => {
+    if (steps.length < 2) return;
+    const timer = window.setInterval(() => {
+      setActiveIndex((current) => Math.min(current + 1, steps.length - 1));
+    }, 1100);
+    return () => window.clearInterval(timer);
+  }, [steps.length]);
+
+  return (
+    <AiStatusTracker
+      className={className}
+      steps={steps.map((label, index) => ({
+        label,
+        status: index < activeIndex ? "done" : index === activeIndex ? "active" : "pending",
+        detail: index === activeIndex ? detail : undefined,
+      }))}
+    />
   );
 }
 
@@ -103,7 +190,7 @@ export function InsightCard({
   return (
     <div
       className={cn(
-        "rounded-[18px] bg-[var(--color-surface-mist)]/70 p-3.5",
+        "relative overflow-hidden rounded-[18px] bg-[var(--color-surface-mist)]/70 p-3.5 motion-safe:animate-[interviu-ai-enter_420ms_cubic-bezier(.23,1,.32,1)_both]",
         tone === "positive" && "bg-emerald-50/70",
         tone === "attention" && "bg-amber-50/70",
       )}
@@ -222,7 +309,7 @@ export function ErrorState({
   onAction?: () => void;
 }) {
   return (
-    <div role="alert" className="rounded-[18px] border border-red-200 bg-red-50 p-4 text-red-700">
+    <div role="alert" className="motion-safe:animate-[interviu-ai-enter_320ms_cubic-bezier(.23,1,.32,1)_both] rounded-[18px] border border-red-200 bg-red-50 p-4 text-red-700">
       <div className="flex items-start gap-2.5">
         <WarningTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         <div>

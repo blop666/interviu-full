@@ -1,12 +1,12 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Button, Card, Input, ProgressBar, Tabs, TextArea, TextField, Label } from "@heroui/react";
+import { Button, Card, Input, Tabs, TextArea, TextField, Label } from "@heroui/react";
 import { Check, Page, Upload, WarningTriangle } from "iconoir-react";
 import { usePasteDocument, useUploadDocument } from "@/hooks/use-documents";
 import { ApiClientError } from "@/types/api";
 import type { DocumentDTO } from "@/types/document";
-import { AiStatusTracker } from "@/components/ui/spectrum-ai";
+import { AiProcessingPipeline } from "@/components/ui/spectrum-ai";
 
 interface CvUploadPanelProps {
   userId: string;
@@ -91,9 +91,9 @@ export function CvUploadPanel({ userId, currentCv }: CvUploadPanelProps) {
             Hanya teks yang disimpan. Berkas asli langsung dibuang setelah diekstrak.
           </p>
         </div>
-        {currentCv && (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">
-            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+        {currentCv && !isPending && (
+          <span className="motion-safe:animate-[interviu-ai-pop_260ms_cubic-bezier(.23,1,.32,1)_both] inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">
+            <Check className="h-3.5 w-3.5 motion-safe:animate-[interviu-ai-pop_260ms_cubic-bezier(.23,1,.32,1)_both]" aria-hidden="true" />
             CV siap
           </span>
         )}
@@ -142,10 +142,10 @@ export function CvUploadPanel({ userId, currentCv }: CvUploadPanelProps) {
               setIsDragging(false);
               if (!isPending) handleFileSelected(e.dataTransfer.files[0]);
             }}
-            className={`flex min-h-[156px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-5 text-center transition-colors ${
+            className={`group relative flex min-h-[156px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed p-5 text-center transition-[border-color,background-color,transform,box-shadow] duration-300 ${
               isDragging
-                ? "border-[var(--color-primary)] bg-[var(--color-surface-tint)]/50"
-                : "border-[var(--color-border)] bg-[var(--color-surface-mist)]/40 hover:border-[var(--color-primary)]/60"
+                ? "scale-[1.01] border-[var(--color-primary)] bg-[var(--color-surface-tint)]/70 shadow-[0_16px_36px_-24px_rgba(57,48,184,.75)]"
+                : "border-[var(--color-border)] bg-[var(--color-surface-mist)]/40 hover:-translate-y-0.5 hover:border-[var(--color-primary)]/60 hover:bg-[var(--color-surface-tint)]/35"
             }`}
           >
             <input
@@ -155,8 +155,9 @@ export function CvUploadPanel({ userId, currentCv }: CvUploadPanelProps) {
               className="hidden"
               onChange={(e) => handleFileSelected(e.target.files?.[0])}
             />
-            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--color-surface)] text-[var(--color-primary)] shadow-sm">
-              <Upload className="h-5 w-5" />
+            <span className="pointer-events-none absolute inset-x-8 top-0 h-px overflow-hidden bg-gradient-to-r from-transparent via-[var(--color-primary)]/50 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+            <div className="relative flex h-11 w-11 items-center justify-center rounded-full bg-[var(--color-surface)] text-[var(--color-primary)] shadow-sm transition-transform duration-300 group-hover:-translate-y-1 group-hover:scale-110">
+              <Upload className="h-5 w-5 transition-transform duration-300 group-hover:-translate-y-0.5" />
             </div>
             <p className="mt-3 text-sm font-medium text-[var(--color-on-surface)]">
               Seret CV ke sini atau klik untuk memilih berkas
@@ -168,15 +169,17 @@ export function CvUploadPanel({ userId, currentCv }: CvUploadPanelProps) {
 
           {uploadDoc.isPending && (
             <div className="mt-3 space-y-2" aria-live="polite">
-              <AiStatusTracker
-                compact
+              <AiProcessingPipeline
+                detail="Mengekstrak teks dan memeriksa isi dokumen..."
                 steps={[
-                  { label: "Menerima berkas CV", status: "done" },
-                  { label: "Membaca isi dokumen", status: "active", detail: "Mengekstrak teks di server..." },
-                  { label: "Menyiapkan profil untuk ditinjau", status: "pending" },
+                  "Menerima berkas CV",
+                  "Membaca isi dokumen",
+                  "Menyiapkan profil untuk ditinjau",
                 ]}
               />
-              <ProgressBar isIndeterminate aria-label="Progres ekstraksi CV" />
+              <div className="relative h-1 overflow-hidden rounded-full bg-[var(--color-surface-tint)]" aria-hidden="true">
+                <span className="absolute inset-y-0 left-0 w-1/3 rounded-full bg-[var(--color-primary)] motion-safe:animate-[interviu-ai-shimmer_1.15s_ease-in-out_infinite]" />
+              </div>
             </div>
           )}
         </Tabs.Panel>
@@ -228,7 +231,7 @@ export function CvUploadPanel({ userId, currentCv }: CvUploadPanelProps) {
         </Tabs.Panel>
       </Tabs>
 
-      {currentCv && (
+      {currentCv && !isPending && (
         <div className="mt-4 rounded-xl bg-[var(--color-surface-mist)]/50 p-3.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
