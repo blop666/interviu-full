@@ -29,6 +29,14 @@ export async function apiRequest<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
+  const result = await apiRequestWithMeta<T>(path, options);
+  return result.data;
+}
+
+export async function apiRequestWithMeta<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<{ data: T; headers: Headers }> {
   const headers = new Headers(options.headers);
   if (!(options.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
@@ -63,9 +71,9 @@ export async function apiRequest<T>(
   }
 
   if (!isJson) {
-    return (await res.blob()) as unknown as T;
+    return { data: (await res.blob()) as unknown as T, headers: res.headers };
   }
 
   const json = (await res.json()) as ApiSuccess<T>;
-  return json.data;
+  return { data: json.data, headers: res.headers };
 }

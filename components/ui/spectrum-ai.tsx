@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, Check, Copy, WarningTriangle } from "iconoir-react";
 import { cn } from "@/lib/utils";
 import { TtsPlayButton } from "@/components/speech/TtsPlayButton";
@@ -60,7 +60,7 @@ export function AiStatusTracker({
       <AiKeyframes />
       <ol
       className={cn(
-        "relative overflow-hidden rounded-[20px] border border-[var(--color-border-subtle)] bg-white/80 p-4 shadow-[0_12px_30px_-24px_rgba(57,48,184,.65)]",
+        "relative w-full overflow-hidden rounded-[20px] border border-[var(--color-border-subtle)] bg-white/80 p-4 shadow-[0_12px_30px_-24px_rgba(57,48,184,.65)]",
         compact && "p-3.5",
         className,
       )}
@@ -147,12 +147,22 @@ export function AiProcessingPipeline({
   steps,
   detail,
   className,
+  isComplete = true,
+  onComplete,
 }: {
   steps: string[];
   detail?: string;
   className?: string;
+  /** Keep the tracker mounted until the final stage is visible. */
+  isComplete?: boolean;
+  onComplete?: () => void;
 }) {
   const [activeIndex, setActiveIndex] = useState(0);
+  const onCompleteRef = useRef(onComplete);
+
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
 
   useEffect(() => {
     if (steps.length < 2) return;
@@ -162,12 +172,23 @@ export function AiProcessingPipeline({
     return () => window.clearInterval(timer);
   }, [steps.length]);
 
+  useEffect(() => {
+    if (!isComplete || activeIndex < steps.length - 1 || !onCompleteRef.current) return;
+    const timer = window.setTimeout(() => onCompleteRef.current?.(), 500);
+    return () => window.clearTimeout(timer);
+  }, [activeIndex, isComplete, steps.length]);
+
   return (
     <AiStatusTracker
       className={className}
       steps={steps.map((label, index) => ({
         label,
-        status: index < activeIndex ? "done" : index === activeIndex ? "active" : "pending",
+        status:
+          index < activeIndex || (isComplete && index === activeIndex)
+            ? "done"
+            : index === activeIndex
+              ? "active"
+              : "pending",
         detail: index === activeIndex ? detail : undefined,
       }))}
     />

@@ -206,9 +206,16 @@ export default function SetupPage() {
                   variant="primary"
                   isDisabled={extractProfile.isPending}
                   onPress={handleContinueToUnderstand}
-                  className="min-h-[48px] flex-1 rounded-xl bg-[var(--color-on-surface)] text-sm font-medium text-white hover:bg-[var(--color-primary)]"
+                  className="min-h-[48px] flex-1 rounded-xl bg-[var(--color-on-surface)] text-sm font-medium text-white transition-[background-color,transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:bg-[var(--color-primary)] hover:shadow-[0_14px_28px_-18px_rgba(57,48,184,.95)] disabled:translate-y-0"
                 >
-                  {extractProfile.isPending ? "Menyusun profil..." : "Lanjutkan"}
+                  {extractProfile.isPending ? (
+                    <>
+                      <span className="size-4 rounded-full border-2 border-white/35 border-t-white motion-safe:animate-[interviu-ai-spin_800ms_linear_infinite]" />
+                      <span>Menyusun profil...</span>
+                    </>
+                  ) : (
+                    "Lanjutkan"
+                  )}
                 </Button>
               </div>
             </div>

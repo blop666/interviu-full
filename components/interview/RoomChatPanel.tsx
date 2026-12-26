@@ -53,7 +53,7 @@ export function RoomChatPanel({
   const isBusy = textPending || isAdvancing;
 
   return (
-    <div className="card-flat flex w-[min(420px,calc(100vw-2rem))] sm:w-[min(460px,calc(100vw-2rem))] flex-col gap-3.5 p-4 sm:p-5">
+    <div className="card-flat flex w-[min(420px,calc(100vw-2rem))] max-h-[min(62dvh,560px)] overflow-y-auto sm:w-[min(460px,calc(100vw-2rem))] flex-col gap-3.5 p-4 shadow-[0_24px_70px_-32px_rgba(30,27,75,.5)] sm:p-5">
       <div className="flex items-center justify-between gap-2">
         <span className="font-serif-display text-base text-[var(--color-on-surface)]">
           Obrolan

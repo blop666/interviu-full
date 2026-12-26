@@ -17,6 +17,7 @@ import type { SessionStatus } from "@/types/plan";
 const NEXT_TURN_POLL_MS = 1200;
 /** Batas tunggu giliran berikutnya: ~72 detik (cukup untuk kerja latar BE). */
 const NEXT_TURN_MAX_ATTEMPTS = 60;
+const REPORT_READY_MAX_ATTEMPTS = 50;
 
 /**
  * Tunggu giliran berikutnya siap (BR-EVAL-007).
@@ -59,6 +60,56 @@ export async function waitForNextTurn(
   }
 
   return null;
+}
+
+/**
+ * Wait until background evaluation has caught up with the final answer.
+ * The session endpoint intentionally returns before evaluation/report work;
+ * this keeps the completion dialog honest instead of navigating into a blank
+ * report immediately.
+ */
+export async function waitForReportReady(
+  sessionId: string,
+  totalTurns: number,
+  onAttempt?: (attempt: number) => void,
+): Promise<boolean> {
+  for (let attempt = 0; attempt < REPORT_READY_MAX_ATTEMPTS; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, attempt === 0 ? 700 : 1200));
+    onAttempt?.(attempt + 1);
+
+    try {
+      const state = await apiRequest<InterviewStateDTO>(
+        `/api/sessions/${sessionId}/state`,
+      );
+      const answered = state.turns.filter((turn) => turn.answer);
+      const evaluationsSettled = answered.every(
+        (turn) =>
+          turn.answer?.evaluationStatus === "ready" ||
+          turn.answer?.evaluationStatus === "failed",
+      );
+
+      const sessionFinished =
+        (state.status === "completed" && answered.length >= totalTurns) ||
+        (state.status === "partial" && answered.length > 0);
+
+      if (sessionFinished && evaluationsSettled) {
+        // Trigger the idempotent report builder only after all available
+        // evaluations settle; otherwise a partial report could be persisted
+        // with temporary zero scores.
+        try {
+          await apiRequest(`/api/sessions/${sessionId}/report`);
+          return true;
+        } catch {
+          // Report generation can still be finishing; keep polling state.
+        }
+      }
+      if (state.status === "abandoned") return false;
+    } catch {
+      // Temporary network/provider delay; keep the completion UI visible.
+    }
+  }
+
+  return false;
 }
 
 const STUB_QUESTIONS = [

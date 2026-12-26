@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { apiRequest, USE_STUB_BE } from "@/lib/api-client";
+import { apiRequest, apiRequestWithMeta, USE_STUB_BE } from "@/lib/api-client";
 import type { TargetLang } from "@/types/profile";
 import type { TranscribeResponseDTO, TtsRequest } from "@/types/speech";
 
@@ -59,10 +59,15 @@ export function usePlayTts() {
       if (USE_STUB_BE) {
         return null;
       }
-      return apiRequest<Blob>("/api/speech/tts", {
+      const response = await apiRequestWithMeta<Blob>("/api/speech/tts", {
         method: "POST",
         body: JSON.stringify(payload),
       });
+      return {
+        blob: response.data,
+        provider: response.headers.get("X-Speech-Provider") ?? "unknown",
+        cache: response.headers.get("X-Speech-Cache") ?? "MISS",
+      };
     },
   });
 }
@@ -139,8 +144,15 @@ export function useTtsSpeaker() {
       stopAllActiveAudio();
 
       try {
-        const blob = await requestRef.current({ text, targetLang, purpose });
-        if (blob) {
+        const result = await requestRef.current({ text, targetLang, purpose });
+        if (result?.blob) {
+          if (process.env.NODE_ENV !== "production") {
+            console.info("[interviu] TTS audio source", {
+              provider: result.provider,
+              cache: result.cache,
+            });
+          }
+          const blob = result.blob;
           const url = URL.createObjectURL(blob);
           await new Promise<void>((resolve, reject) => {
             const audio = new Audio();
@@ -187,8 +199,13 @@ export function useTtsSpeaker() {
           });
           return;
         }
-      } catch {
+      } catch (error) {
         // TTS BE gagal / autoplay dicekal → lanjut ke SpeechSynthesis browser.
+        if (process.env.NODE_ENV !== "production") {
+          console.warn("[interviu] TTS server/audio playback gagal; memakai browser fallback", {
+            reason: error instanceof Error ? error.message : String(error),
+          });
+        }
       }
 
       if (typeof window === "undefined" || !("speechSynthesis" in window)) return;

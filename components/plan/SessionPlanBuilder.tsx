@@ -17,7 +17,7 @@ import { useCreateSession, useGeneratePlan } from "@/hooks/use-plan";
 import type { PracticeLevel, SessionPlanDTO } from "@/types/plan";
 import type { InterviewMode, TargetLang } from "@/types/profile";
 import {
-  AiStatusTracker,
+  AiProcessingPipeline,
   InsightCard,
   SuggestionBanner,
 } from "@/components/ui/spectrum-ai";
@@ -70,6 +70,7 @@ export function SessionPlanBuilder({
     initialSessionId === "new" ? "" : initialSessionId,
   );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [showPlanPipeline, setShowPlanPipeline] = useState(false);
 
   const createSession = useCreateSession(userId);
   const generatePlan = useGeneratePlan(activeSessionId);
@@ -77,6 +78,7 @@ export function SessionPlanBuilder({
 
   const handleGenerate = async () => {
     setErrorMsg(null);
+    setShowPlanPipeline(true);
     try {
       let sid = activeSessionId;
       if (initialSessionId === "new") {
@@ -102,6 +104,7 @@ export function SessionPlanBuilder({
       setHasDismissedPlanModal(false);
       setPlanModalOpen(true);
     } catch (err) {
+      setShowPlanPipeline(false);
       setErrorMsg(
         err instanceof Error ? err.message : "Gagal menyusun rencana wawancara."
       );
@@ -128,15 +131,17 @@ export function SessionPlanBuilder({
           </div>
         )}
 
-        {isBusy && (
+        {(isBusy || showPlanPipeline) && (
           <div className="mt-4" aria-live="polite">
-            <AiStatusTracker
-              compact
+            <AiProcessingPipeline
+              className="w-full"
+              isComplete={!isBusy}
+              onComplete={() => setShowPlanPipeline(false)}
               steps={[
-                { label: "Profil telah dikonfirmasi", status: "done" },
-                { label: "Mencocokkan pengalaman dengan konteks lowongan", status: "active" },
-                { label: "Menentukan fokus pertanyaan", status: "pending" },
-                { label: "Menyusun enam topik wawancara", status: "pending" },
+                "Profil telah dikonfirmasi",
+                "Mencocokkan pengalaman dengan konteks lowongan",
+                "Menentukan fokus pertanyaan",
+                "Menyusun enam topik wawancara",
               ]}
             />
           </div>
@@ -201,7 +206,7 @@ export function SessionPlanBuilder({
             </Label>
             <Radio
               value="practice"
-              className="rounded-xl bg-[var(--color-surface-mist)]/40 p-3"
+              className="w-full cursor-pointer rounded-xl border border-transparent bg-[var(--color-surface-mist)]/40 p-3 transition-[background-color,border-color,transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-[var(--color-primary)]/30 hover:bg-[var(--color-surface-tint)] hover:shadow-[0_12px_24px_-20px_rgba(57,48,184,.8)]"
             >
               <Radio.Control>
                 <Radio.Indicator />
@@ -217,7 +222,7 @@ export function SessionPlanBuilder({
             </Radio>
             <Radio
               value="simulation"
-              className="rounded-xl bg-[var(--color-surface-mist)]/40 p-3"
+              className="w-full cursor-pointer rounded-xl border border-transparent bg-[var(--color-surface-mist)]/40 p-3 transition-[background-color,border-color,transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-[var(--color-primary)]/30 hover:bg-[var(--color-surface-tint)] hover:shadow-[0_12px_24px_-20px_rgba(57,48,184,.8)]"
             >
               <Radio.Control>
                 <Radio.Indicator />

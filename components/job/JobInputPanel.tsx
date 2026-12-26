@@ -19,6 +19,7 @@ export function JobInputPanel({ currentJob, onJobAnalyzed }: JobInputPanelProps)
   const [rawText, setRawText] = useState("");
   const [url, setUrl] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [showProcessingPipeline, setShowProcessingPipeline] = useState(false);
 
   const analyzeJob = useAnalyzeJob();
 
@@ -33,12 +34,14 @@ export function JobInputPanel({ currentJob, onJobAnalyzed }: JobInputPanelProps)
         return;
       }
       try {
+        setShowProcessingPipeline(true);
         const res = await analyzeJob.mutateAsync({ rawText: trimmed, url: null });
         onJobAnalyzed(res);
       } catch (err) {
         setErrorMsg(
           err instanceof Error ? err.message : "Gagal menganalisis lowongan."
         );
+        setShowProcessingPipeline(false);
       }
       return;
     }
@@ -48,10 +51,12 @@ export function JobInputPanel({ currentJob, onJobAnalyzed }: JobInputPanelProps)
       return;
     }
     try {
+      setShowProcessingPipeline(true);
       const res = await analyzeJob.mutateAsync({ url: url.trim(), rawText: null });
       onJobAnalyzed(res);
     } catch (err) {
       if (err instanceof ApiClientError && err.code === "JOB_FETCH_FAILED") {
+        setShowProcessingPipeline(false);
         setErrorMsg(
           "Link lowongan tidak dapat dibaca. Silakan salin dan tempel teks lowongannya."
         );
@@ -61,6 +66,7 @@ export function JobInputPanel({ currentJob, onJobAnalyzed }: JobInputPanelProps)
       setErrorMsg(
         err instanceof Error ? err.message : "Gagal membaca link lowongan."
       );
+      setShowProcessingPipeline(false);
     }
   };
 
@@ -162,9 +168,12 @@ export function JobInputPanel({ currentJob, onJobAnalyzed }: JobInputPanelProps)
         </form>
       </Tabs>
 
-      {analyzeJob.isPending && (
+      {(analyzeJob.isPending || showProcessingPipeline) && (
         <div className="mt-3" aria-live="polite">
           <AiProcessingPipeline
+            isComplete={!analyzeJob.isPending}
+            onComplete={() => setShowProcessingPipeline(false)}
+            className="w-full"
             detail="Menganalisis posisi, perusahaan, dan persyaratan utama..."
             steps={[
               "Membaca deskripsi lowongan",

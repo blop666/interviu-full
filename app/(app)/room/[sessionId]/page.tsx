@@ -7,6 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { AlertDialog, Button, Skeleton } from "@heroui/react";
 import {
   ChatLines,
+  CheckCircle,
   Home,
   Microphone,
   MicrophoneMute,
@@ -28,6 +29,7 @@ import {
   useStartInterview,
   useStopSession,
   useSubmitAnswer,
+  waitForReportReady,
   waitForNextTurn,
 } from "@/hooks/use-interview";
 import {
@@ -231,9 +233,22 @@ export default function InterviewRoomPage({
   /** Umpan balik kemajuan AI saat memproses jawaban & menyusun pertanyaan berikutnya. */
   const [isAdvancing, setIsAdvancing] = useState(false);
   const [advancingStep, setAdvancingStep] = useState<"analyzing" | "generating" | null>(null);
+  const [completionPhase, setCompletionPhase] = useState<"idle" | "analyzing" | "ready">("idle");
+  const completionStartedRef = useRef(false);
 
   const { mascotState, setMascotState } = useMascotState("listening");
   const { speak } = useTtsSpeaker();
+
+  const beginCompletion = () => {
+    if (completionStartedRef.current) return;
+    completionStartedRef.current = true;
+    setCompletionPhase("analyzing");
+    void waitForReportReady(sessionId, state?.totalTurns ?? 6).then(() => {
+      // Even if a provider is slow, let the user choose the report after the
+      // bounded wait; the report page itself keeps polling with a clear status.
+      setCompletionPhase("ready");
+    });
+  };
 
   /* ── Visi memandangi kursor, hanya di atas panggung interviewer ── */
   const stageRef = useRef<HTMLElement>(null);
@@ -335,7 +350,7 @@ export default function InterviewRoomPage({
       });
       if (res.sessionStatus === "completed" || segment.turnNo >= (state?.totalTurns ?? 6)) {
         setMascotState("happy");
-        router.push(`/report/${sessionId}`);
+        beginCompletion();
         return null;
       }
       setAdvancingStep("generating");
@@ -345,7 +360,7 @@ export default function InterviewRoomPage({
         const currentData = queryClient.getQueryData<InterviewStateDTO>(queryKeys.turns(sessionId));
         if (currentData?.status === "completed") {
           setMascotState("happy");
-          router.push(`/report/${sessionId}`);
+          beginCompletion();
           return null;
         }
 
@@ -421,11 +436,11 @@ export default function InterviewRoomPage({
   const handleStop = async () => {
     const res = await stopSession.mutateAsync();
     setStopDialogOpen(false);
-    router.push(
-      res.status === "completed" || res.status === "partial"
-        ? `/report/${sessionId}`
-        : "/home",
-    );
+    if (res.status === "completed" || res.status === "partial") {
+      beginCompletion();
+    } else {
+      router.push("/home");
+    }
   };
 
   const handleTextSubmit = async () => {
@@ -446,7 +461,7 @@ export default function InterviewRoomPage({
       setTextAnswer("");
       if (res.sessionStatus === "completed" || activeTurn.turnNumber >= (state?.totalTurns ?? 6)) {
         setMascotState("happy");
-        router.push(`/report/${sessionId}`);
+        beginCompletion();
         return;
       }
       setAdvancingStep("generating");
@@ -455,7 +470,7 @@ export default function InterviewRoomPage({
         const currentData = queryClient.getQueryData<InterviewStateDTO>(queryKeys.turns(sessionId));
         if (currentData?.status === "completed") {
           setMascotState("happy");
-          router.push(`/report/${sessionId}`);
+          beginCompletion();
           return;
         }
 
@@ -925,8 +940,7 @@ export default function InterviewRoomPage({
           {chatOpen && (
             <div
               className={cn(
-                "absolute right-3 z-20 max-h-[calc(100%-6rem)] overflow-y-auto motion-safe:animate-[interviu-ai-modal_320ms_cubic-bezier(.23,1,.32,1)_both] sm:right-4",
-                live.micError || errorMsg ? "bottom-20" : "bottom-4",
+                "absolute right-3 top-16 z-20 max-h-[calc(100%-10rem)] overflow-y-auto motion-safe:animate-[interviu-ai-modal_320ms_cubic-bezier(.23,1,.32,1)_both] sm:right-4",
               )}
             >
               <RoomChatPanel
@@ -1031,6 +1045,68 @@ export default function InterviewRoomPage({
           </div>
         </div>
       </div>
+
+      <AlertDialog
+        isOpen={completionPhase !== "idle"}
+        onOpenChange={(open) => {
+          if (!open && completionPhase === "ready") setCompletionPhase("idle");
+        }}
+      >
+        <AlertDialog.Backdrop>
+          <AlertDialog.Container>
+            <AlertDialog.Dialog className="mx-4 max-w-md card-flat motion-safe:animate-[interviu-ai-modal_360ms_cubic-bezier(.23,1,.32,1)_both] p-6">
+              <AlertDialog.Header>
+                <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 motion-safe:animate-[interviu-ai-pop_320ms_cubic-bezier(.23,1,.32,1)_both]">
+                  <CheckCircle className="size-7" aria-hidden="true" />
+                </div>
+                <AlertDialog.Heading className="mt-4 text-center font-serif-display text-xl text-[var(--color-on-surface)]">
+                  Sesi wawancara selesai
+                </AlertDialog.Heading>
+              </AlertDialog.Header>
+              {completionPhase === "analyzing" ? (
+                <AlertDialog.Body className="mt-3 space-y-3">
+                  <p className="text-center text-sm leading-relaxed text-[var(--color-secondary)]">
+                    Jawabanmu sudah tersimpan. AI sedang menganalisis isi, bahasa,
+                    dan koreksi tiap jawaban sebelum laporan ditampilkan.
+                  </p>
+                  <AiStatusTracker
+                    compact
+                    steps={[
+                      { label: "Menyimpan jawaban terakhir", status: "done" },
+                      { label: "Menganalisis isi dan bahasa", status: "active" },
+                      { label: "Memverifikasi koreksi", status: "pending" },
+                      { label: "Menyusun laporan hasil", status: "pending" },
+                    ]}
+                  />
+                </AlertDialog.Body>
+              ) : (
+                <>
+                  <AlertDialog.Body className="mt-3 text-center text-sm leading-relaxed text-[var(--color-secondary)]">
+                    Analisis awal sudah siap. Lihat laporan lengkap atau kembali ke
+                    beranda dan buka lagi kapan saja dari riwayat sesi.
+                  </AlertDialog.Body>
+                  <AlertDialog.Footer className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-center">
+                    <Button
+                      variant="tertiary"
+                      onPress={() => router.push("/home")}
+                      className="min-h-[44px] rounded-full"
+                    >
+                      Ke Beranda
+                    </Button>
+                    <Button
+                      variant="primary"
+                      onPress={() => router.push(`/report/${sessionId}`)}
+                      className="min-h-[44px] rounded-full bg-[var(--color-primary)] text-white"
+                    >
+                      Lihat Laporan Hasil
+                    </Button>
+                  </AlertDialog.Footer>
+                </>
+              )}
+            </AlertDialog.Dialog>
+          </AlertDialog.Container>
+        </AlertDialog.Backdrop>
+      </AlertDialog>
 
       {/* ── Stop Session Confirmation ── */}
       <AlertDialog isOpen={stopDialogOpen} onOpenChange={setStopDialogOpen}>

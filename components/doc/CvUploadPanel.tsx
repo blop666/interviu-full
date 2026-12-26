@@ -23,6 +23,7 @@ export function CvUploadPanel({ userId, currentCv }: CvUploadPanelProps) {
   const [pasteTitle, setPasteTitle] = useState("");
   const [rawText, setRawText] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [showProcessingPipeline, setShowProcessingPipeline] = useState(false);
 
   const uploadDoc = useUploadDocument(userId);
   const pasteDoc = usePasteDocument(userId);
@@ -44,9 +45,11 @@ export function CvUploadPanel({ userId, currentCv }: CvUploadPanelProps) {
     }
 
     try {
+      setShowProcessingPipeline(true);
       await uploadDoc.mutateAsync({ file, kind: "cv" });
     } catch (err) {
       if (err instanceof ApiClientError && err.code === "EXTRACTION_FAILED") {
+        setShowProcessingPipeline(false);
         setErrorMsg(
           "Berkas tidak terbaca (kemungkinan hasil scan gambar). Silakan tempel teks CV Anda di sini."
         );
@@ -56,6 +59,7 @@ export function CvUploadPanel({ userId, currentCv }: CvUploadPanelProps) {
       setErrorMsg(
         err instanceof Error ? err.message : "Gagal mengunggah berkas CV."
       );
+      setShowProcessingPipeline(false);
     }
   };
 
@@ -167,9 +171,12 @@ export function CvUploadPanel({ userId, currentCv }: CvUploadPanelProps) {
             </p>
           </div>
 
-          {uploadDoc.isPending && (
+          {(uploadDoc.isPending || showProcessingPipeline) && (
             <div className="mt-3 space-y-2" aria-live="polite">
               <AiProcessingPipeline
+                isComplete={!uploadDoc.isPending}
+                onComplete={() => setShowProcessingPipeline(false)}
+                className="w-full"
                 detail="Mengekstrak teks dan memeriksa isi dokumen..."
                 steps={[
                   "Menerima berkas CV",

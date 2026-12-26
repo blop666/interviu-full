@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Accordion, Button, Skeleton } from "@heroui/react";
+import { Accordion, Button } from "@heroui/react";
 import {
   ArrowLeft,
   BookmarkBook,
@@ -39,6 +39,7 @@ import { Progress, ProgressCircle } from "@/components/ui/progress";
 import { useSessionReport } from "@/hooks/use-report";
 import { LANG_NAME, formatShortDate } from "@/lib/session-format";
 import { cn } from "@/lib/utils";
+import { AiStatusTracker } from "@/components/ui/spectrum-ai";
 
 /* ─── Chart config ───────────────────────────────────────────── */
 const reportChartConfig = {
@@ -149,16 +150,35 @@ export function ReportDashboardView({ sessionId }: { sessionId: string }) {
     );
   }
 
-  /* ── Loading skeleton ── */
+  /* ── Analisis report: jangan tampilkan skeleton tanpa konteks ── */
   if (isLoading || !report) {
     return (
-      <div className="space-y-4">
-        <Skeleton className="h-20 rounded-[28px]" />
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <Skeleton className="h-64 rounded-[28px] lg:col-span-7" />
-          <Skeleton className="h-64 rounded-[28px] lg:col-span-5" />
+      <div className="flex min-h-[calc(100dvh-8rem)] items-center justify-center px-4">
+        <div className="w-full max-w-xl rounded-[28px] border border-[var(--color-border-subtle)] bg-white/85 p-5 shadow-[0_20px_50px_-36px_rgba(57,48,184,.8)] sm:p-7 motion-safe:animate-[interviu-ai-enter_420ms_cubic-bezier(.23,1,.32,1)_both]">
+          <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-[var(--color-surface-tint)]">
+            <span className="size-7 rounded-full border-2 border-[var(--color-primary)]/25 border-t-[var(--color-primary)] motion-safe:animate-[interviu-ai-spin_800ms_linear_infinite]" />
+          </div>
+          <h2 className="mt-4 text-center font-serif-display text-xl text-[var(--color-on-surface)]">
+            AI sedang menganalisis sesi Anda
+          </h2>
+          <p className="mx-auto mt-1.5 max-w-md text-center text-sm leading-relaxed text-[var(--color-secondary)]">
+            Kami sedang memeriksa isi jawaban, kemampuan bahasa, koreksi yang
+            terverifikasi, dan merangkumnya menjadi laporan. Halaman ini akan
+            diperbarui otomatis — tidak perlu mengirim ulang sesi.
+          </p>
+          <AiStatusTracker
+            className="mt-5"
+            steps={[
+              { label: "Menyimpan jawaban sesi", status: "done" },
+              { label: "Menganalisis isi dan bahasa", status: "active" },
+              { label: "Memverifikasi koreksi", status: "pending" },
+              { label: "Menyusun ringkasan laporan", status: "pending" },
+            ]}
+          />
+          <p className="mt-3 text-center text-[11px] text-[var(--color-secondary)]">
+            Biasanya selesai dalam beberapa detik, tergantung antrean AI.
+          </p>
         </div>
-        <Skeleton className="h-72 rounded-[28px]" />
       </div>
     );
   }
