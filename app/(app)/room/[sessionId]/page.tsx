@@ -506,7 +506,7 @@ export default function InterviewRoomPage({
   if (stateError || !state) {
     return (
       <div className="flex min-h-[calc(100dvh-4rem)] items-center justify-center px-4">
-        <div className="card-glass w-full max-w-xl p-6 text-center sm:p-8">
+        <div className="card-glass w-full max-w-xl motion-safe:animate-[interviu-ai-enter_420ms_cubic-bezier(.23,1,.32,1)_both] p-6 text-center sm:p-8">
           <WarningTriangle
             className="mx-auto h-10 w-10 text-amber-600"
             aria-hidden="true"
@@ -538,7 +538,7 @@ export default function InterviewRoomPage({
           {prepareError ? (
             <>
               <WarningTriangle
-                className="mx-auto h-10 w-10 text-amber-600"
+                className="mx-auto h-10 w-10 text-amber-600 motion-safe:animate-[interviu-ai-pop_300ms_cubic-bezier(.23,1,.32,1)_both]"
                 aria-hidden="true"
               />
               <h2 className="mt-3 font-serif-display text-xl text-[var(--color-on-surface)]">
@@ -566,8 +566,9 @@ export default function InterviewRoomPage({
             </>
           ) : (
             <>
-              <div className="mx-auto flex size-24 items-center justify-center rounded-full bg-[var(--color-surface-tint)]">
-                <span className="size-8 animate-pulse rounded-full bg-[var(--color-primary)]/70" />
+              <div className="relative mx-auto flex size-24 items-center justify-center rounded-full bg-[var(--color-surface-tint)] shadow-[0_0_0_10px_rgba(239,237,255,.55)]">
+                <span className="absolute size-12 rounded-full border border-[var(--color-primary)]/20 motion-safe:animate-[interviu-ai-breathe_1.5s_ease-in-out_infinite]" />
+                <span className="relative size-8 rounded-full bg-[var(--color-primary)]/70 motion-safe:animate-[interviu-ai-breathe_1.2s_ease-in-out_infinite]" />
               </div>
               <h2 className="mt-4 font-serif-display text-xl text-[var(--color-on-surface)]">
                 Menyiapkan sesi wawancara...
@@ -609,9 +610,9 @@ export default function InterviewRoomPage({
 
     return (
       <div className="flex min-h-[calc(100dvh-6rem)] items-center justify-center py-4">
-        <div className="card-glass w-full max-w-xl p-6 sm:p-8">
-          <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center">
-            <div className="flex size-16 shrink-0 items-center justify-center rounded-[22px] bg-[var(--color-surface-tint)]">
+        <div className="card-glass w-full max-w-xl motion-safe:animate-[interviu-ai-enter_420ms_cubic-bezier(.23,1,.32,1)_both] p-6 sm:p-8">
+          <div className="flex flex-col items-start gap-5 motion-safe:animate-[interviu-ai-enter_360ms_cubic-bezier(.23,1,.32,1)_both] sm:flex-row sm:items-center">
+            <div className="flex size-16 shrink-0 items-center justify-center rounded-[22px] bg-[var(--color-surface-tint)] transition-transform duration-300 hover:scale-105">
               <VisiMascot state="idle" size="sm" className="scale-90" showLabel={false} />
             </div>
             <div>
@@ -635,13 +636,13 @@ export default function InterviewRoomPage({
             </div>
           </div>
 
-          <div className="mt-5 rounded-[22px] bg-[var(--color-surface-mist)]/60 p-4">
+          <div className="mt-5 rounded-[22px] bg-[var(--color-surface-mist)]/60 p-4 motion-safe:animate-[interviu-ai-enter_420ms_cubic-bezier(.23,1,.32,1)_both]">
             <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
               Catatan Singkat
             </p>
             <ul className="mt-2 list-disc space-y-1.5 pl-4 text-sm text-[var(--color-on-surface)]">
               {tips.slice(0, 3).map((tip) => (
-                <li key={tip.id}>
+                <li key={tip.id} className="motion-safe:animate-[interviu-ai-enter_300ms_cubic-bezier(.23,1,.32,1)_both]" style={{ animationDelay: `${tip.id.length * 8}ms` }}>
                   <span className="font-semibold">{tip.title}: </span>
                   {tip.body}
                 </li>
@@ -675,8 +676,9 @@ export default function InterviewRoomPage({
   if (phase === "countdown") {
     return (
       <div className="flex min-h-[calc(100dvh-6rem)] items-center justify-center py-4">
-        <div className="card-glass flex w-full max-w-md flex-col items-center p-8 text-center">
-          <div className="flex size-28 items-center justify-center rounded-full bg-[var(--color-surface-tint)] ring-4 ring-[var(--color-primary)]/20">
+        <div className="card-glass flex w-full max-w-md motion-safe:animate-[interviu-ai-enter_420ms_cubic-bezier(.23,1,.32,1)_both] flex-col items-center p-8 text-center">
+          <div className="relative flex size-28 items-center justify-center rounded-full bg-[var(--color-surface-tint)] ring-4 ring-[var(--color-primary)]/20">
+            <span className="absolute inset-2 rounded-full border border-[var(--color-primary)]/20 motion-safe:animate-[interviu-ai-breathe_1.3s_ease-in-out_infinite]" />
             <span className="font-serif-display text-6xl text-[var(--color-primary)] tabular-nums">
               {countdown}
             </span>
@@ -815,7 +817,7 @@ export default function InterviewRoomPage({
                 <div
                   role="status"
                   aria-live="polite"
-                  className="mt-1 flex items-center gap-2 rounded-full border border-[var(--color-border-card)] bg-white/95 px-4 py-2 shadow-sm backdrop-blur-sm"
+                  className="mt-1 flex items-center gap-2 rounded-full border border-[var(--color-border-card)] bg-white/95 px-4 py-2 shadow-sm backdrop-blur-sm motion-safe:animate-[interviu-ai-enter_280ms_cubic-bezier(.23,1,.32,1)_both]"
                 >
                   <span className="relative flex size-2">
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--color-primary)] opacity-75" />
@@ -835,7 +837,7 @@ export default function InterviewRoomPage({
           <div className="relative z-10 mx-auto w-full max-w-xl px-3 pb-2 sm:px-4 sm:pb-3">
             <div
               key={turnNumber}
-              className="card-glass relative overflow-hidden rounded-2xl border border-[var(--color-border-card)] bg-white/95 p-3.5 text-center shadow-sm backdrop-blur-md transition-all duration-300 sm:p-4"
+              className="card-glass relative overflow-hidden rounded-2xl border border-[var(--color-border-card)] bg-white/95 p-3.5 text-center shadow-sm backdrop-blur-md motion-safe:animate-[interviu-ai-enter_360ms_cubic-bezier(.23,1,.32,1)_both] transition-all duration-300 sm:p-4"
             >
               <div className="mb-1.5 flex flex-wrap items-center justify-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-primary)]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-primary)]">
@@ -894,7 +896,7 @@ export default function InterviewRoomPage({
             <div className="relative z-10 mx-3 mb-2 sm:mx-4 sm:mb-3">
               <div
                 role="alert"
-                className="flex flex-wrap items-center gap-2 rounded-[14px] border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800"
+                className="flex flex-wrap items-center gap-2 rounded-[14px] border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800 motion-safe:animate-[interviu-ai-enter_320ms_cubic-bezier(.23,1,.32,1)_both]"
               >
                 <WarningTriangle className="h-4 w-4 shrink-0" />
                 <span className="flex-1">{live.micError ?? errorMsg}</span>
@@ -923,7 +925,7 @@ export default function InterviewRoomPage({
           {chatOpen && (
             <div
               className={cn(
-                "absolute right-3 z-20 max-h-[calc(100%-6rem)] overflow-y-auto sm:right-4",
+                "absolute right-3 z-20 max-h-[calc(100%-6rem)] overflow-y-auto motion-safe:animate-[interviu-ai-modal_320ms_cubic-bezier(.23,1,.32,1)_both] sm:right-4",
                 live.micError || errorMsg ? "bottom-20" : "bottom-4",
               )}
             >
@@ -958,7 +960,7 @@ export default function InterviewRoomPage({
               type="button"
               onClick={() => setChatOpen(true)}
               aria-label="Buka obrolan"
-              className="absolute bottom-4 right-3 z-20 inline-flex size-11 items-center justify-center rounded-full bg-white text-[var(--color-secondary)] shadow-sm transition-colors hover:bg-[var(--color-surface-tint)] hover:text-[var(--color-on-surface)] sm:right-4"
+              className="absolute bottom-4 right-3 z-20 inline-flex size-11 items-center justify-center rounded-full bg-white text-[var(--color-secondary)] shadow-sm transition-[background-color,transform,color] duration-200 hover:-translate-y-0.5 hover:bg-[var(--color-surface-tint)] hover:text-[var(--color-on-surface)] sm:right-4"
             >
               <ChatLines className="h-5 w-5" aria-hidden="true" />
             </button>

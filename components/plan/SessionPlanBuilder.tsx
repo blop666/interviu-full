@@ -110,7 +110,7 @@ export function SessionPlanBuilder({
 
   return (
     <div className="space-y-4">
-      <Card className="card-tinted p-5 sm:p-6">
+      <Card className="card-tinted motion-safe:animate-[interviu-ai-enter_420ms_cubic-bezier(.23,1,.32,1)_both] p-5 sm:p-6">
         <h2 className="font-serif-display text-xl text-[var(--color-on-surface)]">
           Konfigurasi &amp; Rencana Wawancara
         </h2>
@@ -121,7 +121,7 @@ export function SessionPlanBuilder({
         {errorMsg && (
           <div
             role="alert"
-            className="mt-3 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700"
+            className="mt-3 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700 motion-safe:animate-[interviu-ai-enter_320ms_cubic-bezier(.23,1,.32,1)_both]"
           >
             <WarningTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{errorMsg}</span>
@@ -251,7 +251,7 @@ export function SessionPlanBuilder({
       </Card>
 
       {plan && (
-        <Card className="card-flat p-5 sm:p-6">
+        <Card className="card-flat motion-safe:animate-[interviu-ai-enter_480ms_cubic-bezier(.23,1,.32,1)_both] p-5 sm:p-6">
           <div className="mb-3">
             <span className="rounded-full bg-[var(--color-surface-tint)] px-3 py-1 text-xs font-medium text-[var(--color-primary)]">
               Kecocokan: {plan.matchSummary.level}
@@ -266,10 +266,14 @@ export function SessionPlanBuilder({
           </h3>
           <ul className="mt-2.5 space-y-2.5">
             {plan.topics.map((topic) => (
-              <li key={topic.index} className="space-y-1">
+            <li
+              key={topic.index}
+              className="space-y-1 motion-safe:animate-[interviu-ai-enter_360ms_cubic-bezier(.23,1,.32,1)_both]"
+              style={{ animationDelay: `${topic.index * 55}ms` }}
+            >
                 <div className="flex items-center justify-between text-xs">
                   <span className="flex items-center gap-1.5 font-medium text-[var(--color-on-surface)]">
-                    <span className="flex size-4 items-center justify-center rounded-full bg-emerald-50 text-[10px] text-emerald-700">
+                    <span className="flex size-4 items-center justify-center rounded-full bg-emerald-50 text-[10px] text-emerald-700 motion-safe:animate-[interviu-ai-pop_260ms_cubic-bezier(.23,1,.32,1)_both]">
                       ✓
                     </span>
                     {topic.index}. {topic.title}
@@ -341,7 +345,7 @@ export function SessionPlanBuilder({
       >
         <Modal.Backdrop>
           <Modal.Container>
-            <Modal.Dialog className="mx-4 max-h-[calc(100dvh-2rem)] max-w-lg overflow-y-auto card-flat p-6">
+            <Modal.Dialog className="mx-4 max-h-[calc(100dvh-2rem)] max-w-lg overflow-y-auto card-flat motion-safe:animate-[interviu-ai-modal_360ms_cubic-bezier(.23,1,.32,1)_both] p-6">
               <Modal.CloseTrigger />
               <Modal.Header>
                 <Modal.Heading className="font-serif-display text-xl text-[var(--color-on-surface)]">
