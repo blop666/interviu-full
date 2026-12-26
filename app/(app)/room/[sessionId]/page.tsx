@@ -19,6 +19,7 @@ import {
   Xmark,
 } from "iconoir-react";
 import { RoomChatPanel } from "@/components/interview/RoomChatPanel";
+import { AiStatusTracker } from "@/components/ui/spectrum-ai";
 import { VisiMascot } from "@/components/mascot/VisiMascot";
 import { TimerDisplay, TimerIcon, TimerRoot } from "@/components/ui/timer";
 import { Orb, type OrbLook } from "@/components/ui/thinking-orbs";
@@ -225,6 +226,8 @@ export default function InterviewRoomPage({
   const [prevLivePhase, setPrevLivePhase] = useState<LivePhase>("idle");
   /** Pertanyaan saat ini; dipakai saat mikrofon mati dan giliran maju lewat teks. */
   const [displayQuestion, setDisplayQuestion] = useState<string | null>(null);
+  /** Holds the first/next question until TTS actually starts or text fallback is chosen. */
+  const [revealedTurnNo, setRevealedTurnNo] = useState<number | null>(null);
   /** Umpan balik kemajuan AI saat memproses jawaban & menyusun pertanyaan berikutnya. */
   const [isAdvancing, setIsAdvancing] = useState(false);
   const [advancingStep, setAdvancingStep] = useState<"analyzing" | "generating" | null>(null);
@@ -354,6 +357,7 @@ export default function InterviewRoomPage({
         return null;
       }
       setDisplayQuestion(null);
+      setRevealedTurnNo(null);
       return { turnNo: nextTurn.turnNumber, question: nextTurn.questionText };
     } catch (err) {
       setMascotState("error");
@@ -376,6 +380,9 @@ export default function InterviewRoomPage({
     question: activeTurn?.questionText ?? "",
     turnNo: turnNumber,
     onSegment: handleSegment,
+    onQuestionAudioReady: (turnNo) => {
+      setRevealedTurnNo(turnNo);
+    },
     onError: setErrorMsg,
   });
 
@@ -461,6 +468,7 @@ export default function InterviewRoomPage({
       }
       // Mikrofon tidak aktif: giliran berikutnya dibacakan manual.
       setDisplayQuestion(null);
+      setRevealedTurnNo(null);
       setChatOpen(true);
       if (speakerOn) {
         await speak(
@@ -558,7 +566,9 @@ export default function InterviewRoomPage({
             </>
           ) : (
             <>
-              <Skeleton className="mx-auto size-24 rounded-full" />
+              <div className="mx-auto flex size-24 items-center justify-center rounded-full bg-[var(--color-surface-tint)]">
+                <span className="size-8 animate-pulse rounded-full bg-[var(--color-primary)]/70" />
+              </div>
               <h2 className="mt-4 font-serif-display text-xl text-[var(--color-on-surface)]">
                 Menyiapkan sesi wawancara...
               </h2>
@@ -566,6 +576,15 @@ export default function InterviewRoomPage({
                 Visi menyusun rencana interviewer lalu menyiapkan pertanyaan
                 pertama. Proses ini butuh 10-20 detik.
               </p>
+              <AiStatusTracker
+                className="mt-5 text-left"
+                steps={[
+                  { label: "Memuat profil dan konteks sesi", status: "done" },
+                  { label: "Menyiapkan pertanyaan pertama", status: "active" },
+                  { label: "Menyiapkan suara interviewer", status: "pending" },
+                  { label: "Ruang wawancara siap", status: "pending" },
+                ]}
+              />
             </>
           )}
         </div>
@@ -690,7 +709,10 @@ export default function InterviewRoomPage({
     lastSegment?.turnNo === activeTurn.turnNumber
       ? (lastSegment.pronunciation.words ?? [])
       : [];
-  const questionText = displayQuestion ?? activeTurn.questionText;
+  const questionIsRevealed = revealedTurnNo === activeTurn.turnNumber;
+  const questionText = questionIsRevealed
+    ? (displayQuestion ?? activeTurn.questionText)
+    : "Visi sedang menyiapkan pertanyaan untukmu...";
   /** Jawaban giliran saat ini: hanya tampilkan bila milik giliran yang sedang aktif */
   const activeAnswer =
     activeTurn.answer?.answerText ??
@@ -835,12 +857,17 @@ export default function InterviewRoomPage({
                   isJp && "font-jp",
                 )}
               >
-                &ldquo;{questionText}&rdquo;
+                {questionIsRevealed ? <>&ldquo;{questionText}&rdquo;</> : questionText}
               </p>
 
               {/* Status Giliran Berbicara / Mendengarkan */}
               <div className="mt-2 flex items-center justify-center gap-2 text-[11px]">
-                {live.phase === "speaking" ? (
+                {!questionIsRevealed ? (
+                  <span className="flex items-center gap-1.5 font-medium text-[var(--color-secondary)]">
+                    <span className="size-1.5 animate-pulse rounded-full bg-[var(--color-primary)]" />
+                    Menyiapkan suara pertanyaan…
+                  </span>
+                ) : live.phase === "speaking" ? (
                   <span className="flex items-center gap-1.5 font-medium text-[var(--color-primary)]">
                     <SoundHigh className="h-3.5 w-3.5 animate-pulse" />
                     Visi sedang membacakan pertanyaan…

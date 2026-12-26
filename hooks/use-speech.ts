@@ -32,8 +32,14 @@ export function useTranscribeAudio() {
         } satisfies TranscribeResponseDTO;
       }
 
+      const mime = input.audio.type || "audio/webm";
+      let filename = "answer.webm";
+      if (mime.includes("mp4") || mime.includes("m4a")) filename = "answer.mp4";
+      else if (mime.includes("ogg")) filename = "answer.ogg";
+      else if (mime.includes("wav")) filename = "answer.wav";
+
       const formData = new FormData();
-      formData.append("audio", input.audio, "answer.webm");
+      formData.append("audio", input.audio, filename);
       formData.append("targetLang", input.targetLang);
       formData.append("sessionId", input.sessionId);
       formData.append("turnNo", String(input.turnNo));
@@ -124,7 +130,12 @@ export function useTtsSpeaker() {
   const [isPlaying, setIsPlaying] = useState(false);
 
   const speak = useCallback(
-    async (text: string, targetLang: TargetLang, purpose: TtsRequest["purpose"]) => {
+    async (
+      text: string,
+      targetLang: TargetLang,
+      purpose: TtsRequest["purpose"],
+      onPlaybackStart?: () => void,
+    ) => {
       stopAllActiveAudio();
 
       try {
@@ -161,6 +172,9 @@ export function useTtsSpeaker() {
 
             setIsPlaying(true);
             const playPromise = audio.play();
+            // Reveal a question at the moment the browser starts playback,
+            // rather than when the TTS request merely returns a blob.
+            onPlaybackStart?.();
             if (playPromise !== undefined) {
               playPromise.catch(() => {
                 // Autoplay dicekal atau decoder gagal → batalkan & fallback ke SpeechSynthesis
@@ -192,7 +206,10 @@ export function useTtsSpeaker() {
           resolve();
         };
 
-        utter.onstart = () => setIsPlaying(true);
+        utter.onstart = () => {
+          setIsPlaying(true);
+          onPlaybackStart?.();
+        };
         utter.onend = finish;
         utter.onerror = finish;
 

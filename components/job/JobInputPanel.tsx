@@ -7,6 +7,7 @@ import { Check, Compass, Suitcase, WarningTriangle } from "iconoir-react";
 import { useAnalyzeJob } from "@/hooks/use-job-posting";
 import { ApiClientError } from "@/types/api";
 import type { JobPostingDTO } from "@/types/job";
+import { AiStatusTracker, InsightCard } from "@/components/ui/spectrum-ai";
 
 interface JobInputPanelProps {
   currentJob: JobPostingDTO | null;
@@ -156,6 +157,20 @@ export function JobInputPanel({ currentJob, onJobAnalyzed }: JobInputPanelProps)
         </form>
       </Tabs>
 
+      {analyzeJob.isPending && (
+        <div className="mt-3" aria-live="polite">
+          <AiStatusTracker
+            compact
+            steps={[
+              { label: "Membaca deskripsi lowongan", status: "active" },
+              { label: "Mengenali posisi dan perusahaan", status: "pending" },
+              { label: "Mengambil persyaratan utama", status: "pending" },
+              { label: "Menyusun ringkasan lowongan", status: "pending" },
+            ]}
+          />
+        </div>
+      )}
+
       {currentJob && (
         <div className="mt-4 rounded-xl bg-[var(--color-surface-mist)]/50 p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -174,6 +189,16 @@ export function JobInputPanel({ currentJob, onJobAnalyzed }: JobInputPanelProps)
                 <li key={req}>{req}</li>
               ))}
             </ul>
+          )}
+          {currentJob.requirements.length > 0 && (
+            <div className="mt-3">
+              <InsightCard
+                eyebrow="Kecocokan awal"
+                title="Lowongan siap menjadi konteks wawancara"
+                body={`AI menemukan ${currentJob.requirements.length} persyaratan utama untuk membantu menyusun fokus pertanyaan.`}
+                tone="positive"
+              />
+            </div>
           )}
         </div>
       )}

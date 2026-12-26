@@ -8,7 +8,10 @@ import { transcribeSpeech } from "@/lib/providers/stt";
 import { assertRateLimit } from "@/lib/rate-limit";
 import {
   assertAudioAcceptable,
+  detectAudioMimeType,
   estimateAudioDurationSeconds,
+  isAllowedAudioMimeType,
+  MAX_AUDIO_BYTES,
   normalizeAudioMimeType,
   readWavDurationSeconds,
 } from "@/lib/speech/audio";
@@ -103,17 +106,31 @@ export async function POST(request: Request) {
     }
     const lang = targetLang as SpeechTargetLang;
 
-    const mimeType = normalizeAudioMimeType(
+    const initialMimeType = normalizeAudioMimeType(
       audioEntry.type || "application/octet-stream",
     );
 
-    // Pemeriksaan ukuran dilakukan **sebelum** audio dibaca ke memori.
+    // Ukuran diketahui dari metadata multipart, jadi tetap ditolak sebelum
+    // buffer dibaca. MIME generic/keliru perlu dibaca lebih dulu agar format
+    // sebenarnya dapat diverifikasi dari magic bytes.
+    if (audioEntry.size > MAX_AUDIO_BYTES && isAllowedAudioMimeType(initialMimeType)) {
+      assertAudioAcceptable({
+        mimeType: initialMimeType,
+        byteLength: audioEntry.size,
+      });
+    }
+
+    const audio = new Uint8Array(await audioEntry.arrayBuffer());
+
+    // Container asli menjadi sumber MIME final, sehingga header generic atau
+    // ekstensi file yang salah dari browser tidak membuat audio valid ditolak.
+    const detectedMime = detectAudioMimeType(audio);
+    const mimeType = detectedMime ?? initialMimeType;
+
     assertAudioAcceptable({
       mimeType,
       byteLength: audioEntry.size,
     });
-
-    const audio = new Uint8Array(await audioEntry.arrayBuffer());
 
     // Kuota dicek sebelum memanggil penyedia (lihat `lib/speech/quota.ts`).
     await assertSpeechQuotaAvailable({ userId: user.id });

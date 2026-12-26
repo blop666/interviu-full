@@ -7,6 +7,7 @@ import {
   Button,
   Card,
   Label,
+  Modal,
   ProgressBar,
   Radio,
   RadioGroup,
@@ -15,6 +16,11 @@ import { TaskList, Translate, WarningTriangle } from "iconoir-react";
 import { useCreateSession, useGeneratePlan } from "@/hooks/use-plan";
 import type { PracticeLevel, SessionPlanDTO } from "@/types/plan";
 import type { InterviewMode, TargetLang } from "@/types/profile";
+import {
+  AiStatusTracker,
+  InsightCard,
+  SuggestionBanner,
+} from "@/components/ui/spectrum-ai";
 
 interface SessionPlanBuilderProps {
   userId: string;
@@ -50,6 +56,8 @@ export function SessionPlanBuilder({
   const [level, setLevel] = useState<PracticeLevel>("intermediate");
   const [mode, setMode] = useState<InterviewMode>("practice");
   const [plan, setPlan] = useState<SessionPlanDTO | null>(null);
+  const [planModalOpen, setPlanModalOpen] = useState(false);
+  const [hasDismissedPlanModal, setHasDismissedPlanModal] = useState(false);
   /**
    * Id sesi aktif.
    *
@@ -91,6 +99,8 @@ export function SessionPlanBuilder({
         mode,
       });
       setPlan(generated);
+      setHasDismissedPlanModal(false);
+      setPlanModalOpen(true);
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : "Gagal menyusun rencana wawancara."
@@ -115,6 +125,20 @@ export function SessionPlanBuilder({
           >
             <WarningTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{errorMsg}</span>
+          </div>
+        )}
+
+        {isBusy && (
+          <div className="mt-4" aria-live="polite">
+            <AiStatusTracker
+              compact
+              steps={[
+                { label: "Profil telah dikonfirmasi", status: "done" },
+                { label: "Mencocokkan pengalaman dengan konteks lowongan", status: "active" },
+                { label: "Menentukan fokus pertanyaan", status: "pending" },
+                { label: "Menyusun enam topik wawancara", status: "pending" },
+              ]}
+            />
           </div>
         )}
 
@@ -244,7 +268,10 @@ export function SessionPlanBuilder({
             {plan.topics.map((topic) => (
               <li key={topic.index} className="space-y-1">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-[var(--color-on-surface)]">
+                  <span className="flex items-center gap-1.5 font-medium text-[var(--color-on-surface)]">
+                    <span className="flex size-4 items-center justify-center rounded-full bg-emerald-50 text-[10px] text-emerald-700">
+                      ✓
+                    </span>
                     {topic.index}. {topic.title}
                   </span>
                   <span className="text-[var(--color-secondary)] tabular-nums">
@@ -289,8 +316,99 @@ export function SessionPlanBuilder({
           >
             <span>Lanjut ke Briefing</span>
           </Button>
+
+          {hasDismissedPlanModal && (
+            <div className="mt-4">
+              <SuggestionBanner
+                title="Rencana wawancaramu sudah siap"
+                body="Kamu dapat meninjaunya kembali sebelum masuk ke Briefing."
+                actionLabel="Buka Rencana"
+                onAction={() => setPlanModalOpen(true)}
+                secondaryLabel="Lanjut ke Briefing"
+                onSecondary={() => router.push(`/briefing/${plan.sessionId}`)}
+              />
+            </div>
+          )}
         </Card>
       )}
+
+      <Modal
+        isOpen={planModalOpen}
+        onOpenChange={(open) => {
+          setPlanModalOpen(open);
+          if (!open) setHasDismissedPlanModal(true);
+        }}
+      >
+        <Modal.Backdrop>
+          <Modal.Container>
+            <Modal.Dialog className="mx-4 max-h-[calc(100dvh-2rem)] max-w-lg overflow-y-auto card-flat p-6">
+              <Modal.CloseTrigger />
+              <Modal.Header>
+                <Modal.Heading className="font-serif-display text-xl text-[var(--color-on-surface)]">
+                  Rencana Wawancara Siap
+                </Modal.Heading>
+                <p className="mt-1 text-xs text-[var(--color-secondary)]">
+                  Konteks profilmu sudah dipakai untuk menyusun enam fokus latihan.
+                </p>
+              </Modal.Header>
+              {plan && (
+                <Modal.Body className="mt-4 space-y-3">
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div className="rounded-[14px] bg-[var(--color-surface-mist)] p-3">
+                      <span className="block text-[var(--color-secondary)]">Bahasa</span>
+                      <strong className="mt-1 block text-[var(--color-on-surface)]">{plan.targetLang}</strong>
+                    </div>
+                    <div className="rounded-[14px] bg-[var(--color-surface-mist)] p-3">
+                      <span className="block text-[var(--color-secondary)]">Mode</span>
+                      <strong className="mt-1 block text-[var(--color-on-surface)]">
+                        {plan.mode === "practice" ? "Latihan" : "Simulasi"}
+                      </strong>
+                    </div>
+                  </div>
+                  <InsightCard
+                    eyebrow="Kecocokan profil"
+                    title={plan.matchSummary.level}
+                    body={plan.matchSummary.note}
+                    tone="positive"
+                  />
+                  <div className="rounded-[18px] bg-[var(--color-surface-mist)]/70 p-3.5">
+                    <p className="text-xs font-semibold text-[var(--color-on-surface)]">Enam topik yang disiapkan</p>
+                    <ol className="mt-2 space-y-1.5 text-xs text-[var(--color-secondary)]">
+                      {plan.topics.map((topic) => (
+                        <li key={topic.index} className="flex gap-2">
+                          <span className="font-semibold text-[var(--color-primary)]">{topic.index}.</span>
+                          <span>{topic.title}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                </Modal.Body>
+              )}
+              <Modal.Footer className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onPress={() => {
+                    setPlanModalOpen(false);
+                    setHasDismissedPlanModal(true);
+                  }}
+                  className="min-h-[44px] rounded-full border-[var(--color-border)] text-sm font-medium"
+                >
+                  Kembali
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  onPress={() => plan && router.push(`/briefing/${plan.sessionId}`)}
+                  className="min-h-[44px] rounded-full bg-[var(--color-primary)] text-sm font-semibold text-white"
+                >
+                  Lanjut ke Briefing
+                </Button>
+              </Modal.Footer>
+            </Modal.Dialog>
+          </Modal.Container>
+        </Modal.Backdrop>
+      </Modal>
     </div>
   );
 }
