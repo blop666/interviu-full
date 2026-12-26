@@ -64,13 +64,14 @@ export const groqSttProvider: SpeechToTextProvider = {
       throw new SttProviderError("groq", "Kunci Groq belum diisi.");
     }
 
+    const ext = extensionForMime(request.mimeType);
     const form = new FormData();
     form.append(
       "file",
-      new Blob([request.audio as unknown as BlobPart], {
+      new File([request.audio as unknown as BlobPart], `rekaman.${ext}`, {
         type: request.mimeType,
       }),
-      `rekaman.${extensionForMime(request.mimeType)}`,
+      `rekaman.${ext}`,
     );
     form.append("model", GROQ_MODEL);
     form.append("response_format", "verbose_json");
@@ -130,7 +131,11 @@ export const groqSttProvider: SpeechToTextProvider = {
 
       if (!res.ok) {
         // Bedakan file media tidak valid (desah/noise) dari kegagalan server
-        if (res.status === 400 || res.message.includes("valid media file")) {
+        if (
+          res.status === 400 ||
+          res.message.includes("valid media file") ||
+          res.message.includes("audio_too_short")
+        ) {
           throw new HttpError(
             "VALIDATION_ERROR",
             "Suara tidak terdengar jelas, silakan ulangi jawaban Anda.",

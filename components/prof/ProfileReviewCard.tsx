@@ -5,6 +5,7 @@ import { Button, Card, Input, Label, Tag, TagGroup, TextArea, TextField } from "
 import { Check, Plus, WarningTriangle } from "iconoir-react";
 import { useUpdateProfile } from "@/hooks/use-profile";
 import type { ProfileDTO } from "@/types/profile";
+import { ApprovalCard, InsightCard } from "@/components/ui/spectrum-ai";
 
 interface ProfileReviewCardProps {
   userId: string;
@@ -41,8 +42,7 @@ export function ProfileReviewCard({
     setErrorMsg(null);
   };
 
-  const handleConfirm = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleConfirm = async () => {
     setErrorMsg(null);
     if (headline.trim().length > 140) {
       setErrorMsg("Judul profil maksimal 140 karakter.");
@@ -100,7 +100,7 @@ export function ProfileReviewCard({
         </div>
       )}
 
-      <form onSubmit={handleConfirm} className="space-y-4">
+      <form onSubmit={(e) => { e.preventDefault(); void handleConfirm(); }} className="space-y-4">
         <TextField>
           <Label className="text-xs font-medium text-[var(--color-on-surface)]">
             Judul / Status Saat Ini
@@ -195,14 +195,19 @@ export function ProfileReviewCard({
           </div>
         )}
 
-        <Button
-          type="submit"
-          variant="primary"
-          isDisabled={updateProfile.isPending}
-          className="min-h-[44px] w-full rounded-full bg-[var(--color-primary)] text-sm font-medium text-white"
-        >
-          {updateProfile.isPending ? "Menyimpan..." : "Konfirmasi Profil"}
-        </Button>
+        {!profile.isConfirmed ? (
+          <ApprovalCard
+            isPending={updateProfile.isPending}
+            onConfirm={() => void handleConfirm()}
+          />
+        ) : (
+          <InsightCard
+            eyebrow="Profil terverifikasi"
+            title="Konteks wawancara siap digunakan"
+            body="Kamu masih dapat meninjau isi profil ini sebelum membuka kembali rencana wawancara."
+            tone="positive"
+          />
+        )}
       </form>
     </Card>
   );

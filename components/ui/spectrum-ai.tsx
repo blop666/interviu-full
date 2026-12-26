@@ -1,0 +1,286 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { ArrowRight, Check, Copy, WarningTriangle } from "iconoir-react";
+import { cn } from "@/lib/utils";
+import { TtsPlayButton } from "@/components/speech/TtsPlayButton";
+import type { TargetLang } from "@/types/profile";
+
+export type AiStepStatus = "pending" | "active" | "done" | "error";
+
+export type AiStep = {
+  label: string;
+  detail?: string;
+  status: AiStepStatus;
+};
+
+/**
+ * InterviU adaptation of Spectrum's AI activity/status patterns.
+ * It intentionally consumes InterviU design tokens instead of importing a
+ * second UI system, so all AI feedback remains visually native to the app.
+ */
+export function AiStatusTracker({
+  steps,
+  compact = false,
+  className,
+}: {
+  steps: AiStep[];
+  compact?: boolean;
+  className?: string;
+}) {
+  return (
+    <ol
+      className={cn(
+        "space-y-2.5 rounded-[18px] bg-[var(--color-surface-mist)]/70 p-3.5",
+        compact && "space-y-2 p-3",
+        className,
+      )}
+      aria-label="Status proses AI"
+    >
+      {steps.map((step, index) => {
+        const active = step.status === "active";
+        const done = step.status === "done";
+        const error = step.status === "error";
+        return (
+          <li key={`${step.label}-${index}`} className="flex items-start gap-2.5">
+            <span
+              className={cn(
+                "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border text-[10px] transition-colors",
+                done && "border-emerald-200 bg-emerald-50 text-emerald-700",
+                active && "border-[var(--color-primary)] bg-[var(--color-primary)] text-white",
+                error && "border-red-200 bg-red-50 text-red-700",
+                step.status === "pending" &&
+                  "border-[var(--color-border)] bg-white text-[var(--color-secondary)]",
+              )}
+            >
+              {done ? (
+                <Check className="size-3" aria-hidden="true" />
+              ) : error ? (
+                <WarningTriangle className="size-3" aria-hidden="true" />
+              ) : active ? (
+                <span className="size-1.5 animate-pulse rounded-full bg-white" />
+              ) : (
+                <span>{index + 1}</span>
+              )}
+            </span>
+            <span className="min-w-0">
+              <span
+                className={cn(
+                  "block text-xs font-medium",
+                  active || done
+                    ? "text-[var(--color-on-surface)]"
+                    : "text-[var(--color-secondary)]",
+                )}
+              >
+                {step.label}
+              </span>
+              {step.detail && (
+                <span className="mt-0.5 block text-[11px] leading-relaxed text-[var(--color-secondary)]">
+                  {step.detail}
+                </span>
+              )}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+export function InsightCard({
+  eyebrow = "Insight AI",
+  title,
+  body,
+  tone = "neutral",
+  children,
+}: {
+  eyebrow?: string;
+  title: string;
+  body?: string;
+  tone?: "neutral" | "positive" | "attention";
+  children?: ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        "rounded-[18px] bg-[var(--color-surface-mist)]/70 p-3.5",
+        tone === "positive" && "bg-emerald-50/70",
+        tone === "attention" && "bg-amber-50/70",
+      )}
+    >
+      <p className="text-[10px] font-semibold tracking-[0.12em] text-[var(--color-secondary)] uppercase">
+        {eyebrow}
+      </p>
+      <p className="mt-1 text-sm font-semibold text-[var(--color-on-surface)]">{title}</p>
+      {body && <p className="mt-1 text-xs leading-relaxed text-[var(--color-secondary)]">{body}</p>}
+      {children}
+    </div>
+  );
+}
+
+export function ApprovalCard({
+  onConfirm,
+  onEdit,
+  isPending = false,
+}: {
+  onConfirm: () => void;
+  onEdit?: () => void;
+  isPending?: boolean;
+}) {
+  return (
+    <div className="rounded-[18px] bg-[var(--color-surface-tint)]/75 p-4">
+      <div className="flex items-start gap-2.5">
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-primary)] text-white">
+          <Check className="size-4" aria-hidden="true" />
+        </span>
+        <div>
+          <p className="text-sm font-semibold text-[var(--color-on-surface)]">
+            Profil siap dikonfirmasi
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-[var(--color-secondary)]">
+            Setelah dikonfirmasi, profil ini menjadi dasar pencocokan lowongan dan penyusunan rencana wawancara.
+          </p>
+        </div>
+      </div>
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row-reverse">
+        <button
+          type="button"
+          onClick={onConfirm}
+          disabled={isPending}
+          className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-[var(--color-primary)] px-4 text-xs font-semibold text-white transition-colors hover:bg-[var(--color-primary-hover)] disabled:cursor-wait disabled:opacity-60"
+        >
+          {isPending ? "Menyimpan profil..." : "Konfirmasi Profil"}
+          {!isPending && <ArrowRight className="size-3.5" aria-hidden="true" />}
+        </button>
+        {onEdit && (
+          <button
+            type="button"
+            onClick={onEdit}
+            className="inline-flex min-h-10 flex-1 items-center justify-center rounded-full border border-[var(--color-border)] bg-white px-4 text-xs font-medium text-[var(--color-on-surface)] transition-colors hover:bg-[var(--color-surface-mist)]"
+          >
+            Tinjau Lagi
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function SuggestionBanner({
+  title,
+  body,
+  actionLabel,
+  onAction,
+  secondaryLabel,
+  onSecondary,
+}: {
+  title: string;
+  body: string;
+  actionLabel: string;
+  onAction: () => void;
+  secondaryLabel?: string;
+  onSecondary?: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-3 rounded-[18px] bg-[var(--color-surface-tint)]/80 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <p className="text-sm font-semibold text-[var(--color-on-surface)]">{title}</p>
+        <p className="mt-1 text-xs leading-relaxed text-[var(--color-secondary)]">{body}</p>
+      </div>
+      <div className="flex shrink-0 flex-wrap gap-2">
+        {secondaryLabel && onSecondary && (
+          <button
+            type="button"
+            onClick={onSecondary}
+            className="min-h-9 rounded-full border border-[var(--color-border)] bg-white px-3.5 text-xs font-medium text-[var(--color-on-surface)] hover:bg-[var(--color-surface-mist)]"
+          >
+            {secondaryLabel}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onAction}
+          className="inline-flex min-h-9 items-center gap-1 rounded-full bg-[var(--color-primary)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--color-primary-hover)]"
+        >
+          {actionLabel}
+          <ArrowRight className="size-3.5" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function ErrorState({
+  title,
+  body,
+  actionLabel,
+  onAction,
+}: {
+  title: string;
+  body: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}) {
+  return (
+    <div role="alert" className="rounded-[18px] border border-red-200 bg-red-50 p-4 text-red-700">
+      <div className="flex items-start gap-2.5">
+        <WarningTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <div>
+          <p className="text-sm font-semibold">{title}</p>
+          <p className="mt-1 text-xs leading-relaxed">{body}</p>
+          {actionLabel && onAction && (
+            <button
+              type="button"
+              onClick={onAction}
+              className="mt-3 rounded-full bg-red-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-red-800"
+            >
+              {actionLabel}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Small, accessible action row adapted from Spectrum's message actions block. */
+export function AiMessageActions({
+  text,
+  targetLang,
+  speakerEnabled,
+  onSpeakingChange,
+}: {
+  text: string;
+  targetLang: TargetLang;
+  speakerEnabled: boolean;
+  onSpeakingChange?: (speaking: boolean) => void;
+}) {
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // Clipboard can be unavailable in an insecure context; reading remains available.
+    }
+  };
+
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-1.5" aria-label="Aksi pertanyaan">
+      <TtsPlayButton
+        text={text}
+        targetLang={targetLang}
+        purpose="question"
+        label="Putar ulang"
+        isDisabled={!speakerEnabled}
+        onSpeakingChange={onSpeakingChange}
+      />
+      <button
+        type="button"
+        onClick={() => void handleCopy()}
+        className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-white px-3 text-xs font-medium text-[var(--color-secondary)] transition-colors hover:bg-[var(--color-surface-mist)] hover:text-[var(--color-on-surface)]"
+      >
+        <Copy className="size-3.5" aria-hidden="true" />
+        Salin
+      </button>
+    </div>
+  );
+}

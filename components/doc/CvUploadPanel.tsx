@@ -6,6 +6,7 @@ import { Check, Page, Upload, WarningTriangle } from "iconoir-react";
 import { usePasteDocument, useUploadDocument } from "@/hooks/use-documents";
 import { ApiClientError } from "@/types/api";
 import type { DocumentDTO } from "@/types/document";
+import { AiStatusTracker } from "@/components/ui/spectrum-ai";
 
 interface CvUploadPanelProps {
   userId: string;
@@ -166,10 +167,15 @@ export function CvUploadPanel({ userId, currentCv }: CvUploadPanelProps) {
           </div>
 
           {uploadDoc.isPending && (
-            <div className="mt-3 space-y-1.5" aria-live="polite">
-              <p className="text-xs font-medium text-[var(--color-secondary)]">
-                Mengekstrak teks CV di server...
-              </p>
+            <div className="mt-3 space-y-2" aria-live="polite">
+              <AiStatusTracker
+                compact
+                steps={[
+                  { label: "Menerima berkas CV", status: "done" },
+                  { label: "Membaca isi dokumen", status: "active", detail: "Mengekstrak teks di server..." },
+                  { label: "Menyiapkan profil untuk ditinjau", status: "pending" },
+                ]}
+              />
               <ProgressBar isIndeterminate aria-label="Progres ekstraksi CV" />
             </div>
           )}

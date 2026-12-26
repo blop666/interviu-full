@@ -42,6 +42,8 @@ interface LiveCallOptions {
   turnNo: number;
   /** Balasan: giliran berikutnya, atau `null` bila sesi selesai. */
   onSegment: (segment: LiveSegment) => Promise<LiveTurn | null>;
+  /** Reveal question text after TTS finishes, with text fallback if needed. */
+  onQuestionAudioReady?: (turnNo: number) => void;
   onError: (message: string | null) => void;
 }
 
@@ -59,9 +61,16 @@ export function useLiveCall({
   question,
   turnNo,
   onSegment,
+  onQuestionAudioReady,
   onError,
 }: LiveCallOptions) {
-  const [phase, setPhase] = useState<LivePhase>("idle");
+  const [phase, setPhaseState] = useState<LivePhase>("idle");
+  const phaseRef = useRef<LivePhase>("idle");
+  const setPhase = useCallback((next: LivePhase) => {
+    phaseRef.current = next;
+    setPhaseState(next);
+  }, []);
+
   const [level, setLevel] = useState(0);
   const [voice, setVoice] = useState<VoiceLevel>("silent");
   const [micError, setMicError] = useState<string | null>(null);
@@ -81,6 +90,7 @@ export function useLiveCall({
     question,
     turnNo,
     onSegment,
+    onQuestionAudioReady,
     onError,
     muted,
     speakerEnabled,
@@ -92,6 +102,7 @@ export function useLiveCall({
       question,
       turnNo,
       onSegment,
+      onQuestionAudioReady,
       onError,
       muted,
       speakerEnabled,
@@ -108,18 +119,157 @@ export function useLiveCall({
   const segmentMsRef = useRef(0);
   const cuttingRef = useRef(false);
   const aliveRef = useRef(false);
+  const startRecorderRef = useRef<(nextTurnNo: number) => void>(() => {});
 
-  const startRecorder = useCallback((nextTurnNo: number) => {
-    const rec = recorderRef.current;
-    if (!rec || rec.state !== "inactive") return;
-    chunksRef.current = [];
-    segmentTurnRef.current = nextTurnNo;
-    vadRef.current = IDLE_VAD;
-    segmentMsRef.current = 0;
-    // Timeslice 250ms: audio masuk dalam potongan, jadi mute benar-benar
-    // membuang rekaman (bukan hanya menahan buffer di akhir).
-    rec.start(250);
-  }, []);
+  const handleSegmentStop = useCallback(
+    async (chunks: Blob[], spokenTurnNo: number, duration: number) => {
+      if (!aliveRef.current) return;
+      const rec = recorderRef.current;
+
+      const mime = rec?.mimeType || "audio/webm";
+      const blob = new Blob(chunks, { type: mime });
+
+      // Terlalu pendek bukan jawaban (minimal 1000ms dan minimal ~2KB); lanjut mendengarkan.
+      if (blob.size < 2000 || duration < MIN_SEGMENT_MS) {
+        startRecorderRef.current(segmentTurnRef.current);
+        setPhase("listening");
+        return;
+      }
+
+      setPhase("processing");
+
+      // Langkah 1: Transkripsi audio ke teks (STT)
+      let res: TranscribeResponseDTO;
+      try {
+        res = await transcribeRef.current({
+          audio: blob,
+          targetLang: opts.current.targetLang,
+          sessionId: opts.current.sessionId,
+          turnNo: spokenTurnNo,
+          assessPronunciation: true,
+        });
+        // Berhasil transkripsi: bersihkan pesan peringatan sebelumnya
+        opts.current.onError(null);
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : "Layanan suara sedang tidak tersedia. Percakapan dapat dilanjutkan lewat panel obrolan teks.";
+        opts.current.onError(msg);
+        if (!aliveRef.current) return;
+        startRecorderRef.current(segmentTurnRef.current);
+        setPhase("listening");
+        return;
+      }
+
+      // Langkah 2: Kirim jawaban dan dapatkan giliran berikutnya
+      let next: LiveTurn | null = null;
+      try {
+        next = await opts.current.onSegment({
+          turnNo: spokenTurnNo,
+          transcript: res.transcript,
+          confidence: res.confidence,
+          pronunciation: res.pronunciation,
+        });
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : "Gagal memproses jawaban. Silakan coba lagi.";
+        opts.current.onError(msg);
+        if (!aliveRef.current) return;
+        startRecorderRef.current(segmentTurnRef.current);
+        setPhase("listening");
+        return;
+      }
+
+      if (!aliveRef.current) return;
+
+      // Langkah 3: Giliran berikutnya siap -> bacakan dengan TTS (bila aktif)
+      if (next) {
+        setPhase("speaking");
+        if (opts.current.speakerEnabled) {
+          try {
+            await speak(next.question, opts.current.targetLang, "question");
+          } catch {
+            // Kegagalan audio TTS tidak boleh memblokir jalannya giliran;
+            // teks pertanyaan sudah tampil di panggung dan panel obrolan.
+          }
+          opts.current.onQuestionAudioReady?.(next.turnNo);
+        } else {
+          opts.current.onQuestionAudioReady?.(next.turnNo);
+        }
+        if (!aliveRef.current) return;
+        startRecorderRef.current(next.turnNo);
+      }
+      setPhase("listening");
+    },
+    [speak, setPhase],
+  );
+
+  const startRecorder = useCallback(
+    (nextTurnNo: number) => {
+      if (!streamRef.current || !aliveRef.current) return;
+
+      // Pastikan recorder lama dihentikan bersih jika masih aktif
+      const oldRec = recorderRef.current;
+      if (oldRec && oldRec.state !== "inactive") {
+        oldRec.onstop = null;
+        oldRec.ondataavailable = null;
+        try {
+          oldRec.stop();
+        } catch {
+          // Abaikan
+        }
+      }
+
+      chunksRef.current = [];
+      segmentTurnRef.current = nextTurnNo;
+      vadRef.current = IDLE_VAD;
+      segmentMsRef.current = 0;
+      cuttingRef.current = false;
+
+      // Buat MediaRecorder baru per rekaman segmen agar selalu menginisialisasi
+      // EBML container header WebM yang valid dan utuh
+      let rec: MediaRecorder;
+      try {
+        const preferredMime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+          ? "audio/webm;codecs=opus"
+          : MediaRecorder.isTypeSupported("audio/webm")
+            ? "audio/webm"
+            : "";
+        rec = preferredMime
+          ? new MediaRecorder(streamRef.current, { mimeType: preferredMime })
+          : new MediaRecorder(streamRef.current);
+      } catch {
+        rec = new MediaRecorder(streamRef.current);
+      }
+
+      rec.ondataavailable = (e) => {
+        if (e.data.size > 0 && !opts.current.muted) {
+          chunksRef.current.push(e.data);
+        }
+      };
+      rec.onstop = () => {
+        const capturedChunks = chunksRef.current;
+        const capturedTurn = segmentTurnRef.current;
+        const capturedDuration = segmentMsRef.current;
+        chunksRef.current = [];
+        segmentMsRef.current = 0;
+        vadRef.current = IDLE_VAD;
+        cuttingRef.current = false;
+        void handleSegmentStop(capturedChunks, capturedTurn, capturedDuration);
+      };
+
+      recorderRef.current = rec;
+      rec.start(250);
+    },
+    [handleSegmentStop],
+  );
+
+  useEffect(() => {
+    startRecorderRef.current = startRecorder;
+  }, [startRecorder]);
 
   useEffect(() => {
     segmentTurnRef.current = turnNo;
@@ -142,92 +292,6 @@ export function useLiveCall({
       startRecorder(segmentTurnRef.current);
     }
   }, [muted, startRecorder]);
-
-  const handleSegmentStop = useCallback(async () => {
-    if (!aliveRef.current) return;
-    const rec = recorderRef.current;
-    const chunks = chunksRef.current;
-    chunksRef.current = [];
-    const duration = segmentMsRef.current;
-    segmentMsRef.current = 0;
-    vadRef.current = IDLE_VAD;
-    cuttingRef.current = false;
-
-    const blob = new Blob(chunks, { type: rec?.mimeType || "audio/webm" });
-
-    // Terlalu pendek bukan jawaban; lanjut mendengarkan.
-    if (blob.size === 0 || duration < MIN_SEGMENT_MS) {
-      startRecorder(segmentTurnRef.current);
-      setPhase("listening");
-      return;
-    }
-
-    setPhase("processing");
-    const spokenTurnNo = segmentTurnRef.current;
-
-    // Langkah 1: Transkripsi audio ke teks (STT)
-    let res: TranscribeResponseDTO;
-    try {
-      res = await transcribeRef.current({
-        audio: blob,
-        targetLang: opts.current.targetLang,
-        sessionId: opts.current.sessionId,
-        turnNo: spokenTurnNo,
-        assessPronunciation: true,
-      });
-      // Berhasil transkripsi: bersihkan pesan peringatan sebelumnya
-      opts.current.onError(null);
-    } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : "Layanan suara sedang tidak tersedia. Percakapan dapat dilanjutkan lewat panel obrolan teks.";
-      opts.current.onError(msg);
-      if (!aliveRef.current) return;
-      startRecorder(segmentTurnRef.current);
-      setPhase("listening");
-      return;
-    }
-
-    // Langkah 2: Kirim jawaban dan dapatkan giliran berikutnya
-    let next: LiveTurn | null = null;
-    try {
-      next = await opts.current.onSegment({
-        turnNo: spokenTurnNo,
-        transcript: res.transcript,
-        confidence: res.confidence,
-        pronunciation: res.pronunciation,
-      });
-    } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : "Gagal memproses jawaban. Silakan coba lagi.";
-      opts.current.onError(msg);
-      if (!aliveRef.current) return;
-      startRecorder(segmentTurnRef.current);
-      setPhase("listening");
-      return;
-    }
-
-    if (!aliveRef.current) return;
-
-    // Langkah 3: Giliran berikutnya siap -> bacakan dengan TTS (bila aktif)
-    if (next) {
-      setPhase("speaking");
-      if (opts.current.speakerEnabled) {
-        try {
-          await speak(next.question, opts.current.targetLang, "question");
-        } catch {
-          // Kegagalan audio TTS tidak boleh memblokir jalannya giliran;
-          // teks pertanyaan sudah tampil di panggung dan panel obrolan.
-        }
-      }
-      if (!aliveRef.current) return;
-      startRecorder(next.turnNo);
-    }
-    setPhase("listening");
-  }, [speak, startRecorder]);
 
   const cut = useCallback(() => {
     if (cuttingRef.current) return;
@@ -286,8 +350,8 @@ export function useLiveCall({
         }
       }
 
-      // Mikrofon bisu: jangan potong segmen.
-      if (opts.current.muted) {
+      // Mikrofon bisu atau sedang tidak dalam fase mendengarkan (misal saat interviewer berbicara atau backend memproses)
+      if (opts.current.muted || phaseRef.current !== "listening") {
         vadRef.current = IDLE_VAD;
         return;
       }
@@ -338,18 +402,7 @@ export function useLiveCall({
         ctxRef.current = ctx;
       }
 
-      try {
-        const rec = new MediaRecorder(stream);
-        rec.ondataavailable = (e) => {
-          if (e.data.size > 0 && !opts.current.muted) {
-            chunksRef.current.push(e.data);
-          }
-        };
-        rec.onstop = () => {
-          void handleSegmentStop();
-        };
-        recorderRef.current = rec;
-      } catch {
+      if (typeof window === "undefined" || typeof MediaRecorder === "undefined") {
         setMicError("Perekam suara tidak tersedia di browser ini.");
         setPhase("error");
         opts.current.onError("Perekam suara tidak tersedia di browser ini.");
@@ -360,11 +413,16 @@ export function useLiveCall({
       setPhase("speaking");
       if (opts.current.speakerEnabled) {
         await speak(opts.current.question, opts.current.targetLang, "question");
+        opts.current.onQuestionAudioReady?.(opts.current.turnNo);
+      } else {
+        // Tanpa TTS, teks pertanyaan menjadi fallback utama dan harus langsung
+        // dibuka agar Room tidak tertahan pada state loading.
+        opts.current.onQuestionAudioReady?.(opts.current.turnNo);
       }
       if (cancelled || !aliveRef.current) return;
+      setPhase("listening");
       startRecorder(opts.current.turnNo);
       startLoop();
-      setPhase("listening");
     };
 
     void boot();
@@ -385,7 +443,7 @@ export function useLiveCall({
       ctxRef.current = null;
       chunksRef.current = [];
     };
-  }, [enabled, handleSegmentStop, speak, startLoop, startRecorder]);
+  }, [enabled, speak, startLoop, startRecorder, setPhase]);
 
   return { phase, level, voice, micError };
 }

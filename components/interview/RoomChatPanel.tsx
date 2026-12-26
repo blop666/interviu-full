@@ -1,7 +1,7 @@
 "use client";
 
 import { Xmark } from "iconoir-react";
-import { TtsPlayButton } from "@/components/speech/TtsPlayButton";
+import { AiMessageActions } from "@/components/ui/spectrum-ai";
 import { cn } from "@/lib/utils";
 import type { TargetLang } from "@/types/profile";
 import type { TranscribeResponseDTO } from "@/types/speech";
@@ -87,13 +87,11 @@ export function RoomChatPanel({
             {question}
           </p>
         </div>
-        <div className="mt-2 flex justify-end">
-          <TtsPlayButton
+        <div className="mt-2">
+          <AiMessageActions
             text={question}
             targetLang={targetLang}
-            purpose="question"
-            label="Dengarkan"
-            isDisabled={!speakerEnabled}
+            speakerEnabled={speakerEnabled}
             onSpeakingChange={onSpeakingChange}
           />
         </div>

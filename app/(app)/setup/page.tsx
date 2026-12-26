@@ -7,6 +7,7 @@ import { ArrowLeft, Microscope, Page, Suitcase, Translate } from "iconoir-react"
 import { CvUploadPanel } from "@/components/doc/CvUploadPanel";
 import { SupportingDocsList } from "@/components/doc/SupportingDocsList";
 import { JobInputPanel } from "@/components/job/JobInputPanel";
+import { AiStatusTracker } from "@/components/ui/spectrum-ai";
 import { useMe } from "@/hooks/use-auth";
 import { useDocuments } from "@/hooks/use-documents";
 import { useExtractProfile } from "@/hooks/use-profile";
@@ -138,6 +139,17 @@ export default function SetupPage() {
               <CvUploadPanel userId={userId} currentCv={currentCv} />
               <SupportingDocsList userId={userId} items={supportingDocs} />
 
+              {extractProfile.isPending && (
+                <AiStatusTracker
+                  compact
+                  steps={[
+                    { label: "CV siap diproses", status: "done" },
+                    { label: "Mengenali pengalaman dan pendidikan", status: "active" },
+                    { label: "Menyusun profil karier", status: "pending" },
+                  ]}
+                />
+              )}
+
               <Button
                 type="button"
                 variant="primary"
@@ -192,7 +204,7 @@ export default function SetupPage() {
                   onPress={handleContinueToUnderstand}
                   className="min-h-[48px] flex-1 rounded-xl bg-[var(--color-on-surface)] text-sm font-medium text-white hover:bg-[var(--color-primary)]"
                 >
-                  {extractProfile.isPending ? "Memproses..." : "Lanjutkan"}
+                  {extractProfile.isPending ? "Menyusun profil..." : "Lanjutkan"}
                 </Button>
               </div>
             </div>

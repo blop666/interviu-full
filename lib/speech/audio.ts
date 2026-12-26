@@ -36,6 +36,47 @@ export function isAllowedAudioMimeType(contentType: string): boolean {
 }
 
 /**
+ * Deteksi format audio dari magic bytes awal buffer.
+ *
+ * Berguna saat browser mengirim header Content-Type generic
+ * atau ekstensi file yang salah dari client.
+ */
+export function detectAudioMimeType(bytes: Uint8Array): AllowedAudioMimeType | null {
+  if (bytes.length >= 4) {
+    // EBML container header (WebM)
+    if (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) {
+      return "audio/webm";
+    }
+    // OggS container header
+    if (bytes[0] === 0x4f && bytes[1] === 0x67 && bytes[2] === 0x67 && bytes[3] === 0x53) {
+      return "audio/ogg";
+    }
+    // RIFF WAVE header
+    if (
+      bytes[0] === 0x52 &&
+      bytes[1] === 0x49 &&
+      bytes[2] === 0x46 &&
+      bytes[3] === 0x46 &&
+      bytes.length >= 12 &&
+      bytes[8] === 0x57 &&
+      bytes[9] === 0x41 &&
+      bytes[10] === 0x56 &&
+      bytes[11] === 0x45
+    ) {
+      return "audio/wav";
+    }
+  }
+  if (bytes.length >= 8) {
+    // MP4/M4A ftyp box
+    const brand = String.fromCharCode(bytes[4], bytes[5], bytes[6], bytes[7]);
+    if (brand === "ftyp") {
+      return "audio/mp4";
+    }
+  }
+  return null;
+}
+
+/**
  * Validasi berkas audio yang masuk.
  *
  * Urutan pemeriksaan penting:

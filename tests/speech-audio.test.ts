@@ -4,6 +4,7 @@ import { HttpError } from "@/lib/http";
 import {
   ALLOWED_AUDIO_MIME_TYPES,
   assertAudioAcceptable,
+  detectAudioMimeType,
   estimateAudioDurationSeconds,
   isAllowedAudioMimeType,
   MAX_AUDIO_BYTES,
@@ -12,6 +13,28 @@ import {
 } from "@/lib/speech/audio";
 
 describe("validasi audio (BR-SPCH-005)", () => {
+  it("mendeteksi container audio dari magic bytes", () => {
+    expect(
+      detectAudioMimeType(new Uint8Array([0x1a, 0x45, 0xdf, 0xa3])),
+    ).toBe("audio/webm");
+    expect(
+      detectAudioMimeType(new Uint8Array([0x4f, 0x67, 0x67, 0x53])),
+    ).toBe("audio/ogg");
+
+    const wav = new Uint8Array(12);
+    wav.set([0x52, 0x49, 0x46, 0x46], 0);
+    wav.set([0x57, 0x41, 0x56, 0x45], 8);
+    expect(detectAudioMimeType(wav)).toBe("audio/wav");
+
+    const mp4 = new Uint8Array(8);
+    mp4.set([0x66, 0x74, 0x79, 0x70], 4);
+    expect(detectAudioMimeType(mp4)).toBe("audio/mp4");
+  });
+
+  it("mengembalikan null untuk header yang tidak dikenal", () => {
+    expect(detectAudioMimeType(new Uint8Array([0, 1, 2, 3]))).toBeNull();
+  });
+
   it("menerima MIME type yang diizinkan, termasuk dengan parameter codecs", () => {
     expect(isAllowedAudioMimeType("audio/webm")).toBe(true);
     expect(isAllowedAudioMimeType("audio/webm;codecs=opus")).toBe(true);
