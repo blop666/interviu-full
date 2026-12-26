@@ -182,6 +182,7 @@ export function JobInputPanel({ currentJob, onJobAnalyzed }: JobInputPanelProps)
       {(analyzeJob.isPending || showProcessingPipeline) && (
         <div className="mt-3" aria-live="polite">
           <AiProcessingPipeline
+            variant="agent"
             isComplete={!analyzeJob.isPending}
             onComplete={() => {
               setShowProcessingPipeline(false);

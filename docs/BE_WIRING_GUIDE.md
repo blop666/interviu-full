@@ -109,7 +109,7 @@ Tutup keputusan `[ISI]` di `docs/00_TECH_STACK.md` §1:
 | `API-HOME-001` | `GET /api/home/summary` | `useHomeSummary` | — | `HomeSummaryDTO` (dipakai `/home` & `/practice`) |
 | `API-HOME-002` | `GET /api/sessions` | `useSessionsHistory` | `?limit=10&cursor=&targetLang=&status=` | `PaginatedList<SessionListItemDTO>` (dipakai `/practice` & `/history`) |
 | `API-HOME-003` | `DELETE /api/sessions/[sessionId]` | `useDeleteSession` | — | `{ deleted: boolean, id: string }` |
-| `API-CAR-001` | `POST /api/career/suggestions` | `useCareerSuggestions` | `CareerSuggestionsRequest` | `CareerSuggestionsDTO` *(auto-dipanggil saat `/career` dibuka; sarankan cache server)* |
+| `API-CAR-001` | `GET/POST /api/career/suggestions` | `useSavedCareerSuggestions` / `useCareerSuggestions` | GET tanpa body; POST `CareerSuggestionsRequest` | `CareerSuggestionsDTO` atau `null` *(GET hasil tersimpan; POST generate/regenerate eksplisit)* |
 | `API-SET-001` | `GET /api/me/settings` | `useSettings` | — | `UserSettingsDTO` |
 | `API-SET-002` | `PATCH /api/me/settings` | `useUpdateSettings` | `UpdateAccountRequest` | `UserSettingsDTO` |
 | `API-SET-003` | `POST /api/me/consent/revoke` | `useRevokeConsent` | — | `{ status: string }` |

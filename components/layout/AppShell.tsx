@@ -300,7 +300,16 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-surface)] px-4 lg:hidden">
-          <Wordmark href="/home" />
+          <Link href="/home" aria-label="InterviU" className="inline-flex items-center">
+            <Image
+              src="/logo.png"
+              alt="InterviU"
+              width={120}
+              height={48}
+              className="h-9 w-auto object-contain"
+              priority
+            />
+          </Link>
           <Button
             type="button"
             variant="outline"

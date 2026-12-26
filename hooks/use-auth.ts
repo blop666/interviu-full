@@ -24,7 +24,9 @@ export function useMe() {
   return useQuery({
     queryKey: queryKeys.me,
     staleTime: 60_000,
-    retry: false,
+    // Jaringan mobile dapat gagal sesaat; satu kegagalan tidak boleh
+    // mengunci seluruh flow Setup karena userId akan tetap kosong.
+    retry: 2,
     queryFn: async () => {
       if (USE_STUB_BE) return STUB_USER;
       return apiRequest<AuthUserResponse>("/api/auth/me");

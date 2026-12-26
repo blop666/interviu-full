@@ -136,10 +136,10 @@ export function ProjectDataTable({
                     {row.languageScore !== null ? `${row.languageScore}/100` : "—"}
                   </td>
 
-                  <td className="py-3 pr-5 pl-3 text-right">
+                   <td className="py-3 pr-5 pl-3 text-center">
                     <Link
                       href={row.actionHref}
-                      className="inline-flex min-h-[32px] items-center gap-1 rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-[11.5px] font-medium text-[var(--color-on-surface)] transition-colors hover:bg-[var(--color-surface-tint)]"
+                       className="inline-flex min-h-[32px] items-center justify-center gap-1 whitespace-nowrap rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-center text-[11.5px] font-medium text-[var(--color-on-surface)] transition-colors hover:bg-[var(--color-surface-tint)]"
                     >
                       <span>{row.actionLabel}</span>
                     </Link>

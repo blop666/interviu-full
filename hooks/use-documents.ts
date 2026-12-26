@@ -23,6 +23,7 @@ export function useDocuments(userId: string) {
 }
 
 export function useUploadDocument(userId: string) {
+  void userId;
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: { file: File; kind: "cv" | "supporting" }) => {
@@ -57,13 +58,25 @@ export function useUploadDocument(userId: string) {
         body: formData,
       });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.documents(userId) });
+    onSuccess: (created) => {
+      queryClient.setQueriesData<PaginatedList<DocumentDTO>>(
+        { queryKey: ["documents"] },
+        (current) => {
+          const items = current?.items ?? [];
+          const nextItems =
+            created.kind === "cv"
+              ? [created, ...items.filter((item) => item.kind !== "cv")]
+              : [created, ...items];
+          return { items: nextItems, nextCursor: current?.nextCursor ?? null };
+        },
+      );
+      queryClient.invalidateQueries({ queryKey: ["documents"] });
     },
   });
 }
 
 export function usePasteDocument(userId: string) {
+  void userId;
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (payload: CreateDocumentPasteRequest) => {
@@ -92,13 +105,25 @@ export function usePasteDocument(userId: string) {
         body: JSON.stringify(payload),
       });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.documents(userId) });
+    onSuccess: (created) => {
+      queryClient.setQueriesData<PaginatedList<DocumentDTO>>(
+        { queryKey: ["documents"] },
+        (current) => {
+          const items = current?.items ?? [];
+          const nextItems =
+            created.kind === "cv"
+              ? [created, ...items.filter((item) => item.kind !== "cv")]
+              : [created, ...items];
+          return { items: nextItems, nextCursor: current?.nextCursor ?? null };
+        },
+      );
+      queryClient.invalidateQueries({ queryKey: ["documents"] });
     },
   });
 }
 
 export function useDeleteDocument(userId: string) {
+  void userId;
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (documentId: string) => {
@@ -111,7 +136,7 @@ export function useDeleteDocument(userId: string) {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.documents(userId) });
+      queryClient.invalidateQueries({ queryKey: ["documents"] });
     },
   });
 }

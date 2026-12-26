@@ -6,6 +6,15 @@ import { cn } from "@/lib/utils";
 import { isPipelineComplete, resolvePipelineSteps } from "@/lib/ai-pipeline";
 import { TtsPlayButton } from "@/components/speech/TtsPlayButton";
 import type { TargetLang } from "@/types/profile";
+import {
+  AiAgentPlan,
+  AiAgentSteps,
+  AiLoadingState,
+  AiReasoningTrace,
+  type AiBlockStep,
+  type AiLoadingVariant,
+} from "@/components/ui/spectrum-ai-blocks";
+import type { AiTraceVariant } from "@/lib/ai-trace";
 
 export type AiStepStatus = "pending" | "active" | "done" | "error";
 
@@ -156,6 +165,7 @@ export function AiProcessingPipeline({
   compact = false,
   isComplete = true,
   onComplete,
+  variant = "tracker",
 }: {
   steps: string[];
   detail?: string;
@@ -165,6 +175,8 @@ export function AiProcessingPipeline({
   /** Keep the tracker mounted until the final stage is visible. */
   isComplete?: boolean;
   onComplete?: () => void;
+  /** Spectrum block shape used by this product context. */
+  variant?: AiTraceVariant;
 }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const onCompleteRef = useRef(onComplete);
@@ -188,12 +200,56 @@ export function AiProcessingPipeline({
     return () => window.clearTimeout(timer);
   }, [activeIndex, isComplete, steps.length]);
 
+  const complete = isPipelineComplete(activeIndex, steps.length, isComplete);
+  const states = resolvePipelineSteps(steps, activeIndex, isComplete, detail);
+  const blockSteps: AiBlockStep[] = states.map((step, index) => ({
+    id: `${step.label}-${index}`,
+    label: step.label,
+    detail: step.detail,
+    status:
+      step.status === "done"
+        ? "success"
+        : step.status === "active"
+          ? "running"
+          : "pending",
+  }));
+
+  if (variant === "drive" || variant === "orbit") {
+    return (
+      <div className={cn("rounded-2xl border border-[var(--color-border-subtle)] bg-white/80 p-3.5", className)}>
+        <AiLoadingState
+          variant={(variant === "drive" ? "Drive" : "Orbit") satisfies AiLoadingVariant}
+          label={detail ?? steps[activeIndex] ?? "AI sedang bekerja"}
+        />
+        <p className="mt-2 text-[11px] leading-relaxed text-[var(--color-secondary)]">
+          Tahap {Math.min(activeIndex + 1, steps.length)} dari {steps.length}
+        </p>
+      </div>
+    );
+  }
+
+  if (variant === "reasoning") {
+    return <AiReasoningTrace className={className} steps={blockSteps} activeIndex={activeIndex} isComplete={complete} />;
+  }
+
+  if (variant === "agent") {
+    return (
+      <div className={cn("rounded-2xl border border-[var(--color-border-subtle)] bg-white/80 p-2.5", className)}>
+        <AiAgentSteps steps={blockSteps} />
+      </div>
+    );
+  }
+
+  if (variant === "plan") {
+    return <AiAgentPlan className={className} steps={blockSteps} />;
+  }
+
   return (
     <AiStatusTracker
       className={className}
       compact={compact}
-      isComplete={isPipelineComplete(activeIndex, steps.length, isComplete)}
-      steps={resolvePipelineSteps(steps, activeIndex, isComplete, detail)}
+      isComplete={complete}
+      steps={states}
     />
   );
 }

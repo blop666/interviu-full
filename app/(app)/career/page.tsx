@@ -14,8 +14,15 @@ import {
   WarningTriangle,
 } from "iconoir-react";
 import { Mascot } from "@/components/mascot/Mascot";
+import {
+  AiReasoningTrace,
+  type AiBlockStep,
+} from "@/components/ui/spectrum-ai-blocks";
 import { useMe } from "@/hooks/use-auth";
-import { useCareerSuggestions } from "@/hooks/use-career";
+import {
+  useCareerSuggestions,
+  useSavedCareerSuggestions,
+} from "@/hooks/use-career";
 import { useAnalyzeJob } from "@/hooks/use-job-posting";
 import { useCreateSession } from "@/hooks/use-plan";
 import { useProfile } from "@/hooks/use-profile";
@@ -44,10 +51,11 @@ export default function CareerPage() {
 
   const { data: profile, isLoading: profileLoading } = useProfile(userId);
   const suggestCareer = useCareerSuggestions();
+  const savedCareer = useSavedCareerSuggestions(profile?.id ?? "");
   const analyzeJob = useAnalyzeJob();
   const createSession = useCreateSession(userId);
 
-  const [result, setResult] = useState<CareerSuggestionsDTO | null>(null);
+  const [generatedResult, setGeneratedResult] = useState<CareerSuggestionsDTO | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -56,7 +64,7 @@ export default function CareerPage() {
     setErrorMsg(null);
     try {
       const res = await suggestCareer.mutateAsync({ profileId: profile.id });
-      setResult(res);
+       setGeneratedResult(res);
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : "Gagal menyusun saran arah karier."
@@ -64,14 +72,34 @@ export default function CareerPage() {
     }
   };
 
-  /* Alur SRS: profil ada -> langsung menyusun saran (tanpa klik pertama). */
-  const autoRunRef = useRef(false);
+  const result = generatedResult ?? savedCareer.data ?? null;
+
+  /* Alur SRS: profil ada -> gunakan hasil simpan; generate hanya bila belum ada. */
+  const autoRunRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!profile || autoRunRef.current) return;
-    autoRunRef.current = true;
-    void handleGenerate();
+    if (
+      !profile ||
+      savedCareer.isLoading ||
+      autoRunRef.current === profile.id
+    ) return;
+    autoRunRef.current = profile.id;
+    if (savedCareer.data) return;
+    suggestCareer.mutate(
+      { profileId: profile.id },
+      {
+        onSuccess: (nextResult) => setGeneratedResult(nextResult),
+        onError: (err) =>
+          setErrorMsg(
+            err instanceof Error
+              ? err.message
+              : "Gagal menyusun saran arah karier.",
+          ),
+      },
+    );
+    // Initial generation is an explicit mutation event. Saved results never
+    // enter this path; clicking "Susun Ulang" remains the only regeneration.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile]);
+  }, [profile, savedCareer.data, savedCareer.isLoading]);
 
   const handleStartFromSuggestion = async (item: CareerSuggestionItem) => {
     if (!profile) return;
@@ -103,6 +131,29 @@ export default function CareerPage() {
     : result
       ? "happy"
       : "idle";
+
+  const careerTraceSteps: AiBlockStep[] = [
+    {
+      id: "facts",
+      label: "Membaca fakta CV",
+      detail: profile
+        ? `${profile.skills.length} keahlian dan ${profile.experiences.length} pengalaman tersedia.`
+        : undefined,
+      status: suggestCareer.isPending ? "success" : "success",
+    },
+    {
+      id: "match",
+      label: "Mencocokkan posisi",
+      detail: "Memilih posisi pemula yang paling dekat dengan fakta profil.",
+      status: suggestCareer.isPending ? "running" : result ? "success" : "pending",
+    },
+    {
+      id: "prepare",
+      label: "Menyiapkan rekomendasi latihan",
+      detail: result ? `${result.suggestions.length} posisi siap ditinjau.` : undefined,
+      status: result ? "success" : "pending",
+    },
+  ];
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -251,12 +302,13 @@ export default function CareerPage() {
       ) : null}
 
       {/* Loading */}
-      {profile && suggestCareer.isPending && !result && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          <Skeleton className="h-64 rounded-[28px]" />
-          <Skeleton className="h-64 rounded-[28px]" />
-          <Skeleton className="h-64 rounded-[28px]" />
-        </div>
+      {profile && (suggestCareer.isPending || savedCareer.isLoading) && !result && (
+        <AiReasoningTrace
+          steps={careerTraceSteps}
+          activeIndex={suggestCareer.isPending ? 1 : 0}
+          isComplete={false}
+          className="mx-auto w-full max-w-2xl"
+        />
       )}
 
       {/* Saran */}
@@ -302,11 +354,11 @@ export default function CareerPage() {
                     )}
                   </div>
 
-                  <h3
+                   <h3
                     className={
-                      idx === 0
-                        ? "mt-3 font-serif-display text-lg text-white"
-                        : "mt-3 font-serif-display text-lg text-[var(--color-on-surface)]"
+                       idx === 0
+                         ? "mt-3 font-serif-display text-lg font-bold text-white"
+                         : "mt-3 font-serif-display text-lg font-bold text-[var(--color-on-surface)]"
                     }
                   >
                     {item.roleTitle}
@@ -314,9 +366,9 @@ export default function CareerPage() {
 
                   <p
                     className={
-                      idx === 0
-                        ? "mt-1.5 text-xs leading-relaxed text-white/80"
-                        : "mt-1.5 text-xs leading-relaxed text-[var(--color-on-surface)]/75"
+                         idx === 0
+                           ? "mt-1.5 text-xs font-bold leading-relaxed text-white/80"
+                           : "mt-1.5 text-xs font-bold leading-relaxed text-[var(--color-on-surface)]/75"
                     }
                   >
                     {item.rationaleId}
@@ -324,9 +376,9 @@ export default function CareerPage() {
 
                   <div
                     className={
-                      idx === 0
-                        ? "mt-3 rounded-2xl bg-white/10 p-3"
-                        : "mt-3 rounded-2xl bg-[var(--color-surface-mist)]/70 p-3"
+                         idx === 0
+                           ? "mt-3 border-t border-white/20 pt-3"
+                           : "mt-3 border-t border-[var(--color-border-subtle)] pt-3"
                     }
                   >
                     <p

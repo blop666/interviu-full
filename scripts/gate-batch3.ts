@@ -659,7 +659,10 @@ async function main(): Promise<void> {
     );
   }
 
-  // ---- GATE 15: penyedia gagal -> 502 ---------------------------------
+  // ---- GATE 15: media rusak ditolak sebelum provider -------------------
+  // Data acak bukan kegagalan provider: validasi container harus menolaknya
+  // sebagai input tidak valid, sementara 502 hanya untuk provider yang gagal
+  // setelah menerima media yang valid.
   {
     const garbage = new Uint8Array(4096).fill(0x5a);
     const { status, body } = await call(
@@ -677,8 +680,8 @@ async function main(): Promise<void> {
       },
     );
     record(
-      "GATE 15 POST /api/speech/transcribe (penyedia gagal -> 502)",
-      status === 502 && body?.error?.code === "PROVIDER_UNAVAILABLE",
+      "GATE 15 POST /api/speech/transcribe (media rusak -> 400)",
+      status === 400 && body?.error?.code === "VALIDATION_ERROR",
       `HTTP ${status} code=${body?.error?.code} pesan="${body?.error?.message}"`,
     );
   }

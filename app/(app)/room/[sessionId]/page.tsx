@@ -8,11 +8,9 @@ import { AlertDialog, Button, Skeleton } from "@heroui/react";
 import {
   ChatLines,
   CheckCircle,
-  Home,
   Microphone,
   MicrophoneMute,
   MicrophoneSpeaking,
-  MoreHoriz,
   Phone,
   SoundHigh,
   SoundOff,
@@ -20,7 +18,7 @@ import {
   Xmark,
 } from "iconoir-react";
 import { RoomChatPanel } from "@/components/interview/RoomChatPanel";
-import { AiProcessingPipeline } from "@/components/ui/spectrum-ai";
+import { AiMessageActions, AiProcessingPipeline } from "@/components/ui/spectrum-ai";
 import { VisiMascot } from "@/components/mascot/VisiMascot";
 import { TimerDisplay, TimerIcon, TimerRoot } from "@/components/ui/timer";
 import { Orb, type OrbLook } from "@/components/ui/thinking-orbs";
@@ -43,6 +41,7 @@ import { useMascotState, type MascotAppState } from "@/hooks/use-mascot-state";
 import { useTtsSpeaker, unlockAudioContext } from "@/hooks/use-speech";
 import { queryKeys } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { ApiClientError } from "@/types/api";
 import type { EtiquetteTipDTO } from "@/types/plan";
 import type {
@@ -247,6 +246,7 @@ export default function InterviewRoomPage({
 
   const { mascotState, setMascotState } = useMascotState("listening");
   const { speak } = useTtsSpeaker();
+  const isMobile = useMediaQuery("(max-width: 639px)");
 
   const beginCompletion = () => {
     if (completionStartedRef.current) return;
@@ -418,7 +418,7 @@ export default function InterviewRoomPage({
         dan saat mikrofon gagal. ── */
   if (prevLivePhase !== live.phase) {
     setPrevLivePhase(live.phase);
-    if (live.phase === "speaking") {
+    if (live.phase === "speaking" && !isMobile) {
       setChatOpen(true);
       setAnswerSeconds(0);
     } else if (live.phase === "error") {
@@ -617,6 +617,7 @@ export default function InterviewRoomPage({
                 pertama. Proses ini butuh 10-20 detik.
               </p>
               <AiProcessingPipeline
+                variant="tracker"
                 className="mt-5 text-left"
                 isComplete={Boolean(activeTurn)}
                 onComplete={() => setPrepStagesDone(true)}
@@ -804,13 +805,6 @@ export default function InterviewRoomPage({
           {/* Bar atas: navigasi + progres + timer */}
           <div className="relative z-10 flex items-center justify-between gap-2 p-3 sm:p-4">
             <div className="flex min-w-0 items-center gap-2">
-              <Link
-                href="/home"
-                aria-label="Kembali ke beranda"
-                className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-white text-[var(--color-secondary)] shadow-sm transition-colors hover:bg-[var(--color-surface-tint)] hover:text-[var(--color-on-surface)]"
-              >
-                <Home className="h-4 w-4" />
-              </Link>
               <span className="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-[var(--color-primary)] tabular-nums shadow-sm">
                 Q{turnNumber}/{state.totalTurns}
               </span>
@@ -821,15 +815,15 @@ export default function InterviewRoomPage({
             <div className="flex shrink-0 items-center gap-2">
               <TimerRoot className="bg-white shadow-sm">
                 <TimerIcon loading={live.phase === "processing" || isAdvancing} />
-                <TimerDisplay seconds={answerSeconds} maxSeconds={120} />
+                <TimerDisplay
+                  seconds={answerSeconds}
+                  title="Waktu menjawab (elapsed, bukan batas waktu)"
+                  aria-label="Waktu menjawab, elapsed, bukan batas waktu"
+                  className={cn(
+                    answerSeconds > 120 && "text-amber-700",
+                  )}
+                />
               </TimerRoot>
-              <button
-                type="button"
-                aria-label="Opsi sesi"
-                className="inline-flex size-9 items-center justify-center rounded-full bg-white text-[var(--color-secondary)] shadow-sm transition-colors hover:bg-[var(--color-surface-tint)] hover:text-[var(--color-on-surface)]"
-              >
-                <MoreHoriz className="h-4 w-4" />
-              </button>
             </div>
           </div>
 
@@ -934,6 +928,14 @@ export default function InterviewRoomPage({
                   </span>
                 ) : null}
               </div>
+              <div className="mt-2 flex justify-center">
+                <AiMessageActions
+                  text={activeTurn.questionText}
+                  targetLang={state.targetLang}
+                  speakerEnabled={speakerOn}
+                  onSpeakingChange={setManualSpeaking}
+                />
+              </div>
             </div>
           </div>
 
@@ -971,7 +973,7 @@ export default function InterviewRoomPage({
           {chatOpen && (
             <div
               className={cn(
-                "absolute right-3 top-16 z-20 max-h-[calc(100%-10rem)] overflow-y-auto motion-safe:animate-[interviu-ai-modal_320ms_cubic-bezier(.23,1,.32,1)_both] sm:right-4",
+                "absolute inset-x-0 bottom-0 z-20 max-h-[calc(100%-5rem)] overflow-y-auto rounded-t-3xl motion-safe:animate-[interviu-ai-modal_320ms_cubic-bezier(.23,1,.32,1)_both] sm:inset-x-auto sm:right-4 sm:top-16 sm:bottom-auto sm:max-h-[calc(100%-10rem)] sm:rounded-none",
               )}
             >
               <RoomChatPanel
@@ -1000,16 +1002,6 @@ export default function InterviewRoomPage({
           )}
 
           {/* Pemicu obrolan */}
-          {!chatOpen && (
-            <button
-              type="button"
-              onClick={() => setChatOpen(true)}
-              aria-label="Buka obrolan"
-              className="absolute bottom-4 right-3 z-20 inline-flex size-11 items-center justify-center rounded-full bg-white text-[var(--color-secondary)] shadow-sm transition-[background-color,transform,color] duration-200 hover:-translate-y-0.5 hover:bg-[var(--color-surface-tint)] hover:text-[var(--color-on-surface)] sm:right-4"
-            >
-              <ChatLines className="h-5 w-5" aria-hidden="true" />
-            </button>
-          )}
         </section>
 
         {/* ════════════════════════════════
@@ -1017,6 +1009,24 @@ export default function InterviewRoomPage({
         ════════════════════════════════ */}
         <div className="relative z-10 flex shrink-0 items-center justify-center border-t border-[var(--color-border-card)] bg-white px-3 py-3">
           <div className="flex items-center gap-1 rounded-full border border-[var(--color-border-card)] bg-white p-1.5 shadow-sm">
+            <button
+              type="button"
+              onClick={() => setChatOpen((open) => !open)}
+              aria-label={chatOpen ? "Tutup obrolan" : "Buka obrolan"}
+              aria-pressed={chatOpen}
+              title={chatOpen ? "Tutup obrolan" : "Buka obrolan"}
+              className={cn(
+                "relative inline-flex size-11 items-center justify-center rounded-full transition-colors",
+                chatOpen
+                  ? "bg-[var(--color-surface-tint)] text-[var(--color-primary)]"
+                  : "text-[var(--color-secondary)] hover:bg-[var(--color-surface-mist)] hover:text-[var(--color-on-surface)]",
+              )}
+            >
+              <ChatLines className="h-5 w-5" aria-hidden="true" />
+              {!chatOpen && (
+                <span className="absolute right-2 top-2 size-1.5 rounded-full bg-[var(--color-primary)]" aria-hidden="true" />
+              )}
+            </button>
             {/* Mikrofon */}
             <button
               type="button"
@@ -1101,6 +1111,7 @@ export default function InterviewRoomPage({
                     dan koreksi tiap jawaban sebelum laporan ditampilkan.
                   </p>
                   <AiProcessingPipeline
+                    variant="tracker"
                     compact
                     isComplete={reportReady}
                     onComplete={() => setCompletionPhase("ready")}

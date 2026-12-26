@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import type { CareerSuggestionsDTO } from "@/types/career";
 import {
   boolean,
   index,
@@ -249,6 +250,30 @@ export const profiles = pgTable(
     updatedAt: updatedAt(),
   },
   (table) => [uniqueIndex("profiles_user_unique").on(table.userId)],
+);
+
+/* ------------------------------------------------------------------ *
+ * 7.5. career_suggestions (hasil arah karier aktif per profil)          *
+ * ------------------------------------------------------------------ */
+
+export const careerSuggestions = pgTable(
+  "career_suggestions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    profileId: uuid("profile_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    result: jsonb("result_json").$type<CareerSuggestionsDTO>().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    uniqueIndex("career_suggestions_profile_unique").on(table.profileId),
+    index("career_suggestions_user_updated_idx").on(table.userId, table.updatedAt),
+  ],
 );
 
 /* ------------------------------------------------------------------ *
@@ -723,6 +748,7 @@ export const schema = {
   authSessions,
   consents,
   corrections,
+  careerSuggestions,
   documents,
   evaluations,
   jobPostings,
@@ -740,6 +766,7 @@ export const schema = {
 export type UserRow = typeof users.$inferSelect;
 export type DocumentRow = typeof documents.$inferSelect;
 export type ProfileRow = typeof profiles.$inferSelect;
+export type CareerSuggestionsRow = typeof careerSuggestions.$inferSelect;
 export type JobPostingRow = typeof jobPostings.$inferSelect;
 export type SessionRow = typeof sessions.$inferSelect;
 export type LanguageNoteRow = typeof languageNotes.$inferSelect;

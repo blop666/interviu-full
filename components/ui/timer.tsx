@@ -48,11 +48,12 @@ export function TimerDisplay({
   seconds,
   maxSeconds,
   className,
+  ...props
 }: {
   seconds: number;
   maxSeconds?: number;
   className?: string;
-}) {
+} & HTMLAttributes<HTMLSpanElement>) {
   const formatTime = (s: number) => {
     const mins = Math.floor(s / 60);
     const secs = s % 60;
@@ -60,7 +61,7 @@ export function TimerDisplay({
   };
 
   return (
-    <span className={cn("font-mono tracking-tight tabular-nums", className)}>
+    <span className={cn("font-mono tracking-tight tabular-nums", className)} {...props}>
       {formatTime(seconds)}
       {maxSeconds ? ` / ${formatTime(maxSeconds)}` : ""}
     </span>

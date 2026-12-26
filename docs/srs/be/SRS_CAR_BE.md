@@ -64,8 +64,11 @@ POST /api/career/suggestions
 
 Kontrak envelope standar: `ApiSuccess<T>` (`{ data, meta: { requestId } }`) dan `ApiError` (`{ error: { code, message, fieldErrors?, requestId } }`).
 
-### API-CAR-001: Hasilkan Saran Arah Karier dari Profil CV
+### API-CAR-001: Baca atau Hasilkan Saran Arah Karier dari Profil CV
 - **Method dan route:** `POST /api/career/suggestions`
+- **Method tambahan:** `GET /api/career/suggestions` membaca hasil tersimpan
+  untuk profil aktif pengguna tanpa memanggil LLM. `POST` dipakai untuk
+  generate awal bila belum ada hasil dan untuk aksi regenerate eksplisit.
 - **Auth/Role/Ownership:** Wajib login + consent; cek `profile.user_id === authorizedUserId`.
 - **Request Body (`CareerSuggestionsRequest`):**
 ```json
@@ -126,7 +129,10 @@ Kontrak envelope standar: `ApiSuccess<T>` (`{ data, meta: { requestId } }`) dan 
 ---
 
 ## 6. Data Model dan Migrasi
-Tidak memerlukan tabel baru (hasil saran bersifat *stateless* dan dipakai langsung untuk membuat `job_posting` sintetis serta sesi baru lewat `POST /api/sessions`).
+Hasil aktif disimpan dalam tabel `career_suggestions`, satu baris per profil,
+melalui migrasi `drizzle/0004_brainy_rhino.sql`. Kolom `result_json` menyimpan
+`CareerSuggestionsDTO`; `user_id` dan `profile_id` tetap di-scope pada setiap
+GET/POST. Ini mencegah regenerasi LLM setiap kali pengguna berpindah halaman.
 
 ---
 
@@ -149,6 +155,8 @@ app/api/career/suggestions/route.ts
   - [x] `sampleJobSummary` selalu memenuhi syarat minimal 30 karakter milik `VR-JOB-001`.
   - [x] `matchedFacts` difilter terhadap fakta profil di kode (unit test + gate Batch 4 GATE 15).
   - [x] Disclaimer "bukan tes bakat" selalu menyertai respons.
+  - [x] GET mengembalikan hasil tersimpan tanpa panggilan LLM.
+  - [x] POST melakukan upsert hasil per profil saat generate/regenerate.
 - **Open Issues:** Tidak ada open issue khusus; bergantung pada `LLMProvider` (`OPS`).
 
 ---

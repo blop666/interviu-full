@@ -173,6 +173,7 @@ export function ReportDashboardView({ sessionId }: { sessionId: string }) {
             diperbarui otomatis — tidak perlu mengirim ulang sesi.
           </p>
           <AiProcessingPipeline
+            variant="tracker"
             className="mt-5"
             isComplete={Boolean(report)}
             onComplete={() => setAnalysisStagesDoneFor(sessionId)}

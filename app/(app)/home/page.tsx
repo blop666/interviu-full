@@ -121,12 +121,6 @@ export default function HomePage() {
             >
               Mulai Latihan Pertama
             </Link>
-            <Link
-              href="/contoh"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-[var(--color-border)] px-5 text-sm font-medium text-[var(--color-on-surface)] hover:bg-[var(--color-surface-mist)]"
-            >
-              Lihat Sesi Contoh
-            </Link>
           </div>
         </Card>
       ) : (

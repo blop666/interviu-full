@@ -141,12 +141,6 @@ function LoginContent() {
           <UserCircle className="h-4 w-4" aria-hidden="true" />
           {demoLogin.isPending ? "Membuka Sandbox..." : "Coba Akun Demo Juri"}
         </Button>
-        <Link
-          href="/contoh"
-          className="inline-flex min-h-[44px] w-full items-center justify-center rounded-full bg-[var(--color-surface-mist)] px-4 text-sm font-medium text-[var(--color-on-surface)] transition-colors hover:bg-[var(--color-surface-tint)]"
-        >
-          Lihat Sesi Contoh Tanpa Login
-        </Link>
       </div>
 
       <p className="mt-5 text-center text-sm text-[var(--color-secondary)]">

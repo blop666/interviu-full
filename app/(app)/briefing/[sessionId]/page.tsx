@@ -50,6 +50,7 @@ export default function BriefingPage({
       <div className="mx-auto max-w-3xl space-y-4 motion-safe:animate-[interviu-ai-enter_360ms_cubic-bezier(.23,1,.32,1)_both]">
         <Skeleton className="h-10 w-56 rounded-xl" />
         <AiProcessingPipeline
+          variant="reasoning"
           compact
           isComplete={Boolean(briefing)}
           onComplete={() => setBriefingStagesDoneFor(sessionId)}

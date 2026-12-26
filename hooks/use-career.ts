@@ -1,10 +1,24 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest, USE_STUB_BE } from "@/lib/api-client";
+import { queryKeys } from "@/lib/query-keys";
 import type { CareerSuggestionsDTO, CareerSuggestionsRequest } from "@/types/career";
 
+export function useSavedCareerSuggestions(profileId: string) {
+  return useQuery<CareerSuggestionsDTO | null>({
+    queryKey: queryKeys.careerSuggestions(profileId),
+    enabled: Boolean(profileId),
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      if (USE_STUB_BE) return null;
+      return apiRequest<CareerSuggestionsDTO | null>("/api/career/suggestions");
+    },
+  });
+}
+
 export function useCareerSuggestions() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (payload: CareerSuggestionsRequest) => {
       if (USE_STUB_BE) {
@@ -41,6 +55,12 @@ export function useCareerSuggestions() {
         method: "POST",
         body: JSON.stringify(payload),
       });
+    },
+    onSuccess: (data, variables) => {
+      queryClient.setQueryData(
+        queryKeys.careerSuggestions(variables.profileId),
+        data,
+      );
     },
   });
 }

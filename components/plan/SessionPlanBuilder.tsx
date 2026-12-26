@@ -9,13 +9,15 @@ import {
   Label,
   Modal,
   ProgressBar,
-  Radio,
-  RadioGroup,
 } from "@heroui/react";
-import { TaskList, Translate, WarningTriangle } from "iconoir-react";
+import { Microphone, TaskList, Translate, WarningTriangle } from "iconoir-react";
 import { useCreateSession, useGeneratePlan } from "@/hooks/use-plan";
 import type { PracticeLevel, SessionPlanDTO } from "@/types/plan";
 import type { InterviewMode, TargetLang } from "@/types/profile";
+import {
+  SelectableCard,
+  SelectableCardGroup,
+} from "@/components/ui/astryx-selectable-card-group";
 import {
   AiProcessingPipeline,
   InsightCard,
@@ -133,6 +135,7 @@ export function SessionPlanBuilder({
         {(isBusy || showPlanPipeline) && (
           <div className="mt-4" aria-live="polite">
             <AiProcessingPipeline
+              variant="plan"
               className="w-full"
               isComplete={!isBusy}
               onComplete={() => {
@@ -199,48 +202,28 @@ export function SessionPlanBuilder({
             </div>
           </div>
 
-          <RadioGroup
+          <SelectableCardGroup
             value={mode}
-            onChange={(val) => setMode(val as InterviewMode)}
+            onChange={(value) => setMode(value as InterviewMode)}
             aria-label="Mode wawancara"
             className="space-y-2"
           >
             <Label className="text-xs font-medium text-[var(--color-on-surface)]">
               Mode Wawancara
             </Label>
-            <Radio
+            <SelectableCard
               value="practice"
-              className="w-full cursor-pointer rounded-xl border border-transparent bg-[var(--color-surface-mist)]/40 p-3 transition-[background-color,border-color,transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-[var(--color-primary)]/30 hover:bg-[var(--color-surface-tint)] hover:shadow-[0_12px_24px_-20px_rgba(57,48,184,.8)]"
-            >
-              <Radio.Control>
-                <Radio.Indicator />
-              </Radio.Control>
-              <Radio.Content>
-                <span className="block text-sm font-medium text-[var(--color-on-surface)]">
-                  Mode Latihan
-                </span>
-                <span className="block text-xs text-[var(--color-secondary)]">
-                  Umpan balik langsung setelah tiap jawaban + kerangka jawaban dari fakta CV.
-                </span>
-              </Radio.Content>
-            </Radio>
-            <Radio
+              label="Mode Latihan"
+              description="Umpan balik langsung setelah tiap jawaban + kerangka jawaban dari fakta CV."
+              icon={<TaskList className="h-3.5 w-3.5" aria-hidden="true" />}
+            />
+            <SelectableCard
               value="simulation"
-              className="w-full cursor-pointer rounded-xl border border-transparent bg-[var(--color-surface-mist)]/40 p-3 transition-[background-color,border-color,transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-[var(--color-primary)]/30 hover:bg-[var(--color-surface-tint)] hover:shadow-[0_12px_24px_-20px_rgba(57,48,184,.8)]"
-            >
-              <Radio.Control>
-                <Radio.Indicator />
-              </Radio.Control>
-              <Radio.Content>
-                <span className="block text-sm font-medium text-[var(--color-on-surface)]">
-                  Mode Simulasi
-                </span>
-                <span className="block text-xs text-[var(--color-secondary)]">
-                  Tanpa bantuan di tengah sesi; seluruh skor dan koreksi muncul di laporan akhir.
-                </span>
-              </Radio.Content>
-            </Radio>
-          </RadioGroup>
+              label="Mode Simulasi"
+              description="Tanpa bantuan di tengah sesi; seluruh skor dan koreksi muncul di laporan akhir."
+              icon={<Microphone className="h-3.5 w-3.5" aria-hidden="true" />}
+            />
+          </SelectableCardGroup>
 
           <Button
             type="button"

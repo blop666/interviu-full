@@ -117,7 +117,7 @@ export function SelectableCard({
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <span className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-2">
           <span
             className={cn(
               "text-xs font-semibold",
@@ -126,26 +126,28 @@ export function SelectableCard({
           >
             {label}
           </span>
-          <span
-            aria-hidden="true"
-            className={cn(
-              "flex size-4 shrink-0 items-center justify-center rounded-full transition-colors",
-              selected
-                ? "bg-white text-[var(--color-primary)]"
-                : "border border-[var(--color-border)]",
-            )}
-          >
-            {selected && <Check className="h-2.5 w-2.5" aria-hidden="true" />}
-          </span>
         </span>
         {description && (
-          <span
-            className={cn(
-              "mt-0.5 block text-[11px] leading-snug",
-              selected ? "text-white/80" : "text-[var(--color-secondary)]",
-            )}
-          >
-            {description}
+          <span className="mt-1 flex items-center justify-between gap-2">
+            <span
+              className={cn(
+                "min-w-0 text-[11px] leading-snug",
+                selected ? "text-white/80" : "text-[var(--color-secondary)]",
+              )}
+            >
+              {description}
+            </span>
+            <span
+              aria-hidden="true"
+              className={cn(
+                "flex size-4 shrink-0 items-center justify-center rounded-full transition-colors",
+                selected
+                  ? "bg-white text-[var(--color-primary)]"
+                  : "border border-[var(--color-border)]",
+              )}
+            >
+              {selected && <Check className="h-2.5 w-2.5" aria-hidden="true" />}
+            </span>
           </span>
         )}
         {children}

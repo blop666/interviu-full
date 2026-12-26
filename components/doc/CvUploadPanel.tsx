@@ -237,13 +237,18 @@ export function CvUploadPanel({ userId, currentCv }: CvUploadPanelProps) {
       {(isPending || showProcessingPipeline) && (
         <div className="mt-3 space-y-2" aria-live="polite">
           <AiProcessingPipeline
+            variant="drive"
             isComplete={!isPending}
             onComplete={() => {
               setShowProcessingPipeline(false);
               setExtractionStagesDone(true);
             }}
             className="w-full"
-            detail="Mengekstrak teks dan memeriksa isi dokumen..."
+            detail={
+              activeTab === "paste"
+                ? "Membaca teks CV yang ditempel dan menyiapkan profil..."
+                : "Memvalidasi format berkas lalu mengekstrak teks CV..."
+            }
             steps={[
               "Menerima berkas CV",
               "Membaca isi dokumen",

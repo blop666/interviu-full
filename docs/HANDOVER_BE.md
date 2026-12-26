@@ -59,7 +59,7 @@ Konfirmasi ke user sebelum memasang paket baru untuk:
 
 ### Batch 4 — Retensi & Pengaturan (`HOME`, `CAR`, `SET`)
 - `GET /api/home/summary` (dipakai `/home` & `/practice` — termasuk `quota` harian WIB), `GET /api/sessions` (cursor pagination, dipakai `/practice` & `/history`), `DELETE /api/sessions/[sessionId]` (cascade).
-- `POST /api/career/suggestions`: halaman `/career` auto-memanggil endpoint ini saat dibuka; disarankan cache singkat per `(profileId, profile.updatedAt, preferredLang)` untuk menghemat kuota AI.
+- `GET /api/career/suggestions` membaca hasil arah karier tersimpan; `POST /api/career/suggestions` hanya dipanggil saat belum ada hasil atau pengguna memilih regenerate. Hasil aktif disimpan per profil di `career_suggestions` untuk menghemat kuota AI.
 - `/api/me/settings`, `/api/me/consent/revoke`, `DELETE /api/me` (hard delete dengan konfirmasi `"HAPUS"`).
 
 ---

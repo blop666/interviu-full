@@ -378,9 +378,10 @@ async function main(): Promise<void> {
       break;
     }
 
-    if (body?.data?.nextTurnPending !== true) {
+    const expectedNextTurnPending = turnNo < 6;
+    if (body?.data?.nextTurnPending !== expectedNextTurnPending) {
       instantOk = false;
-      instantDetail = `giliran ${turnNo} nextTurnPending=${body?.data?.nextTurnPending} (harus true)`;
+      instantDetail = `giliran ${turnNo} nextTurnPending=${body?.data?.nextTurnPending} (harus ${expectedNextTurnPending})`;
       break;
     }
 

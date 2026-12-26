@@ -9,6 +9,73 @@ Berkas ini mencatat setiap pekerjaan spesifikasi (SRS) dan implementasi FE/BE se
 
 ---
 
+## [FE-EXEC-058] Spectrum AI Trace Variants, QC Mobile Fixes, dan Persistensi Arah Karier
+**Tanggal:** 2026-12-26
+**Agen:** FE
+**Status:** Implemented; validation typecheck/lint/test passed
+**Module:** Cross-module AI UI, SET, DOC, CAR, INT, HOME
+
+### Ringkasan
+- Mengadopsi bentuk aktivitas Spectrum yang berbeda per konteks: Drive/Orbit
+  pixel loader, reasoning trace, agent steps, agent plan, dan tracker fallback.
+- Menambahkan `docs/AI_TRACE_MATRIX.md` dan registry `lib/ai-trace.ts`.
+- Trace memakai fakta operasional yang tersedia di UI; tidak ada panggilan LLM
+  tambahan atau perubahan aturan scoring.
+- Memperbaiki upload CV mobile: invalidasi/query update memakai prefix
+  `documents`, `/auth/me` retry 2 kali, dan tombol langkah 2 menjelaskan saat CV
+  belum siap.
+- Memindahkan chat mobile ke kontrol bawah, meniadakan auto-open mobile,
+  menghapus Home/menu kosong dari navbar room, dan membuat timer elapsed-only
+  tanpa mengubah perilaku jawaban atau skor.
+- Hasil arah karier dipersistenkan server-side dalam `career_suggestions`
+  (`drizzle/0004_brainy_rhino.sql`); GET membaca hasil tersimpan dan POST hanya
+  berjalan pada generate awal tanpa hasil atau aksi **Susun Ulang Saran**.
+- Menghapus tombol Sesi Contoh dari Beranda, landing, dan Login; modal kuota
+  serta route `/contoh` tetap dipertahankan.
+
+### Audit item 4
+Root cause yang dibuktikan dari kode adalah race invalidasi saat `userId` masih
+kosong, retry auth yang sebelumnya mati setelah satu kegagalan, dan fallback
+handler yang tidak memberi pesan saat CV null. Ini lebih mungkin terlihat pada
+jaringan mobile lambat; batas ukuran file 4 MB dan timeout ekstraksi 10 detik
+tetap merupakan jalur error server yang terpisah.
+
+### Validasi
+- `npm run typecheck` — pass
+- `npm run lint` — pass
+- `npm run test` — 35 files / 291 tests pass
+
+## [FE-EXEC-059] Integrasi Landing InterviU dari Repo Eksternal
+**Tanggal:** 2026-12-26
+**Agen:** FE
+**Status:** Implemented; production build and smoke tests passed
+**Sumber:** `https://github.com/gloomsgluyy/landing-interviu`
+
+### Ringkasan
+- Landing statis 8B/Pipit diadaptasi menjadi React/Next.js native pada
+  `app/(public)/page.tsx`, mempertahankan narasi utama: hero, hal yang dilatih,
+  empat langkah, bukti koreksi, agent roles, tiga bahasa, batas pemakaian, CTA,
+  dan footer.
+- CTA nyata diarahkan ke `/register` dan `/login`; form placeholder dari sumber
+  eksternal tidak dibawa karena belum terhubung ke kontrak aplikasi.
+- Aset foto dari repo sumber disalin ke `public/images/landing/` dengan nama
+  slot yang sama, kecuali slot 18 Sesi Contoh yang sengaja tidak diintegrasikan
+  agar konsisten dengan QC item 6.
+- Tidak ada perubahan pada `/login`, `/contoh`, API speech, atau aturan scoring.
+
+### Catatan lisensi aset
+Repo sumber menyatakan foto Unsplash masih **belum diverifikasi lengkap** pada
+`CREDITS.md` (fotografer dan URL halaman foto belum diisi). Aset lokal dipakai
+untuk integrasi visual, tetapi verifikasi lisensi/credit final tetap harus
+dilakukan sebelum rilis publik.
+
+### Validasi akhir
+- `npm run typecheck` — pass
+- `npm run lint` — pass
+- `npm run test` — 35 files / 291 tests pass
+- `NEXT_DIST_DIR=.next-build npm run build` — pass
+- `npm run speech:smoke` — 6/6 pass
+
 ## [EXEC-001] Penulisan Lengkap 29 Dokumen SRS FE & BE (Batch 1ΓÇô4) dan Registri Wiring
 **Tanggal:** 2026-12-11
 **Agen:** FE & BE (Specification)
