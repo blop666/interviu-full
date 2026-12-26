@@ -73,7 +73,7 @@ export default function SetupPage() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-6 motion-safe:animate-[interviu-ai-enter_420ms_cubic-bezier(.23,1,.32,1)_both] lg:grid-cols-12">
         {/* Left Dark Indigo Stepper */}
         <aside className="card-indigo p-5 lg:col-span-4 lg:p-6">
           <p className="border-b border-white/15 pb-3 text-[11px] font-semibold tracking-wider text-white/75 uppercase">
@@ -86,7 +86,11 @@ export default function SetupPage() {
               const isCurrent = item.step === activeStep;
               const isDone = item.step < activeStep;
               return (
-                <li key={item.step} className="relative flex items-start gap-3.5">
+                <li
+                  key={item.step}
+                  className="relative flex items-start gap-3.5 motion-safe:animate-[interviu-ai-enter_360ms_cubic-bezier(.23,1,.32,1)_both]"
+                  style={{ animationDelay: `${idx * 70}ms` }}
+                >
                   {idx < SETUP_STEPS.length - 1 && (
                     <span
                       aria-hidden="true"
@@ -94,9 +98,9 @@ export default function SetupPage() {
                     />
                   )}
                   <div
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-sm transition-colors ${
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-sm transition-[background-color,border-color,color,transform] duration-300 ${
                       isCurrent
-                        ? "border-white bg-white text-[var(--color-on-surface)]"
+                        ? "scale-105 border-white bg-white text-[var(--color-on-surface)] shadow-[0_0_0_5px_rgba(255,255,255,.1)]"
                         : isDone
                           ? "border-emerald-300 bg-emerald-400/20 text-emerald-200"
                           : "border-white/25 bg-white/10 text-white/70"
@@ -123,7 +127,7 @@ export default function SetupPage() {
         {/* Right Single-Step Content */}
         <section className="card-flat flex flex-col justify-between space-y-5 p-5 sm:p-6 lg:col-span-8">
           {activeStep === 1 ? (
-            <div className="space-y-4">
+            <div className="space-y-4 motion-safe:animate-[interviu-ai-enter_360ms_cubic-bezier(.23,1,.32,1)_both]">
               <div>
                 <p className="text-xs font-semibold tracking-wide text-[var(--color-primary)] uppercase">
                   Langkah 1 dari 4
@@ -161,7 +165,7 @@ export default function SetupPage() {
               </Button>
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-4 motion-safe:animate-[interviu-ai-enter_360ms_cubic-bezier(.23,1,.32,1)_both]">
               <div>
                 <button
                   type="button"

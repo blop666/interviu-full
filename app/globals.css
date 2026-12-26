@@ -243,3 +243,47 @@ input:focus {
     scroll-behavior: auto !important;
   }
 }
+
+/* AI feedback motion — adapted from Spectrum's pop, staged progress, and
+   shimmer patterns while keeping InterviU's softer indigo visual language. */
+@keyframes interviu-ai-enter {
+  0% { opacity: 0; transform: translateY(6px) scale(.98); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes interviu-ai-pop {
+  0% { opacity: 0; transform: scale(.72); }
+  70% { transform: scale(1.12); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes interviu-ai-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes interviu-ai-shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(360%); }
+}
+
+@keyframes interviu-ai-breathe {
+  0%, 100% { opacity: .55; transform: scale(.92); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+
+@keyframes interviu-ai-backdrop {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes interviu-ai-modal {
+  0% { opacity: 0; transform: translateY(12px) scale(.96); }
+  70% { transform: translateY(-2px) scale(1.005); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes interviu-ai-sheen {
+  0% { transform: translateX(-120%) skewX(-18deg); opacity: 0; }
+  20% { opacity: .55; }
+  100% { transform: translateX(260%) skewX(-18deg); opacity: 0; }
+}

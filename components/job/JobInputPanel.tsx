@@ -7,7 +7,7 @@ import { Check, Compass, Suitcase, WarningTriangle } from "iconoir-react";
 import { useAnalyzeJob } from "@/hooks/use-job-posting";
 import { ApiClientError } from "@/types/api";
 import type { JobPostingDTO } from "@/types/job";
-import { AiStatusTracker, InsightCard } from "@/components/ui/spectrum-ai";
+import { AiProcessingPipeline, InsightCard } from "@/components/ui/spectrum-ai";
 
 interface JobInputPanelProps {
   currentJob: JobPostingDTO | null;
@@ -76,7 +76,7 @@ export function JobInputPanel({ currentJob, onJobAnalyzed }: JobInputPanelProps)
           </p>
         </div>
         {currentJob && (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">
+          <span className="motion-safe:animate-[interviu-ai-pop_260ms_cubic-bezier(.23,1,.32,1)_both] inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">
             <Check className="h-3.5 w-3.5" aria-hidden="true" />
             Teranalisis
           </span>
@@ -149,30 +149,38 @@ export function JobInputPanel({ currentJob, onJobAnalyzed }: JobInputPanelProps)
             type="submit"
             variant="outline"
             isDisabled={analyzeJob.isPending}
-            className="min-h-[44px] w-full rounded-full border-[var(--color-border)] text-sm font-medium text-[var(--color-on-surface)]"
+            className="min-h-[44px] w-full rounded-full border-[var(--color-border)] text-sm font-medium text-[var(--color-on-surface)] transition-[background-color,border-color,transform,box-shadow] duration-300 hover:-translate-y-0.5 hover:border-[var(--color-primary)] hover:bg-[var(--color-surface-tint)] hover:shadow-[0_12px_24px_-20px_rgba(57,48,184,.8)] disabled:translate-y-0"
           >
             <Suitcase className="h-4 w-4" />
-            {analyzeJob.isPending ? "Membaca lowongan..." : "Analisis Lowongan"}
+            {analyzeJob.isPending ? (
+              <>
+                <span className="size-3.5 rounded-full border-2 border-[var(--color-secondary)]/30 border-t-[var(--color-primary)] motion-safe:animate-[interviu-ai-spin_800ms_linear_infinite]" />
+                Membaca lowongan...
+              </>
+            ) : "Analisis Lowongan"}
           </Button>
         </form>
       </Tabs>
 
       {analyzeJob.isPending && (
         <div className="mt-3" aria-live="polite">
-          <AiStatusTracker
-            compact
+          <AiProcessingPipeline
+            detail="Menganalisis posisi, perusahaan, dan persyaratan utama..."
             steps={[
-              { label: "Membaca deskripsi lowongan", status: "active" },
-              { label: "Mengenali posisi dan perusahaan", status: "pending" },
-              { label: "Mengambil persyaratan utama", status: "pending" },
-              { label: "Menyusun ringkasan lowongan", status: "pending" },
+              "Membaca deskripsi lowongan",
+              "Mengenali posisi dan perusahaan",
+              "Mengambil persyaratan utama",
+              "Menyusun ringkasan lowongan",
             ]}
           />
+          <div className="relative mt-2 h-1 overflow-hidden rounded-full bg-[var(--color-surface-tint)]" aria-hidden="true">
+            <span className="absolute inset-y-0 left-0 w-1/4 rounded-full bg-[var(--color-primary)] motion-safe:animate-[interviu-ai-shimmer_1.15s_ease-in-out_infinite]" />
+          </div>
         </div>
       )}
 
-      {currentJob && (
-        <div className="mt-4 rounded-xl bg-[var(--color-surface-mist)]/50 p-3.5">
+      {currentJob && !analyzeJob.isPending && (
+        <div className="mt-4 motion-safe:animate-[interviu-ai-enter_420ms_cubic-bezier(.23,1,.32,1)_both] rounded-[20px] border border-[var(--color-border-subtle)] bg-[var(--color-surface-mist)]/50 p-3.5 shadow-[0_14px_30px_-26px_rgba(57,48,184,.7)]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm font-semibold text-[var(--color-on-surface)]">
               {currentJob.roleTitle}

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ArrowRight, Check, Copy, WarningTriangle } from "iconoir-react";
 import { cn } from "@/lib/utils";
 import { TtsPlayButton } from "@/components/speech/TtsPlayButton";
@@ -13,6 +13,33 @@ export type AiStep = {
   detail?: string;
   status: AiStepStatus;
 };
+
+const AI_KEYFRAMES = `
+@keyframes interviu-ai-enter {
+  0% { opacity: 0; transform: translateY(6px) scale(.98); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes interviu-ai-pop {
+  0% { opacity: 0; transform: scale(.72); }
+  70% { transform: scale(1.12); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes interviu-ai-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes interviu-ai-shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+@keyframes interviu-ai-breathe {
+  0%, 100% { opacity: .55; transform: scale(.92); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+`;
+
+function AiKeyframes() {
+  return <style dangerouslySetInnerHTML={{ __html: AI_KEYFRAMES }} />;
+}
 
 /**
  * InterviU adaptation of Spectrum's AI activity/status patterns.
@@ -29,25 +56,49 @@ export function AiStatusTracker({
   className?: string;
 }) {
   return (
-    <ol
+    <>
+      <AiKeyframes />
+      <ol
       className={cn(
-        "space-y-2.5 rounded-[18px] bg-[var(--color-surface-mist)]/70 p-3.5",
-        compact && "space-y-2 p-3",
+        "relative overflow-hidden rounded-[20px] border border-[var(--color-border-subtle)] bg-white/80 p-4 shadow-[0_12px_30px_-24px_rgba(57,48,184,.65)]",
+        compact && "p-3.5",
         className,
       )}
       aria-label="Status proses AI"
     >
+      <li className="mb-3 flex items-center justify-between gap-3 border-b border-[var(--color-border-subtle)] pb-3">
+        <span className="flex items-center gap-2 text-[11px] font-semibold tracking-[.12em] text-[var(--color-secondary)] uppercase">
+          <span className="relative grid size-5 place-items-center rounded-full bg-[var(--color-surface-tint)] text-[var(--color-primary)]">
+            <span className="size-1.5 rounded-full bg-current motion-safe:animate-[interviu-ai-breathe_1.4s_ease-in-out_infinite]" />
+          </span>
+          AI sedang bekerja
+        </span>
+        <span className="font-mono text-[10px] text-[var(--color-secondary)]">LIVE</span>
+      </li>
       {steps.map((step, index) => {
         const active = step.status === "active";
         const done = step.status === "done";
         const error = step.status === "error";
         return (
-          <li key={`${step.label}-${index}`} className="flex items-start gap-2.5">
+          <li
+            key={`${step.label}-${index}`}
+            className="relative flex items-start gap-2.5 motion-safe:animate-[interviu-ai-enter_360ms_cubic-bezier(.23,1,.32,1)_both]"
+            style={{ animationDelay: `${index * 70}ms` }}
+          >
+            {index < steps.length - 1 && (
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "absolute top-6 left-[10px] h-[calc(100%+10px)] w-px origin-top bg-[var(--color-border-subtle)] transition-colors duration-500",
+                  done && "bg-emerald-300",
+                )}
+              />
+            )}
             <span
               className={cn(
-                "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border text-[10px] transition-colors",
-                done && "border-emerald-200 bg-emerald-50 text-emerald-700",
-                active && "border-[var(--color-primary)] bg-[var(--color-primary)] text-white",
+                "relative z-10 mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border text-[10px] transition-[background-color,border-color,color,transform] duration-300",
+                done && "border-emerald-200 bg-emerald-50 text-emerald-700 motion-safe:animate-[interviu-ai-pop_260ms_cubic-bezier(.23,1,.32,1)_both]",
+                active && "border-[var(--color-primary)] bg-[var(--color-primary)] text-white shadow-[0_0_0_4px_var(--color-surface-tint)]",
                 error && "border-red-200 bg-red-50 text-red-700",
                 step.status === "pending" &&
                   "border-[var(--color-border)] bg-white text-[var(--color-secondary)]",
@@ -58,7 +109,7 @@ export function AiStatusTracker({
               ) : error ? (
                 <WarningTriangle className="size-3" aria-hidden="true" />
               ) : active ? (
-                <span className="size-1.5 animate-pulse rounded-full bg-white" />
+                <span className="size-2 rounded-full border-2 border-white/40 border-t-white motion-safe:animate-[interviu-ai-spin_800ms_linear_infinite]" />
               ) : (
                 <span>{index + 1}</span>
               )}
@@ -83,7 +134,43 @@ export function AiStatusTracker({
           </li>
         );
       })}
-    </ol>
+      </ol>
+    </>
+  );
+}
+
+/**
+ * Spectrum-like live pipeline. The active row advances while a mutation is
+ * pending, then unmounts naturally when the caller receives its result.
+ */
+export function AiProcessingPipeline({
+  steps,
+  detail,
+  className,
+}: {
+  steps: string[];
+  detail?: string;
+  className?: string;
+}) {
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  useEffect(() => {
+    if (steps.length < 2) return;
+    const timer = window.setInterval(() => {
+      setActiveIndex((current) => Math.min(current + 1, steps.length - 1));
+    }, 1100);
+    return () => window.clearInterval(timer);
+  }, [steps.length]);
+
+  return (
+    <AiStatusTracker
+      className={className}
+      steps={steps.map((label, index) => ({
+        label,
+        status: index < activeIndex ? "done" : index === activeIndex ? "active" : "pending",
+        detail: index === activeIndex ? detail : undefined,
+      }))}
+    />
   );
 }
 
@@ -103,7 +190,7 @@ export function InsightCard({
   return (
     <div
       className={cn(
-        "rounded-[18px] bg-[var(--color-surface-mist)]/70 p-3.5",
+        "relative overflow-hidden rounded-[18px] bg-[var(--color-surface-mist)]/70 p-3.5 motion-safe:animate-[interviu-ai-enter_420ms_cubic-bezier(.23,1,.32,1)_both]",
         tone === "positive" && "bg-emerald-50/70",
         tone === "attention" && "bg-amber-50/70",
       )}
@@ -128,9 +215,10 @@ export function ApprovalCard({
   isPending?: boolean;
 }) {
   return (
-    <div className="rounded-[18px] bg-[var(--color-surface-tint)]/75 p-4">
+    <div className="relative overflow-hidden rounded-[18px] bg-[var(--color-surface-tint)]/75 p-4 motion-safe:animate-[interviu-ai-enter_420ms_cubic-bezier(.23,1,.32,1)_both]">
+      <span className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/45 to-transparent motion-safe:animate-[interviu-ai-sheen_1.8s_ease-out_300ms_both]" aria-hidden="true" />
       <div className="flex items-start gap-2.5">
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-primary)] text-white">
+        <span className="relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-primary)] text-white motion-safe:animate-[interviu-ai-pop_320ms_cubic-bezier(.23,1,.32,1)_120ms_both]">
           <Check className="size-4" aria-hidden="true" />
         </span>
         <div>
@@ -147,16 +235,21 @@ export function ApprovalCard({
           type="button"
           onClick={onConfirm}
           disabled={isPending}
-          className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-[var(--color-primary)] px-4 text-xs font-semibold text-white transition-colors hover:bg-[var(--color-primary-hover)] disabled:cursor-wait disabled:opacity-60"
+          className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-[var(--color-primary)] px-4 text-xs font-semibold text-white transition-[background-color,transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:bg-[var(--color-primary-hover)] hover:shadow-[0_10px_22px_-14px_rgba(57,48,184,.9)] disabled:cursor-wait disabled:translate-y-0 disabled:opacity-60"
         >
-          {isPending ? "Menyimpan profil..." : "Konfirmasi Profil"}
+          {isPending ? (
+            <>
+              <span className="size-3.5 rounded-full border-2 border-white/35 border-t-white motion-safe:animate-[interviu-ai-spin_800ms_linear_infinite]" />
+              Menyimpan profil...
+            </>
+          ) : "Konfirmasi Profil"}
           {!isPending && <ArrowRight className="size-3.5" aria-hidden="true" />}
         </button>
         {onEdit && (
           <button
             type="button"
             onClick={onEdit}
-            className="inline-flex min-h-10 flex-1 items-center justify-center rounded-full border border-[var(--color-border)] bg-white px-4 text-xs font-medium text-[var(--color-on-surface)] transition-colors hover:bg-[var(--color-surface-mist)]"
+            className="inline-flex min-h-10 flex-1 items-center justify-center rounded-full border border-[var(--color-border)] bg-white px-4 text-xs font-medium text-[var(--color-on-surface)] transition-[background-color,border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-[var(--color-primary)] hover:bg-[var(--color-surface-mist)]"
           >
             Tinjau Lagi
           </button>
@@ -182,7 +275,8 @@ export function SuggestionBanner({
   onSecondary?: () => void;
 }) {
   return (
-    <div className="flex flex-col gap-3 rounded-[18px] bg-[var(--color-surface-tint)]/80 p-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="relative overflow-hidden flex flex-col gap-3 rounded-[18px] bg-[var(--color-surface-tint)]/80 p-4 motion-safe:animate-[interviu-ai-enter_420ms_cubic-bezier(.23,1,.32,1)_both] sm:flex-row sm:items-center sm:justify-between">
+      <span className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/40 to-transparent motion-safe:animate-[interviu-ai-sheen_1.8s_ease-out_250ms_both]" aria-hidden="true" />
       <div>
         <p className="text-sm font-semibold text-[var(--color-on-surface)]">{title}</p>
         <p className="mt-1 text-xs leading-relaxed text-[var(--color-secondary)]">{body}</p>
@@ -192,7 +286,7 @@ export function SuggestionBanner({
           <button
             type="button"
             onClick={onSecondary}
-            className="min-h-9 rounded-full border border-[var(--color-border)] bg-white px-3.5 text-xs font-medium text-[var(--color-on-surface)] hover:bg-[var(--color-surface-mist)]"
+            className="min-h-9 rounded-full border border-[var(--color-border)] bg-white px-3.5 text-xs font-medium text-[var(--color-on-surface)] transition-[background-color,border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-[var(--color-primary)] hover:bg-[var(--color-surface-mist)]"
           >
             {secondaryLabel}
           </button>
@@ -200,7 +294,7 @@ export function SuggestionBanner({
         <button
           type="button"
           onClick={onAction}
-          className="inline-flex min-h-9 items-center gap-1 rounded-full bg-[var(--color-primary)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--color-primary-hover)]"
+          className="inline-flex min-h-9 items-center gap-1 rounded-full bg-[var(--color-primary)] px-3.5 text-xs font-semibold text-white transition-[background-color,transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:bg-[var(--color-primary-hover)] hover:shadow-[0_10px_22px_-14px_rgba(57,48,184,.9)]"
         >
           {actionLabel}
           <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -222,9 +316,9 @@ export function ErrorState({
   onAction?: () => void;
 }) {
   return (
-    <div role="alert" className="rounded-[18px] border border-red-200 bg-red-50 p-4 text-red-700">
+    <div role="alert" className="motion-safe:animate-[interviu-ai-enter_320ms_cubic-bezier(.23,1,.32,1)_both] rounded-[18px] border border-red-200 bg-red-50 p-4 text-red-700">
       <div className="flex items-start gap-2.5">
-        <WarningTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <WarningTriangle className="mt-0.5 size-4 shrink-0 motion-safe:animate-[interviu-ai-pop_260ms_cubic-bezier(.23,1,.32,1)_both]" aria-hidden="true" />
         <div>
           <p className="text-sm font-semibold">{title}</p>
           <p className="mt-1 text-xs leading-relaxed">{body}</p>
@@ -232,7 +326,7 @@ export function ErrorState({
             <button
               type="button"
               onClick={onAction}
-              className="mt-3 rounded-full bg-red-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-red-800"
+              className="mt-3 rounded-full bg-red-700 px-3.5 py-1.5 text-xs font-semibold text-white transition-[background-color,transform] duration-200 hover:-translate-y-0.5 hover:bg-red-800"
             >
               {actionLabel}
             </button>
@@ -264,7 +358,7 @@ export function AiMessageActions({
   };
 
   return (
-    <div className="flex flex-wrap items-center justify-end gap-1.5" aria-label="Aksi pertanyaan">
+    <div className="flex flex-wrap items-center justify-end gap-1.5 motion-safe:animate-[interviu-ai-enter_300ms_cubic-bezier(.23,1,.32,1)_both]" aria-label="Aksi pertanyaan">
       <TtsPlayButton
         text={text}
         targetLang={targetLang}
@@ -276,7 +370,7 @@ export function AiMessageActions({
       <button
         type="button"
         onClick={() => void handleCopy()}
-        className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-white px-3 text-xs font-medium text-[var(--color-secondary)] transition-colors hover:bg-[var(--color-surface-mist)] hover:text-[var(--color-on-surface)]"
+        className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-white px-3 text-xs font-medium text-[var(--color-secondary)] transition-[background-color,border-color,color,transform] duration-200 hover:-translate-y-0.5 hover:border-[var(--color-primary)] hover:bg-[var(--color-surface-mist)] hover:text-[var(--color-on-surface)]"
       >
         <Copy className="size-3.5" aria-hidden="true" />
         Salin

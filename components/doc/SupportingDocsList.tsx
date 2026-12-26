@@ -39,7 +39,7 @@ export function SupportingDocsList({ userId, items }: SupportingDocsListProps) {
   };
 
   return (
-    <Card className="card-flat p-5">
+    <Card className="card-flat motion-safe:animate-[interviu-ai-enter_420ms_cubic-bezier(.23,1,.32,1)_both] p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold text-[var(--color-on-surface)]">
@@ -63,7 +63,7 @@ export function SupportingDocsList({ userId, items }: SupportingDocsListProps) {
             variant="outline"
             isDisabled={limitReached || uploadDoc.isPending}
             onPress={() => inputRef.current?.click()}
-            className="min-h-[40px] rounded-full border-[var(--color-border)] text-xs font-medium"
+            className="min-h-[40px] rounded-full border-[var(--color-border)] text-xs font-medium transition-[background-color,border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-[var(--color-primary)] hover:bg-[var(--color-surface-tint)]"
           >
             <Plus className="h-4 w-4" />
             {limitReached ? "Maksimal 3 Tercapai" : "Tambah Dokumen"}
@@ -79,10 +79,11 @@ export function SupportingDocsList({ userId, items }: SupportingDocsListProps) {
 
       {items.length > 0 && (
         <ul className="mt-3 space-y-2">
-          {items.map((doc) => (
+          {items.map((doc, index) => (
             <li
               key={doc.id}
-              className="flex items-center justify-between gap-2 rounded-xl bg-[var(--color-surface-mist)]/40 px-3 py-2"
+              className="flex items-center justify-between gap-2 rounded-xl bg-[var(--color-surface-mist)]/40 px-3 py-2 motion-safe:animate-[interviu-ai-enter_300ms_cubic-bezier(.23,1,.32,1)_both]"
+              style={{ animationDelay: `${index * 60}ms` }}
             >
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 <Page className="h-4 w-4 shrink-0 text-[var(--color-secondary)]" />

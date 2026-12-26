@@ -12,6 +12,7 @@ import {
   WarningTriangle,
 } from "iconoir-react";
 import { useBriefing } from "@/hooks/use-plan";
+import { AiStatusTracker } from "@/components/ui/spectrum-ai";
 
 export default function BriefingPage({
   params,
@@ -40,9 +41,16 @@ export default function BriefingPage({
 
   if (isLoading || !briefing) {
     return (
-      <div className="mx-auto max-w-3xl space-y-4">
+      <div className="mx-auto max-w-3xl space-y-4 motion-safe:animate-[interviu-ai-enter_360ms_cubic-bezier(.23,1,.32,1)_both]">
         <Skeleton className="h-10 w-56 rounded-xl" />
-        <Skeleton className="h-64 w-full rounded-2xl" />
+        <AiStatusTracker
+          compact
+          steps={[
+            { label: "Memuat ringkasan rencana", status: "active" },
+            { label: "Menyiapkan briefing etiket", status: "pending" },
+            { label: "Mengecek kesiapan ruang", status: "pending" },
+          ]}
+        />
       </div>
     );
   }
@@ -51,7 +59,7 @@ export default function BriefingPage({
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
+      <div className="motion-safe:animate-[interviu-ai-enter_360ms_cubic-bezier(.23,1,.32,1)_both]">
         <Link
           href={`/understand/${sessionId}`}
           className="inline-flex min-h-[40px] items-center gap-1.5 text-xs font-medium text-[var(--color-secondary)] hover:text-[var(--color-on-surface)]"
@@ -64,7 +72,7 @@ export default function BriefingPage({
         </h1>
       </div>
 
-    <Card className="card-tinted p-5 sm:p-6">
+    <Card className="card-tinted motion-safe:animate-[interviu-ai-enter_420ms_cubic-bezier(.23,1,.32,1)_both] p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-serif-display text-lg text-[var(--color-on-surface)]">
             Etiket Budaya ({briefing.targetLang})
@@ -76,7 +84,7 @@ export default function BriefingPage({
 
         <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-[var(--color-secondary)]">
           {briefing.etiquetteTips.map((tip) => (
-            <li key={tip.id}>
+            <li key={tip.id} className="motion-safe:animate-[interviu-ai-enter_320ms_cubic-bezier(.23,1,.32,1)_both]" style={{ animationDelay: `${tip.id.length * 8}ms` }}>
               <span className="font-medium text-[var(--color-on-surface)]">
                 {tip.title}
               </span>
@@ -133,7 +141,7 @@ export default function BriefingPage({
         </div>
       </Card>
 
-      <Card className="card-flat p-5 sm:p-6">
+      <Card className="card-flat motion-safe:animate-[interviu-ai-enter_420ms_cubic-bezier(.23,1,.32,1)_both] p-5 sm:p-6">
         <h2 className="font-serif-display text-lg text-[var(--color-on-surface)]">
           Pengecekan Mikrofon (Opsional)
         </h2>
@@ -146,7 +154,7 @@ export default function BriefingPage({
             type="button"
             variant="outline"
             onPress={handleCheckMic}
-            className="min-h-[44px] rounded-full border-[var(--color-border)] text-sm font-medium"
+            className="min-h-[44px] rounded-full border-[var(--color-border)] text-sm font-medium transition-[background-color,border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-[var(--color-primary)] hover:bg-[var(--color-surface-mist)]"
           >
             <Microphone className="h-4 w-4" />
             Uji Mikrofon
@@ -154,7 +162,7 @@ export default function BriefingPage({
 
           {micStatus === "ready" && (
             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-800">
-              <Check className="h-4 w-4" aria-hidden="true" />
+              <Check className="h-4 w-4 motion-safe:animate-[interviu-ai-pop_260ms_cubic-bezier(.23,1,.32,1)_both]" aria-hidden="true" />
               Mikrofon siap digunakan.
             </span>
           )}
@@ -172,7 +180,7 @@ export default function BriefingPage({
           type="button"
           variant="outline"
           onPress={() => router.push(`/room/${sessionId}?input=text`)}
-          className="min-h-[48px] rounded-full border-[var(--color-border)] px-6 text-sm font-medium"
+          className="min-h-[48px] rounded-full border-[var(--color-border)] px-6 text-sm font-medium transition-[background-color,border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-[var(--color-primary)] hover:bg-[var(--color-surface-mist)]"
         >
           Mulai dalam Mode Teks
         </Button>
@@ -180,7 +188,7 @@ export default function BriefingPage({
           type="button"
           variant="primary"
           onPress={() => router.push(`/room/${sessionId}`)}
-          className="min-h-[48px] rounded-full bg-[var(--color-primary)] px-6 text-sm font-medium text-white"
+          className="min-h-[48px] rounded-full bg-[var(--color-primary)] px-6 text-sm font-medium text-white transition-[background-color,transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:bg-[var(--color-primary-hover)] hover:shadow-[0_14px_28px_-18px_rgba(57,48,184,.95)]"
         >
           <MicrophoneSpeaking className="h-4 w-4" aria-hidden="true" />
           Mulai Wawancara
