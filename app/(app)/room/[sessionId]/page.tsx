@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useEffect, useRef, useState } from "react";
+import { use, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
@@ -38,7 +38,7 @@ import {
 } from "@/hooks/use-live-call";
 import { useBriefing, useGeneratePlan } from "@/hooks/use-plan";
 import { useMascotState, type MascotAppState } from "@/hooks/use-mascot-state";
-import { useTtsSpeaker, unlockAudioContext } from "@/hooks/use-speech";
+import { stopSpeaking, useTtsSpeaker, unlockAudioContext } from "@/hooks/use-speech";
 import { queryKeys } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -84,6 +84,31 @@ const VOICE_ORB: Record<VoiceBucket, { look: OrbLook; speed: number; label: stri
   soft: { look: { state: "working" }, speed: 1, label: "Anda berbicara" },
   loud: { look: { state: "working", variant: "gyro" }, speed: 1.6, label: "Anda berbicara" },
 };
+
+const COMPLETION_MESSAGES = {
+  "en-US": [
+    "Thank you for completing this interview. Your answers have been recorded and your review is ready shortly.",
+    "Thank you for taking part in this interview. We have saved your answers and will prepare your personalized review.",
+  ],
+  "de-DE": [
+    "Vielen Dank für deine Teilnahme am Vorstellungsgespräch. Deine Antworten wurden gespeichert und deine Auswertung wird vorbereitet.",
+    "Danke, dass du dieses Vorstellungsgespräch abgeschlossen hast. Deine Antworten sind gespeichert und deine persönliche Auswertung folgt gleich.",
+  ],
+  "ja-JP": [
+    "面接に参加してくれてありがとうございました。回答は保存され、あなたのレビューを準備しています。",
+    "面接を最後まで受けてくれてありがとうございます。回答を保存しました。まもなくパーソナルレビューを確認できます。",
+  ],
+} as const;
+
+function getCompletionMessage(
+  targetLang: keyof typeof COMPLETION_MESSAGES,
+  sessionId: string,
+) {
+  const messages = COMPLETION_MESSAGES[targetLang];
+  let hash = 0;
+  for (const char of sessionId) hash = (hash * 31 + char.charCodeAt(0)) | 0;
+  return messages[Math.abs(hash) % messages.length];
+}
 
 /* ─── Page ───────────────────────────────────────────────────── */
 export default function InterviewRoomPage({
@@ -197,18 +222,6 @@ export default function InterviewRoomPage({
 
   const startCountdown = () => {
     unlockAudioContext();
-    // Prefetch audio pertanyaan 1 lebih awal ke server cache / HTTP cache
-    if (activeTurn?.questionText && state?.targetLang) {
-      void fetch("/api/speech/tts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text: activeTurn.questionText,
-          targetLang: state.targetLang,
-          purpose: "question",
-        }),
-      }).catch(() => {});
-    }
 
     if (
       typeof window !== "undefined" &&
@@ -241,24 +254,37 @@ export default function InterviewRoomPage({
   const [advancingStep, setAdvancingStep] = useState<"analyzing" | "generating" | null>(null);
   const [completionPhase, setCompletionPhase] = useState<"idle" | "analyzing" | "ready">("idle");
   /** Laporan sudah siap diproses; gerbang untuk membuka pilihan navigasi. */
-  const [reportReady, setReportReady] = useState(false);
   const completionStartedRef = useRef(false);
 
   const { mascotState, setMascotState } = useMascotState("listening");
   const { speak } = useTtsSpeaker();
   const isMobile = useMediaQuery("(max-width: 639px)");
 
-  const beginCompletion = () => {
+  const beginCompletion = useCallback(() => {
     if (completionStartedRef.current) return;
     completionStartedRef.current = true;
-    setCompletionPhase("analyzing");
-    setReportReady(false);
-    void waitForReportReady(sessionId, state?.totalTurns ?? 6).then(() => {
-      // Laporan sudah bisa diambil. Pilihan navigasi baru muncul setelah
-      // keempat tahap AI selesai ditampilkan (lihat AiProcessingPipeline).
-      setReportReady(true);
+    // The interview is terminal at this point. Stop both active playback and
+    // any TTS request that is still waiting for a server response before the
+    // report analysis UI takes over.
+    stopSpeaking();
+    const targetLang = state?.targetLang ?? "en-US";
+    void speak(
+      getCompletionMessage(targetLang, sessionId),
+      targetLang,
+      "question",
+      undefined,
+      false,
+    ).catch(() => {
+      // Ucapan completion bersifat tambahan; dialog/navigasi tetap berjalan.
     });
-  };
+    // Popup ini hanya konfirmasi. Proses loading/trace hidup di halaman
+    // Report agar tidak ada dua indikator analisis dan pengguna bisa segera
+    // memilih Beranda atau Review.
+    setCompletionPhase("ready");
+    // Warm the idempotent report builder in the background. Tidak ada UI
+    // analysis di Room; Report tetap menjadi satu-satunya tempat loading trace.
+    void waitForReportReady(sessionId, state?.totalTurns ?? 6);
+  }, [sessionId, state?.targetLang, state?.totalTurns, setCompletionPhase, speak]);
 
   /* ── Visi memandangi kursor, hanya di atas panggung interviewer ── */
   const stageRef = useRef<HTMLElement>(null);
@@ -287,6 +313,18 @@ export default function InterviewRoomPage({
 
   const activeTurn = state?.turns[state.turns.length - 1] ?? null;
   const turnNumber = activeTurn?.turnNumber ?? 0;
+  const sessionFinished =
+    state?.status === "completed" ||
+    state?.status === "partial" ||
+    state?.status === "abandoned";
+
+  // Completion state lives on the server, so a refresh must restore the
+  // analysis dialog instead of booting the microphone and replaying the last
+  // question from the cached turn list.
+  useEffect(() => {
+    if (!state || !sessionFinished || completionStartedRef.current) return;
+    beginCompletion();
+  }, [beginCompletion, sessionFinished, state]);
 
   /**
    * Tentukan giliran berikutnya setelah jawaban terkirim.
@@ -397,7 +435,15 @@ export default function InterviewRoomPage({
   };
 
   const live = useLiveCall({
-    enabled: phase === "active",
+    // Jangan boot live-call sebelum turn pertama benar-benar tersedia.
+    // Sebelumnya autostart dapat menjalankan TTS dengan `text: ""`, yang
+    // ditolak endpoint TTS sebagai 400 dan meninggalkan recorder pada turn 0.
+    enabled:
+      phase === "active" &&
+      Boolean(activeTurn?.questionText) &&
+      turnNumber > 0 &&
+      !sessionFinished &&
+      completionPhase === "idle",
     muted,
     speakerEnabled: speakerOn,
     // "Putar ulang" membunyikan suara Visi lewat pemutar terpisah. Recorder
@@ -413,6 +459,14 @@ export default function InterviewRoomPage({
     },
     onError: setErrorMsg,
   });
+
+  // A final/partial session is read-only. Stop question audio left by the
+  // previous room before the report becomes visible or the page is reused.
+  useEffect(() => {
+    // Saat completion dimulai, justru ada ucapan penutup yang harus dibiarkan
+    // selesai. Hentikan audio hanya sebelum dialog completion dibuka.
+    if (sessionFinished && completionPhase === "idle") stopSpeaking();
+  }, [completionPhase, sessionFinished]);
 
   /* ── Panel obrolan mengikuti fase panggilan: terbuka saat Visi bicara
         dan saat mikrofon gagal. ── */
@@ -447,6 +501,7 @@ export default function InterviewRoomPage({
   }, [live.phase, isAdvancing]);
 
   const handleStop = async () => {
+    stopSpeaking();
     const res = await stopSession.mutateAsync();
     setStopDialogOpen(false);
     if (res.status === "completed" || res.status === "partial") {
@@ -508,6 +563,7 @@ export default function InterviewRoomPage({
               // Teks muncul begitu Visi mulai bicara.
               setRevealedTurnNo(nextTurn.turnNumber);
             },
+            false,
           );
         }
       } catch {
@@ -572,8 +628,12 @@ export default function InterviewRoomPage({
   /* ── Sesi belum punya pertanyaan: sedang disiapkan ── */
   if (!activeTurn || !prepStagesDone) {
     return (
-      <div className="flex min-h-[calc(100dvh-4rem)] items-center justify-center px-4">
-        <div className="card-glass w-full max-w-xl p-6 text-center sm:p-8">
+      <div className="relative flex min-h-[calc(100dvh-4rem)] items-center justify-center overflow-hidden px-4 py-8">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_28%,rgba(239,237,255,.86),transparent_48%)]"
+        />
+        <div className="card-glass relative w-full max-w-2xl overflow-hidden rounded-[30px] border border-[var(--color-border-card)] bg-white/90 p-5 text-center shadow-[0_24px_70px_-42px_rgba(57,48,184,.85)] sm:p-8">
           {prepareError ? (
             <>
               <WarningTriangle
@@ -605,29 +665,46 @@ export default function InterviewRoomPage({
             </>
           ) : (
             <>
-              <div className="relative mx-auto flex size-24 items-center justify-center rounded-full bg-[var(--color-surface-tint)] shadow-[0_0_0_10px_rgba(239,237,255,.55)]">
-                <span className="absolute size-12 rounded-full border border-[var(--color-primary)]/20 motion-safe:animate-[interviu-ai-breathe_1.5s_ease-in-out_infinite]" />
-                <span className="relative size-8 rounded-full bg-[var(--color-primary)]/70 motion-safe:animate-[interviu-ai-breathe_1.2s_ease-in-out_infinite]" />
+              <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-[var(--color-primary)]/15 bg-[var(--color-surface-tint)] px-3 py-1 text-[10px] font-bold uppercase tracking-[.18em] text-[var(--color-primary)]">
+                <span className="size-1.5 rounded-full bg-[var(--color-primary)] motion-safe:animate-pulse" />
+                Pre-flight interview
               </div>
-              <h2 className="mt-4 font-serif-display text-xl text-[var(--color-on-surface)]">
+              <div className="relative mx-auto mt-5 flex size-28 items-center justify-center rounded-full bg-[var(--color-surface-tint)] shadow-[0_0_0_12px_rgba(239,237,255,.62)] sm:size-32">
+                <span className="absolute size-24 rounded-full border border-[var(--color-primary)]/15 motion-safe:animate-[interviu-ai-breathe_2.2s_ease-in-out_infinite] sm:size-28" />
+                <span className="absolute size-16 rounded-full border-2 border-[var(--color-primary)]/20 motion-safe:animate-[interviu-ai-breathe_1.6s_ease-in-out_infinite]" />
+                <span className="relative flex size-10 items-center justify-center rounded-full bg-[var(--color-primary)]/75 shadow-[0_8px_24px_rgba(57,48,184,.28)] motion-safe:animate-[interviu-ai-breathe_1.2s_ease-in-out_infinite]">
+                  <span className="size-2 rounded-full bg-white/90" />
+                </span>
+              </div>
+              <h2 className="mt-6 font-serif-display text-2xl text-[var(--color-on-surface)] sm:text-[26px]">
                 Menyiapkan sesi wawancara...
               </h2>
-              <p className="mt-1.5 text-sm text-[var(--color-secondary)]">
+              <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-[var(--color-secondary)]">
                 Visi menyusun rencana interviewer lalu menyiapkan pertanyaan
                 pertama. Proses ini butuh 10-20 detik.
               </p>
               <AiProcessingPipeline
-                variant="tracker"
-                className="mt-5 text-left"
+                variant="reasoning-trace"
+                className="mx-auto mt-6 max-w-xl rounded-[22px] border border-[var(--color-border-subtle)] bg-white/75 p-4 text-left shadow-[0_16px_40px_-34px_rgba(57,48,184,.8)] sm:p-5"
                 isComplete={Boolean(activeTurn)}
                 onComplete={() => setPrepStagesDone(true)}
+                stageIntervalMs={850}
                 steps={[
                   "Memuat profil dan konteks sesi",
                   "Menyiapkan pertanyaan pertama",
                   "Menyiapkan suara interviewer",
                   "Ruang wawancara siap",
                 ]}
+                stepDetails={[
+                  "Menghubungkan profil, bahasa, level, dan mode latihan ke sesi ini.",
+                  "Menyusun pertanyaan pembuka yang relevan dengan konteks wawancara.",
+                  "Menyiapkan suara interviewer agar pertanyaan terdengar natural.",
+                  "Semua komponen siap. Kamu akan masuk ke ruang wawancara.",
+                ]}
               />
+              <p className="mt-4 text-[11px] text-[var(--color-secondary)]/80">
+                Kamu tidak perlu melakukan apa pun — kami sedang menyiapkan ruang yang personal untukmu.
+              </p>
             </>
           )}
         </div>
@@ -753,7 +830,11 @@ export default function InterviewRoomPage({
     lastSegment?.turnNo === activeTurn.turnNumber
       ? (lastSegment.pronunciation.words ?? [])
       : [];
-  const questionIsRevealed = revealedTurnNo === activeTurn.turnNumber;
+  // Pertanyaan adalah konten utama, bukan konsekuensi dari keberhasilan audio.
+  // Tampilkan segera saat turn tersedia; callback audio hanya memperbarui
+  // status timing, bukan menentukan apakah pertanyaan boleh terlihat.
+  const questionIsRevealed =
+    revealedTurnNo === activeTurn.turnNumber;
   const questionText = questionIsRevealed
     ? (displayQuestion ?? activeTurn.questionText)
     : "Visi sedang menyiapkan pertanyaan untukmu...";
@@ -973,7 +1054,7 @@ export default function InterviewRoomPage({
           {chatOpen && (
             <div
               className={cn(
-                "absolute inset-x-0 bottom-0 z-20 max-h-[calc(100%-5rem)] overflow-y-auto rounded-t-3xl motion-safe:animate-[interviu-ai-modal_320ms_cubic-bezier(.23,1,.32,1)_both] sm:inset-x-auto sm:right-4 sm:top-16 sm:bottom-auto sm:max-h-[calc(100%-10rem)] sm:rounded-none",
+                "absolute inset-x-3 bottom-20 z-20 max-h-[calc(100%-12rem)] overflow-y-auto rounded-3xl motion-safe:animate-[interviu-ai-modal_320ms_cubic-bezier(.23,1,.32,1)_both] sm:inset-x-auto sm:right-4 sm:top-16 sm:bottom-auto sm:max-h-[calc(100%-10rem)] sm:rounded-none",
               )}
             >
               <RoomChatPanel
@@ -1104,49 +1185,33 @@ export default function InterviewRoomPage({
                   Sesi wawancara selesai
                 </AlertDialog.Heading>
               </AlertDialog.Header>
-              {completionPhase === "analyzing" ? (
-                <AlertDialog.Body className="mt-3 space-y-3">
-                  <p className="text-center text-sm leading-relaxed text-[var(--color-secondary)]">
-                    Jawabanmu sudah tersimpan. AI sedang menganalisis isi, bahasa,
-                    dan koreksi tiap jawaban sebelum laporan ditampilkan.
-                  </p>
-                  <AiProcessingPipeline
-                    variant="tracker"
-                    compact
-                    isComplete={reportReady}
-                    onComplete={() => setCompletionPhase("ready")}
-                    steps={[
-                      "Menyimpan jawaban terakhir",
-                      "Menganalisis isi dan bahasa",
-                      "Memverifikasi koreksi",
-                      "Menyusun laporan hasil",
-                    ]}
-                  />
-                </AlertDialog.Body>
-              ) : (
-                <>
-                  <AlertDialog.Body className="mt-3 text-center text-sm leading-relaxed text-[var(--color-secondary)]">
-                    Analisis awal sudah siap. Lihat laporan lengkap atau kembali ke
-                    beranda dan buka lagi kapan saja dari riwayat sesi.
-                  </AlertDialog.Body>
-                  <AlertDialog.Footer className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-center">
+              <AlertDialog.Body className="mt-3 text-center text-sm leading-relaxed text-[var(--color-secondary)]">
+                Jawabanmu sudah tersimpan dan sesi ini sudah ditutup. Buka review
+                untuk melihat hasil analisis; proses analisis akan ditampilkan di
+                halaman Report.
+              </AlertDialog.Body>
+              <AlertDialog.Footer className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-center">
                     <Button
                       variant="tertiary"
-                      onPress={() => router.push("/home")}
+                      onPress={() => {
+                        stopSpeaking();
+                        router.push("/home");
+                      }}
                       className="min-h-[44px] rounded-full"
                     >
                       Ke Beranda
                     </Button>
                     <Button
                       variant="primary"
-                      onPress={() => router.push(`/report/${sessionId}`)}
+                      onPress={() => {
+                        stopSpeaking();
+                        router.push(`/report/${sessionId}`);
+                      }}
                       className="min-h-[44px] rounded-full bg-[var(--color-primary)] text-white"
                     >
-                      Lihat Laporan Hasil
+                      Lihat Review
                     </Button>
-                  </AlertDialog.Footer>
-                </>
-              )}
+              </AlertDialog.Footer>
             </AlertDialog.Dialog>
           </AlertDialog.Container>
         </AlertDialog.Backdrop>

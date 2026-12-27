@@ -50,6 +50,7 @@ export default function SetupPage() {
   /** Tahap penyusunan profil: idle -> running -> done (atau error). */
   const [profileStage, setProfileStage] = useState<"idle" | "running" | "done" | "error">("idle");
   const [profileError, setProfileError] = useState<string | null>(null);
+  const [jobProcessing, setJobProcessing] = useState(false);
 
   const { data: docsData } = useDocuments(userId);
   const extractProfile = useExtractProfile(userId);
@@ -198,20 +199,28 @@ export default function SetupPage() {
               <JobInputPanel
                 currentJob={analyzedJob}
                 onJobAnalyzed={setAnalyzedJob}
+                onProcessingChange={setJobProcessing}
               />
 
-              {/* Penyusunan profil terjadi di langkah ini, jadi pipeline-nya
-                  juga tampil di sini - bukan di langkah CV. */}
+              {/* Profil baru disusun setelah user menekan Lanjutkan. Gunakan
+                  gaya pipeline CV yang ringkas agar tidak terasa seperti
+                  reasoning trace kedua setelah lowongan selesai dianalisis. */}
               {(profileStage === "running" || profileStage === "done") && (
-                  <AiProcessingPipeline
-                   variant="reasoning"
-                   compact
+                <AiProcessingPipeline
+                  variant="drive"
+                  compact
                   isComplete={profileStage === "done"}
                   onComplete={goToUnderstand}
                   steps={[
                     "CV siap diproses",
                     "Mengenali pengalaman dan pendidikan",
-                    "Menyusun profil karier",
+                    "Menyiapkan profil karier",
+                  ]}
+                  stageIntervalMs={7000}
+                  stepDetails={[
+                    "Memastikan CV yang sudah disiapkan siap dibaca.",
+                    "Mengambil pengalaman, pendidikan, dan keahlian utama.",
+                    "Merapikan fakta CV menjadi profil untuk sesi wawancara.",
                   ]}
                 />
               )}
@@ -227,6 +236,7 @@ export default function SetupPage() {
                   type="button"
                   variant="outline"
                   isDisabled={
+                    jobProcessing ||
                     extractProfile.isPending ||
                     profileStage !== "idle" ||
                     !currentCv
@@ -240,6 +250,7 @@ export default function SetupPage() {
                   type="button"
                   variant="primary"
                   isDisabled={
+                    jobProcessing ||
                     extractProfile.isPending ||
                     profileStage !== "idle" ||
                     !currentCv
@@ -247,7 +258,12 @@ export default function SetupPage() {
                   onPress={handleContinueToUnderstand}
                   className="min-h-[48px] flex-1 rounded-xl bg-[var(--color-on-surface)] text-sm font-medium text-white transition-[background-color,transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:bg-[var(--color-primary)] hover:shadow-[0_14px_28px_-18px_rgba(57,48,184,.95)] disabled:translate-y-0"
                 >
-                  {extractProfile.isPending ? (
+                  {jobProcessing ? (
+                      <>
+                        <span className="size-4 rounded-full border-2 border-white/35 border-t-white motion-safe:animate-[interviu-ai-spin_800ms_linear_infinite]" />
+                        <span>Menunggu analisis lowongan...</span>
+                      </>
+                    ) : extractProfile.isPending ? (
                     <>
                       <span className="size-4 rounded-full border-2 border-white/35 border-t-white motion-safe:animate-[interviu-ai-spin_800ms_linear_infinite]" />
                       <span>Menyusun profil...</span>

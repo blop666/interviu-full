@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Accordion, Button } from "@heroui/react";
 import {
   ArrowLeft,
+  ArrowRight,
   BookmarkBook,
   Check,
   CheckCircle,
@@ -39,7 +41,9 @@ import { Progress, ProgressCircle } from "@/components/ui/progress";
 import { useSessionReport } from "@/hooks/use-report";
 import { LANG_NAME, formatShortDate } from "@/lib/session-format";
 import { cn } from "@/lib/utils";
-import { AiProcessingPipeline } from "@/components/ui/spectrum-ai";
+import { AiReasoningTrace, type AiBlockStep } from "@/components/ui/spectrum-ai-blocks";
+import { Mascot } from "@/components/mascot/Mascot";
+import { stopSpeaking } from "@/hooks/use-speech";
 
 /* ─── Chart config ───────────────────────────────────────────── */
 const reportChartConfig = {
@@ -122,16 +126,217 @@ function SkillItem({ label, value }: { label: string; value: number }) {
   );
 }
 
+const REPORT_TRACE_STEPS: AiBlockStep[] = [
+  {
+    id: "report-save",
+    label: "Menyusun jawaban sesi",
+    detail: "Menggabungkan jawaban yang tersimpan dengan pertanyaan dan konteks latihan.",
+    status: "running",
+  },
+  {
+    id: "report-evaluate",
+    label: "Membaca isi dan kemampuan bahasa",
+    detail: "Meninjau struktur jawaban, relevansi, tata bahasa, serta pilihan kosakata.",
+    status: "pending",
+  },
+  {
+    id: "report-verify",
+    label: "Memverifikasi koreksi",
+    detail: "Menampilkan hanya koreksi yang memiliki kutipan sesuai dari jawaban asli.",
+    status: "pending",
+  },
+  {
+    id: "report-compose",
+    label: "Menyusun review personal",
+    detail: "Merangkai ringkasan, prioritas latihan, skor, dan ulasan tiap pertanyaan.",
+    status: "pending",
+  },
+];
+
+const REPORT_READY_STORAGE_PREFIX = "interviu:report-ready:";
+
+function hasPreviouslyLoadedReport(sessionId: string): boolean {
+  if (typeof window === "undefined") return false;
+  return window.localStorage.getItem(`${REPORT_READY_STORAGE_PREFIX}${sessionId}`) === "1";
+}
+
+export function ReportAnalysisLoading({
+  isComplete,
+  onComplete,
+  reportHref,
+}: {
+  isComplete: boolean;
+  onComplete?: () => void;
+  /** Tujuan CTA ketika preview/proses analisis sudah selesai. */
+  reportHref?: string;
+}) {
+  const [progress, setProgress] = useState(8);
+  const pointerRef = useRef<HTMLSpanElement>(null);
+  const router = useRouter();
+
+  // Setelah trace selesai, beri waktu singkat untuk membaca status sukses
+  // sebelum otomatis membuka report. Tombol CTA tetap tersedia sebagai jalur
+  // manual jika user ingin langsung masuk.
+  useEffect(() => {
+    if (!isComplete || !reportHref) return;
+    const timer = window.setTimeout(() => {
+      router.push(reportHref);
+    }, 3000);
+    return () => window.clearTimeout(timer);
+  }, [isComplete, reportHref, router]);
+
+  useEffect(() => {
+    if (isComplete) return;
+
+    const timer = window.setInterval(() => {
+      setProgress((value) => Math.min(92, value + 1));
+    }, 180);
+    return () => window.clearInterval(timer);
+  }, [isComplete]);
+
+  const displayProgress = isComplete ? 100 : progress;
+
+  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const node = pointerRef.current;
+    const box = event.currentTarget.getBoundingClientRect();
+    if (!node) return;
+    node.style.transform = `translate(${event.clientX - box.left}px, ${event.clientY - box.top}px)`;
+  };
+
+  return (
+    <div className="flex min-h-[calc(100dvh-8rem)] items-center justify-center px-4 py-6 sm:py-10">
+      <div className="w-full max-w-2xl rounded-[30px] border border-[var(--color-border-subtle)] bg-white/90 p-2 shadow-[0_24px_70px_-38px_rgba(57,48,184,.8)] sm:p-3 motion-safe:animate-[interviu-ai-enter_420ms_cubic-bezier(.23,1,.32,1)_both]">
+        <div
+          className="relative mx-auto flex min-h-[310px] items-center justify-center overflow-visible rounded-[22px] bg-[radial-gradient(circle_at_50%_42%,rgba(201,208,255,.68),rgba(239,237,255,.5)_42%,rgba(255,255,255,.08)_75%)] sm:min-h-[360px]"
+          onPointerMove={handlePointerMove}
+        >
+          <span
+            ref={pointerRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute left-0 top-0 size-1 opacity-0"
+          />
+          {/*
+           * Ring dan mascot sengaja dipisahkan. Canvas robot-heads memiliki
+           * gambar yang melampaui box-nya sendiri; bila langsung diletakkan di
+           * dalam ring, antena/shadow menabrak spinner dan terlihat overlap.
+           */}
+          <div className="relative flex size-[min(94vw,400px)] items-center justify-center">
+            <div
+              className="absolute inset-[5px] rounded-full p-[8px] shadow-[0_24px_60px_-25px_rgba(57,48,184,.72)]"
+              style={{
+                background: `conic-gradient(var(--color-primary) ${displayProgress}%, rgba(201,208,255,.42) ${displayProgress}% 100%)`,
+              }}
+            >
+              <div className="size-full rounded-full bg-[radial-gradient(circle_at_50%_35%,#ffffff_0%,#efedff_58%,#dfe3ff_100%)]" />
+            </div>
+
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-[10px] rounded-full border border-white/80 motion-safe:animate-[interviu-report-orbit_4s_linear_infinite]"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-[-2px] rounded-full border border-[var(--color-primary)]/10 border-dashed motion-safe:animate-[interviu-report-orbit-reverse_12s_linear_infinite]"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute right-[11%] top-[13%] size-2.5 rounded-full bg-[var(--color-primary)] shadow-[0_0_0_5px_rgba(57,48,184,.12),0_0_18px_rgba(57,48,184,.55)] motion-safe:animate-pulse"
+            />
+
+            {/* Ini mascot Career yang sama, pada ukuran native. Tidak ada
+                wrapper bulat, scale, atau overflow-hidden di dalamnya: semua
+                bagian robot (antenna, badan, dan floor shadow) harus terlihat
+                utuh seperti pada halaman Career. */}
+            <Mascot
+              state={isComplete ? "happy" : "thinking"}
+              size="xl"
+              showLabel={false}
+              className="relative z-10"
+            />
+          </div>
+          <style>{`
+            @keyframes interviu-report-orbit { to { transform: rotate(360deg); } }
+            @keyframes interviu-report-orbit-reverse { to { transform: rotate(-360deg); } }
+          `}</style>
+        </div>
+
+        <div className="mt-6 text-center">
+          <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-[var(--color-primary)]">
+            InterviU Review Engine
+          </p>
+          <h2 className="mt-2 font-serif-display text-2xl text-[var(--color-on-surface)] sm:text-3xl">
+            {isComplete ? "Review Anda sudah siap" : "AI sedang menganalisis sesi Anda"}
+          </h2>
+          <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-[var(--color-secondary)]">
+            {isComplete
+              ? "Visi sudah selesai merangkum pola jawabanmu. Lihat hasil lengkapnya di halaman report."
+              : "Visi sedang membaca pola jawabanmu dan merangkainya menjadi review yang lebih personal, lengkap, dan mudah dipraktikkan."}
+          </p>
+          <div className="mx-auto mt-5 max-w-md">
+            <div className="mb-2 flex items-center justify-between text-[11px] font-medium text-[var(--color-secondary)]">
+              <span>{isComplete ? "Review siap ditampilkan" : "Menganalisis jawaban"}</span>
+              <span className="font-mono tabular-nums">{displayProgress}%</span>
+            </div>
+            <div className="h-2 overflow-hidden rounded-full bg-[var(--color-surface-tint)]">
+              <div
+                className="h-full rounded-full bg-[linear-gradient(90deg,var(--color-primary),#7c83f5)] transition-[width] duration-300"
+                style={{ width: `${displayProgress}%` }}
+              />
+            </div>
+          </div>
+          {isComplete && reportHref && (
+            <div className="mx-auto mt-5 flex max-w-md items-center justify-between gap-3 rounded-2xl border border-[var(--color-primary)]/15 bg-[var(--color-surface-tint)] px-4 py-3 text-left motion-safe:animate-[interviu-ai-enter_420ms_cubic-bezier(.23,1,.32,1)_both]">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-[var(--color-on-surface)]">
+                  Report siap dibuka
+                </p>
+                <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--color-secondary)]">
+                  Membuka report otomatis dalam 3 detik.
+                </p>
+              </div>
+              <Link
+                href={reportHref}
+                className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full bg-[var(--color-primary)] px-3.5 text-[11px] font-semibold text-white transition-transform hover:-translate-y-0.5 hover:bg-[var(--color-primary-hover)]"
+              >
+                Buka report
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+          )}
+        </div>
+
+        <AiReasoningTrace
+          steps={REPORT_TRACE_STEPS}
+          activeIndex={0}
+          isComplete={isComplete}
+          layout="spectrum"
+          stageIntervalMs={620}
+          onComplete={onComplete}
+          className="mt-6"
+        />
+      </div>
+    </div>
+  );
+}
+
 /* ─── Main component ─────────────────────────────────────────── */
 export function ReportDashboardView({ sessionId }: { sessionId: string }) {
   const { data: report, isLoading, isError, refetch } = useSessionReport(sessionId);
   const [checkedSteps, setCheckedSteps] = useState<string[]>([]);
-  /**
-   * Id sesi yang keempat tahap analisisnya sudah selesai terlihat.
-   * Disimpan per sesi supaya pindah sesi selalu memulai pipeline dari awal.
-   */
-  const [analysisStagesDoneFor, setAnalysisStagesDoneFor] = useState<string | null>(null);
-  const analysisStagesDone = analysisStagesDoneFor === sessionId;
+  const [openTurn, setOpenTurn] = useState<string | null>(null);
+  const [reportWasPreviouslyReady] = useState(() =>
+    hasPreviouslyLoadedReport(sessionId),
+  );
+
+  useEffect(() => {
+    if (!report) return;
+    window.localStorage.setItem(`${REPORT_READY_STORAGE_PREFIX}${sessionId}`, "1");
+  }, [report, sessionId]);
+
+  useEffect(() => {
+    stopSpeaking();
+    return () => stopSpeaking();
+  }, [sessionId]);
 
   /* ── State galat memuat laporan ── */
   if (isError && !report) {
@@ -156,39 +361,33 @@ export function ReportDashboardView({ sessionId }: { sessionId: string }) {
     );
   }
 
-  /* ── Analisis report: jangan tampilkan skeleton tanpa konteks ── */
-  if (isLoading || !report || !analysisStagesDone) {
-    return (
-      <div className="flex min-h-[calc(100dvh-8rem)] items-center justify-center px-4">
-        <div className="w-full max-w-xl rounded-[28px] border border-[var(--color-border-subtle)] bg-white/85 p-5 shadow-[0_20px_50px_-36px_rgba(57,48,184,.8)] sm:p-7 motion-safe:animate-[interviu-ai-enter_420ms_cubic-bezier(.23,1,.32,1)_both]">
-          <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-[var(--color-surface-tint)]">
-            <span className="size-7 rounded-full border-2 border-[var(--color-primary)]/25 border-t-[var(--color-primary)] motion-safe:animate-[interviu-ai-spin_800ms_linear_infinite]" />
+  /*
+   * Trace hanya untuk report yang belum pernah tersedia. Saat user membuka
+   * report tersimpan kembali, jangan tampilkan animasi analisis lagi hanya
+   * karena request GET sedang mengambil data dari server.
+   */
+  if (isLoading || !report) {
+    if (reportWasPreviouslyReady) {
+      return (
+        <div className="flex min-h-[calc(100dvh-4rem)] w-full items-center justify-center px-4 py-8 text-center">
+          <div className="card-flat w-full max-w-2xl p-6">
+            <div className="mx-auto size-8 rounded-full border-2 border-[var(--color-surface-tint)] border-t-[var(--color-primary)] motion-safe:animate-spin" />
+            <p className="mt-4 text-sm font-semibold text-[var(--color-on-surface)]">
+              Memuat report tersimpan...
+            </p>
+            <p className="mt-1 text-xs text-[var(--color-secondary)]">
+              Hasil analisis sesi ini sudah tersedia.
+            </p>
           </div>
-          <h2 className="mt-4 text-center font-serif-display text-xl text-[var(--color-on-surface)]">
-            AI sedang menganalisis sesi Anda
-          </h2>
-          <p className="mx-auto mt-1.5 max-w-md text-center text-sm leading-relaxed text-[var(--color-secondary)]">
-            Kami sedang memeriksa isi jawaban, kemampuan bahasa, koreksi yang
-            terverifikasi, dan merangkumnya menjadi laporan. Halaman ini akan
-            diperbarui otomatis — tidak perlu mengirim ulang sesi.
-          </p>
-          <AiProcessingPipeline
-            variant="tracker"
-            className="mt-5"
-            isComplete={Boolean(report)}
-            onComplete={() => setAnalysisStagesDoneFor(sessionId)}
-            steps={[
-              "Menyimpan jawaban sesi",
-              "Menganalisis isi dan bahasa",
-              "Memverifikasi koreksi",
-              "Menyusun ringkasan laporan",
-            ]}
-          />
-          <p className="mt-3 text-center text-[11px] text-[var(--color-secondary)]">
-            Biasanya selesai dalam beberapa detik, tergantung antrean AI.
-          </p>
         </div>
-      </div>
+      );
+    }
+
+    return (
+      <ReportAnalysisLoading
+        isComplete={false}
+        reportHref={`/report/${sessionId}`}
+      />
     );
   }
 
@@ -211,6 +410,12 @@ export function ReportDashboardView({ sessionId }: { sessionId: string }) {
       : undefined;
 
   const overallReadiness = Math.round((report.contentScore + report.languageScore) / 2);
+
+  const primaryFocus =
+    report.contentScore <= report.languageScore
+      ? "Perkuat struktur dan relevansi jawaban"
+      : "Latih ketepatan bahasa dan kelancaran";
+  const primaryFocusScore = Math.min(report.contentScore, report.languageScore);
 
   const skillMetrics = [
     { label: "Struktur Jawaban", value: report.contentScore },
@@ -278,6 +483,24 @@ export function ReportDashboardView({ sessionId }: { sessionId: string }) {
             </span>
           </div>
         </div>
+      </div>
+
+      {/* Discovery cue: arahkan user ke detail yang sering terlewat di bawah. */}
+      <div className="flex flex-col gap-3 rounded-[20px] border border-[var(--color-primary)]/15 bg-[var(--color-surface-tint)]/65 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <div className="min-w-0">
+          <p className="text-xs font-bold uppercase tracking-[.12em] text-[var(--color-primary)]">
+            Review lengkap tersedia
+          </p>
+          <p className="mt-1 text-sm leading-relaxed text-[var(--color-on-surface)]">
+            Buka setiap giliran untuk melihat pertanyaan, jawaban, penilaian, dan koreksi spesifik dari sesi ini.
+          </p>
+        </div>
+        <a
+          href="#turn-review"
+          className="inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-full bg-[var(--color-primary)] px-4 text-xs font-semibold text-white transition-transform hover:-translate-y-0.5 hover:bg-[var(--color-primary-hover)]"
+        >
+          Lihat review per giliran ↓
+        </a>
       </div>
 
       {/* ════════════════════════════════════════
@@ -555,9 +778,9 @@ export function ReportDashboardView({ sessionId }: { sessionId: string }) {
           </div>
         </div>
 
-        {/* Langkah berikutnya */}
-        <div className="card-flat p-4 sm:p-5 lg:col-span-5">
-          <div className="flex flex-col">
+        {/* Langkah berikutnya + kartu pendamping agar kolom tetap seimbang */}
+        <div className="flex flex-col gap-4 lg:col-span-5">
+          <div className="card-flat p-4 sm:p-5">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-[var(--color-primary)]" aria-hidden="true" />
               <h2 className="card-title-sans">Langkah Berikutnya</h2>
@@ -612,29 +835,86 @@ export function ReportDashboardView({ sessionId }: { sessionId: string }) {
               </Link>
             </div>
           </div>
+
+          <div className="card-glass overflow-hidden p-4 sm:p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[.12em] text-[var(--color-primary)]">
+                  Arah latihan
+                </p>
+                <h2 className="card-title-sans mt-1">Mulai dari sini</h2>
+              </div>
+              <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-[var(--color-surface-tint)] text-xs font-bold text-[var(--color-primary)]">
+                {primaryFocusScore}%
+              </span>
+            </div>
+
+            <div className="mt-3 rounded-[14px] bg-[var(--color-surface-tint)]/55 p-3">
+              <p className="text-xs font-semibold text-[var(--color-on-surface)]">
+                {primaryFocus}
+              </p>
+              <p className="mt-1 text-[11px] leading-relaxed text-[var(--color-secondary)]">
+                Jadikan prioritas pertama di atas sebagai target latihan berikutnya,
+                lalu cek detail jawaban untuk melihat contoh konkretnya.
+              </p>
+            </div>
+
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              {[
+                ["Isi", report.contentScore],
+                ["Bahasa", report.languageScore],
+                ["Rata-rata", overallReadiness],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-xl border border-[var(--color-border-subtle)] bg-white/70 px-2 py-2 text-center">
+                  <p className="text-[10px] text-[var(--color-secondary)]">{label}</p>
+                  <p className="mt-0.5 text-sm font-bold tabular-nums text-[var(--color-on-surface)]">{value}%</p>
+                </div>
+              ))}
+            </div>
+
+          </div>
         </div>
       </div>
 
       {/* ════════════════════════════════════════
           ROW 4 - Review per giliran
       ════════════════════════════════════════ */}
-      <div className="card-flat p-4 sm:p-5">
+      <div id="turn-review" className="scroll-mt-6 card-flat p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="card-title-sans">Review per Giliran</h2>
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[.12em] text-[var(--color-primary)]">
+              Detail sesi
+            </p>
+            <h2 className="card-title-sans mt-1">Review per Giliran</h2>
+          </div>
           <span className="text-xs text-[var(--color-secondary)]">
             {report.turnsReview.length} giliran dinilai
           </span>
         </div>
 
-        <Accordion className="mt-3 space-y-2.5">
+        <Accordion
+          className="mt-3 space-y-2.5"
+          expandedKeys={openTurn ? new Set([openTurn]) : new Set()}
+          onExpandedChange={(keys) => {
+            const nextKey = [...keys][0];
+            setOpenTurn(nextKey ? String(nextKey) : null);
+          }}
+        >
           {report.turnsReview.map((turn) => {
             const contentScore = turn.evaluation?.contentEval?.score ?? 0;
             const languageScore = turn.evaluation?.languageEval?.score ?? 0;
+            const turnKey = `turn-${turn.turnNumber}`;
+            const isOpen = openTurn === turnKey;
             return (
               <Accordion.Item
                 key={turn.turnNumber}
-                id={`turn-${turn.turnNumber}`}
-                className="rounded-[18px] bg-[var(--color-surface-mist)]/45 px-3.5 py-2.5"
+                id={turnKey}
+                className={cn(
+                  "rounded-[18px] border px-3.5 py-2.5 transition-[background-color,border-color,box-shadow,opacity] duration-200",
+                  isOpen
+                    ? "border-[var(--color-primary)]/25 bg-[var(--color-surface-tint)]/75 shadow-[0_12px_30px_-24px_rgba(57,48,184,.9)]"
+                    : "border-transparent bg-[var(--color-surface-mist)]/45 opacity-80 hover:border-[var(--color-border-subtle)] hover:opacity-100",
+                )}
               >
                 <Accordion.Heading>
                   <Accordion.Trigger className="flex w-full items-center justify-between gap-3 text-left">
@@ -650,6 +930,16 @@ export function ReportDashboardView({ sessionId }: { sessionId: string }) {
                       </span>
                       <span className="rounded-full bg-[var(--color-surface)] px-2 py-0.5 text-[10px] font-semibold text-[var(--color-chart-secondary)] tabular-nums">
                         Bahasa {languageScore}
+                      </span>
+                      <span
+                        className={cn(
+                          "rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                          isOpen
+                            ? "bg-white text-[var(--color-primary)]"
+                            : "bg-white/60 text-[var(--color-secondary)]",
+                        )}
+                      >
+                        {isOpen ? "Sedang dibuka" : "Belum dibuka"}
                       </span>
                     </div>
                     <Accordion.Indicator />

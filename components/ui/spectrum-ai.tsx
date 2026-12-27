@@ -11,6 +11,7 @@ import {
   AiAgentSteps,
   AiLoadingState,
   AiReasoningTrace,
+  SpectrumReasoningTrace,
   type AiBlockStep,
   type AiLoadingVariant,
 } from "@/components/ui/spectrum-ai-blocks";
@@ -161,6 +162,8 @@ export function AiStatusTracker({
 export function AiProcessingPipeline({
   steps,
   detail,
+  stepDetails,
+  stageIntervalMs = 1100,
   className,
   compact = false,
   isComplete = true,
@@ -177,6 +180,10 @@ export function AiProcessingPipeline({
   onComplete?: () => void;
   /** Spectrum block shape used by this product context. */
   variant?: AiTraceVariant;
+  /** Operational detail for each visible stage; never model hidden reasoning. */
+  stepDetails?: string[];
+  /** Delay between visible stages. */
+  stageIntervalMs?: number;
 }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const onCompleteRef = useRef(onComplete);
@@ -187,11 +194,17 @@ export function AiProcessingPipeline({
 
   useEffect(() => {
     if (steps.length < 2) return;
+    // Keep the visible work balanced while the request is still running. Once
+    // the response arrives, reveal any remaining steps gently instead of
+    // leaving the last step frozen for the rest of the request.
+    const interval = isComplete
+      ? Math.min(stageIntervalMs / 4, 360)
+      : stageIntervalMs;
     const timer = window.setInterval(() => {
       setActiveIndex((current) => Math.min(current + 1, steps.length - 1));
-    }, 1100);
+    }, interval);
     return () => window.clearInterval(timer);
-  }, [steps.length]);
+  }, [isComplete, stageIntervalMs, steps.length]);
 
   useEffect(() => {
     if (!isPipelineComplete(activeIndex, steps.length, isComplete)) return;
@@ -201,7 +214,7 @@ export function AiProcessingPipeline({
   }, [activeIndex, isComplete, steps.length]);
 
   const complete = isPipelineComplete(activeIndex, steps.length, isComplete);
-  const states = resolvePipelineSteps(steps, activeIndex, isComplete, detail);
+  const states = resolvePipelineSteps(steps, activeIndex, isComplete, detail, stepDetails);
   const blockSteps: AiBlockStep[] = states.map((step, index) => ({
     id: `${step.label}-${index}`,
     label: step.label,
@@ -219,9 +232,12 @@ export function AiProcessingPipeline({
       <div className={cn("rounded-2xl border border-[var(--color-border-subtle)] bg-white/80 p-3.5", className)}>
         <AiLoadingState
           variant={(variant === "drive" ? "Drive" : "Orbit") satisfies AiLoadingVariant}
-          label={detail ?? steps[activeIndex] ?? "AI sedang bekerja"}
+          label={steps[activeIndex] ?? "AI sedang bekerja"}
         />
-        <p className="mt-2 text-[11px] leading-relaxed text-[var(--color-secondary)]">
+        <p className="mt-1.5 truncate text-[11px] leading-relaxed text-[var(--color-secondary)]">
+          {stepDetails?.[activeIndex] ?? detail ?? "Sedang memproses informasi yang diperlukan..."}
+        </p>
+        <p className="mt-1 text-[10px] leading-relaxed text-[var(--color-secondary)]/80">
           Tahap {Math.min(activeIndex + 1, steps.length)} dari {steps.length}
         </p>
       </div>
@@ -230,6 +246,22 @@ export function AiProcessingPipeline({
 
   if (variant === "reasoning") {
     return <AiReasoningTrace className={className} steps={blockSteps} activeIndex={activeIndex} isComplete={complete} />;
+  }
+
+  if (variant === "reasoning-trace") {
+    return (
+      <SpectrumReasoningTrace
+        className={className}
+        defaultOpen
+        activeIndex={activeIndex}
+        status={complete ? "complete" : "thinking"}
+        steps={states.map((step, index) => ({
+          id: `${step.label}-${index}`,
+          title: step.label,
+          description: step.detail,
+        }))}
+      />
+    );
   }
 
   if (variant === "agent") {

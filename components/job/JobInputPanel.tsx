@@ -8,13 +8,19 @@ import { useAnalyzeJob } from "@/hooks/use-job-posting";
 import { ApiClientError } from "@/types/api";
 import type { JobPostingDTO } from "@/types/job";
 import { AiProcessingPipeline, InsightCard } from "@/components/ui/spectrum-ai";
+import { buildJobTraceDetails } from "@/lib/ai-trace";
 
 interface JobInputPanelProps {
   currentJob: JobPostingDTO | null;
   onJobAnalyzed: (job: JobPostingDTO) => void;
+  onProcessingChange?: (isProcessing: boolean) => void;
 }
 
-export function JobInputPanel({ currentJob, onJobAnalyzed }: JobInputPanelProps) {
+export function JobInputPanel({
+  currentJob,
+  onJobAnalyzed,
+  onProcessingChange,
+}: JobInputPanelProps) {
   const [activeTab, setActiveTab] = useState<"paste" | "url">("paste");
   const [rawText, setRawText] = useState("");
   const [url, setUrl] = useState("");
@@ -26,6 +32,20 @@ export function JobInputPanel({ currentJob, onJobAnalyzed }: JobInputPanelProps)
    * bukan langsung setelah respons pertama diterima.
    */
   const [analysisStagesDone, setAnalysisStagesDone] = useState(true);
+
+  let urlHost = "lowongan";
+  if (activeTab === "url" && url.trim()) {
+    try {
+      urlHost = new URL(url.trim()).hostname;
+    } catch {
+      urlHost = "halaman yang sedang disiapkan";
+    }
+  }
+  const traceDetails = buildJobTraceDetails({
+    rawText,
+    sourceType: activeTab,
+    sourceLabel: activeTab === "url" ? urlHost : undefined,
+  });
 
   const analyzeJob = useAnalyzeJob();
 
@@ -42,6 +62,7 @@ export function JobInputPanel({ currentJob, onJobAnalyzed }: JobInputPanelProps)
       try {
         setAnalysisStagesDone(false);
         setShowProcessingPipeline(true);
+        onProcessingChange?.(true);
         const res = await analyzeJob.mutateAsync({ rawText: trimmed, url: null });
         onJobAnalyzed(res);
       } catch (err) {
@@ -50,6 +71,7 @@ export function JobInputPanel({ currentJob, onJobAnalyzed }: JobInputPanelProps)
         );
         setShowProcessingPipeline(false);
         setAnalysisStagesDone(true);
+        onProcessingChange?.(false);
       }
       return;
     }
@@ -61,12 +83,14 @@ export function JobInputPanel({ currentJob, onJobAnalyzed }: JobInputPanelProps)
     try {
       setAnalysisStagesDone(false);
       setShowProcessingPipeline(true);
+      onProcessingChange?.(true);
       const res = await analyzeJob.mutateAsync({ url: url.trim(), rawText: null });
       onJobAnalyzed(res);
     } catch (err) {
       if (err instanceof ApiClientError && err.code === "JOB_FETCH_FAILED") {
         setShowProcessingPipeline(false);
         setAnalysisStagesDone(true);
+        onProcessingChange?.(false);
         setErrorMsg(
           "Link lowongan tidak dapat dibaca. Silakan salin dan tempel teks lowongannya."
         );
@@ -78,6 +102,7 @@ export function JobInputPanel({ currentJob, onJobAnalyzed }: JobInputPanelProps)
       );
       setShowProcessingPipeline(false);
       setAnalysisStagesDone(true);
+      onProcessingChange?.(false);
     }
   };
 
@@ -182,14 +207,16 @@ export function JobInputPanel({ currentJob, onJobAnalyzed }: JobInputPanelProps)
       {(analyzeJob.isPending || showProcessingPipeline) && (
         <div className="mt-3" aria-live="polite">
           <AiProcessingPipeline
-            variant="agent"
+            variant="reasoning-trace"
             isComplete={!analyzeJob.isPending}
             onComplete={() => {
               setShowProcessingPipeline(false);
               setAnalysisStagesDone(true);
+              onProcessingChange?.(false);
             }}
             className="w-full"
-            detail="Menganalisis posisi, perusahaan, dan persyaratan utama..."
+            stageIntervalMs={1500}
+            stepDetails={traceDetails}
             steps={[
               "Membaca deskripsi lowongan",
               "Mengenali posisi dan perusahaan",

@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 export interface MascotProps {
   state: MascotAppState;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "xl";
   className?: string;
   /** Sembunyikan label status (dipakai saat maskot berdiri sendiri dalam tile). */
   showLabel?: boolean;
@@ -18,6 +18,9 @@ const SIZE_PX: Record<NonNullable<MascotProps["size"]>, number> = {
   sm: 72,
   md: 96,
   lg: 128,
+  // Render native pada ukuran besar. Jangan memakai scale CSS dari canvas
+  // 128px karena hasilnya terlihat blur pada loading Report.
+  xl: 300,
 };
 
 function mapToRobotState(state: MascotAppState): RobotHeadState {

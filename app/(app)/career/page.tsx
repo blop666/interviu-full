@@ -25,7 +25,9 @@ import {
 } from "@/hooks/use-career";
 import { useAnalyzeJob } from "@/hooks/use-job-posting";
 import { useCreateSession } from "@/hooks/use-plan";
-import { useProfile } from "@/hooks/use-profile";
+import { useDocuments } from "@/hooks/use-documents";
+import { useExtractProfile, useProfile } from "@/hooks/use-profile";
+import { buildCareerTraceDetails } from "@/lib/ai-trace";
 import { LANG_LABEL } from "@/lib/session-format";
 import type { CareerSuggestionItem, CareerSuggestionsDTO } from "@/types/career";
 
@@ -50,6 +52,8 @@ export default function CareerPage() {
   const userId = meData?.user.id ?? "";
 
   const { data: profile, isLoading: profileLoading } = useProfile(userId);
+  const { data: documentsData, isLoading: documentsLoading } = useDocuments(userId);
+  const extractProfile = useExtractProfile(userId);
   const suggestCareer = useCareerSuggestions();
   const savedCareer = useSavedCareerSuggestions(profile?.id ?? "");
   const analyzeJob = useAnalyzeJob();
@@ -58,21 +62,73 @@ export default function CareerPage() {
   const [generatedResult, setGeneratedResult] = useState<CareerSuggestionsDTO | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isRegenerating, setIsRegenerating] = useState(false);
+  const [careerTraceReady, setCareerTraceReady] = useState(false);
+  const [pendingCareerResult, setPendingCareerResult] = useState<CareerSuggestionsDTO | null>(null);
+
+  const currentCv = documentsData?.items.find((document) => document.kind === "cv") ?? null;
+  const profilePreparing = documentsLoading || extractProfile.isPending;
+  const profileExtractionRef = useRef<string | null>(null);
+
+  // A CV uploaded in Setup is already enough to enter Arah Karier. If its
+  // profile has not been extracted yet, reuse that document instead of
+  // sending the user back to the upload step.
+  useEffect(() => {
+    if (
+      profile ||
+      profileLoading ||
+      documentsLoading ||
+      !currentCv ||
+      extractProfile.isPending ||
+      profileExtractionRef.current === currentCv.id
+    ) {
+      return;
+    }
+
+    profileExtractionRef.current = currentCv.id;
+    extractProfile.mutate(currentCv.id, {
+      onError: (err) => {
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : "Gagal menyusun profil dari CV.",
+        );
+      },
+    });
+  }, [
+    currentCv,
+    documentsLoading,
+    extractProfile,
+    profile,
+    profileLoading,
+  ]);
 
   const handleGenerate = async () => {
     if (!profile) return;
     setErrorMsg(null);
+    setGeneratedResult(null);
+    setPendingCareerResult(null);
+    setCareerTraceReady(false);
+    setIsRegenerating(true);
     try {
       const res = await suggestCareer.mutateAsync({ profileId: profile.id });
-       setGeneratedResult(res);
+      setPendingCareerResult(res);
+      setCareerTraceReady(true);
     } catch (err) {
+      setPendingCareerResult(null);
+      setCareerTraceReady(false);
+      setIsRegenerating(false);
       setErrorMsg(
         err instanceof Error ? err.message : "Gagal menyusun saran arah karier."
       );
     }
   };
 
-  const result = generatedResult ?? savedCareer.data ?? null;
+  // During regeneration, hide the previous saved result so the user sees the
+  // fresh AI trace instead of old cards remaining on screen.
+  const result = isRegenerating || careerTraceReady || suggestCareer.isPending
+    ? null
+    : generatedResult ?? savedCareer.data ?? null;
 
   /* Alur SRS: profil ada -> gunakan hasil simpan; generate hanya bila belum ada. */
   const autoRunRef = useRef<string | null>(null);
@@ -87,13 +143,20 @@ export default function CareerPage() {
     suggestCareer.mutate(
       { profileId: profile.id },
       {
-        onSuccess: (nextResult) => setGeneratedResult(nextResult),
+        onSuccess: (nextResult) => {
+          setPendingCareerResult(nextResult);
+          setCareerTraceReady(true);
+        },
         onError: (err) =>
-          setErrorMsg(
-            err instanceof Error
-              ? err.message
-              : "Gagal menyusun saran arah karier.",
-          ),
+          (() => {
+            setIsRegenerating(false);
+            setCareerTraceReady(false);
+            setErrorMsg(
+              err instanceof Error
+                ? err.message
+                : "Gagal menyusun saran arah karier.",
+            );
+          })(),
       },
     );
     // Initial generation is an explicit mutation event. Saved results never
@@ -132,25 +195,24 @@ export default function CareerPage() {
       ? "happy"
       : "idle";
 
+  const careerTraceDetails = profile ? buildCareerTraceDetails(profile) : [];
   const careerTraceSteps: AiBlockStep[] = [
     {
       id: "facts",
       label: "Membaca fakta CV",
-      detail: profile
-        ? `${profile.skills.length} keahlian dan ${profile.experiences.length} pengalaman tersedia.`
-        : undefined,
+      detail: careerTraceDetails[0],
       status: suggestCareer.isPending ? "success" : "success",
     },
     {
       id: "match",
       label: "Mencocokkan posisi",
-      detail: "Memilih posisi pemula yang paling dekat dengan fakta profil.",
+      detail: careerTraceDetails[1],
       status: suggestCareer.isPending ? "running" : result ? "success" : "pending",
     },
     {
       id: "prepare",
       label: "Menyiapkan rekomendasi latihan",
-      detail: result ? `${result.suggestions.length} posisi siap ditinjau.` : undefined,
+      detail: result ? `${result.suggestions.length} posisi siap ditinjau.` : careerTraceDetails[2],
       status: result ? "success" : "pending",
     },
   ];
@@ -283,7 +345,7 @@ export default function CareerPage() {
       )}
 
       {/* Empty: belum ada CV */}
-      {!profileLoading && !profile ? (
+      {!profileLoading && !profile && !currentCv && !profilePreparing ? (
         <Card className="card-outline p-8 text-center">
           <Compass className="mx-auto h-8 w-8 text-[var(--color-primary)]" />
           <p className="mt-3 text-sm font-medium text-[var(--color-on-surface)]">
@@ -301,19 +363,43 @@ export default function CareerPage() {
         </Card>
       ) : null}
 
+      {!profile && currentCv && profilePreparing ? (
+        <Card className="card-outline p-8 text-center">
+          <Compass className="mx-auto h-8 w-8 text-[var(--color-primary)] motion-safe:animate-pulse" />
+          <p className="mt-3 text-sm font-medium text-[var(--color-on-surface)]">
+            Menyusun profil dari CV Anda
+          </p>
+          <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-[var(--color-secondary)]">
+            CV yang sudah diunggah sedang dibaca. Anda tidak perlu mengunggahnya lagi.
+          </p>
+        </Card>
+      ) : null}
+
       {/* Loading */}
-      {profile && (suggestCareer.isPending || savedCareer.isLoading) && !result && (
+      {profile && (suggestCareer.isPending || isRegenerating || careerTraceReady) && !result && (
         <AiReasoningTrace
           steps={careerTraceSteps}
-          activeIndex={suggestCareer.isPending ? 1 : 0}
-          isComplete={false}
-          className="mx-auto w-full max-w-2xl"
+          activeIndex={0}
+          isComplete={careerTraceReady}
+          layout="spectrum"
+          stageIntervalMs={1400}
+          onComplete={() => {
+            if (!pendingCareerResult) return;
+            setGeneratedResult(pendingCareerResult);
+            setPendingCareerResult(null);
+            setCareerTraceReady(false);
+            setIsRegenerating(false);
+          }}
+          className="w-full"
         />
       )}
 
       {/* Saran */}
       {result && (
-        <div className="space-y-4">
+        <div
+          key={result === generatedResult ? "generated-result" : "saved-result"}
+          className="space-y-4 motion-safe:animate-[interviu-ai-enter_520ms_cubic-bezier(.22,1,.36,1)_both]"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="card-title-sans text-base">
               {result.suggestions.length} Posisi yang Cocok
@@ -328,10 +414,9 @@ export default function CareerPage() {
               <Card
                 key={item.id}
                 className={
-                  idx === 0
-                    ? "card-indigo flex flex-col p-5"
-                    : "card-tinted flex flex-col p-5"
+                  `${idx === 0 ? "card-indigo" : "card-tinted"} flex flex-col p-5 motion-safe:animate-[interviu-ai-enter_520ms_cubic-bezier(.22,1,.36,1)_both]`
                 }
+                style={{ animationDelay: `${idx * 90 + 100}ms` }}
               >
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2">

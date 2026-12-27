@@ -30,6 +30,7 @@ export function resolvePipelineSteps(
   activeIndex: number,
   isComplete: boolean,
   detail?: string,
+  details?: string[],
 ): PipelineStepState[] {
   return steps.map((label, index) => ({
     label,
@@ -39,7 +40,7 @@ export function resolvePipelineSteps(
         : index === activeIndex
           ? "active"
           : "pending",
-    detail: index === activeIndex ? detail : undefined,
+    detail: index === activeIndex ? details?.[index] ?? detail : undefined,
   }));
 }
 

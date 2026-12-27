@@ -36,7 +36,7 @@ const SIZE_BOX: Record<NonNullable<VisiMascotProps["size"]>, string> = {
   md: "size-24",
   lg: "size-32",
   xl: "size-[150px] sm:size-[clamp(190px,min(34vh,70vw),340px)]",
-  full: "size-[clamp(200px,min(56vh,84vw),560px)]",
+  full: "size-[clamp(180px,min(44vh,78vw),440px)]",
 };
 
 /**

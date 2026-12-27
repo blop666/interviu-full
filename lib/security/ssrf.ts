@@ -3,11 +3,14 @@ import { isIP } from "node:net";
 
 import { HttpError } from "@/lib/http";
 
-export const FETCH_TIMEOUT_MS = 8_000;
+export const FETCH_TIMEOUT_MS = 15_000;
 export const MAX_RESPONSE_BYTES = 1_048_576;
 export const MAX_REDIRECTS = 2;
 
-const FETCHER_USER_AGENT = "InterviU-JobFetcher/1.0";
+// Job boards commonly return a bot-block page to custom server-side user
+// agents even when the public HTML is available.
+const FETCHER_USER_AGENT =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36";
 
 function isBlockedIPv4(ip: string): boolean {
   const parts = ip.split(".").map((part) => Number(part));
@@ -163,6 +166,7 @@ export async function safeFetchText(
       headers: {
         "User-Agent": FETCHER_USER_AGENT,
         Accept: "text/html,application/xhtml+xml,text/plain",
+        "Accept-Language": "id-ID,id;q=0.9,en;q=0.8",
       },
     }).catch(() => {
       throw fetchFailed();

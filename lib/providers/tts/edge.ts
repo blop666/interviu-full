@@ -22,7 +22,7 @@ const EDGE_SEC_MS_GEC_VERSION = `2-${EDGE_CHROMIUM_VERSION}`;
 const EDGE_USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0";
 const EDGE_OUTPUT_FORMAT = "audio-24khz-48kbitrate-mono-mp3";
-const EDGE_TIMEOUT_MS = 15_000;
+const EDGE_TIMEOUT_MS = 25_000;
 
 /**
  * Bentuk WebSocket yang dipakai modul ini.

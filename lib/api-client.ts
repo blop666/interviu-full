@@ -67,7 +67,18 @@ export async function apiRequestWithMeta<T>(
       emitSystemEvent("consent:required");
     }
 
-    throw new ApiClientError(res.status, errorBody);
+    const error = new ApiClientError(res.status, errorBody);
+    if (process.env.NODE_ENV !== "production") {
+      console.warn("[interviu] API request gagal", {
+        path,
+        status: res.status,
+        code: errorBody.code,
+        message: errorBody.message,
+        requestId: errorBody.requestId,
+        fieldErrors: errorBody.fieldErrors,
+      });
+    }
+    throw error;
   }
 
   if (!isJson) {

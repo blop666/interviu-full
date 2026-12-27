@@ -3,7 +3,7 @@
 import { use, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Button, Card, Skeleton } from "@heroui/react";
+import { Button, Card } from "@heroui/react";
 import {
   ArrowLeft,
   Check,
@@ -12,7 +12,10 @@ import {
   WarningTriangle,
 } from "iconoir-react";
 import { useBriefing } from "@/hooks/use-plan";
-import { AiProcessingPipeline } from "@/components/ui/spectrum-ai";
+import {
+  AiReasoningTrace,
+  type AiBlockStep,
+} from "@/components/ui/spectrum-ai-blocks";
 
 export default function BriefingPage({
   params,
@@ -31,6 +34,31 @@ export default function BriefingPage({
   const [briefingStagesDoneFor, setBriefingStagesDoneFor] = useState<string | null>(null);
   const briefingStagesDone = briefingStagesDoneFor === sessionId;
 
+  const briefingTraceSteps: AiBlockStep[] = [
+    {
+      id: "briefing-plan",
+      label: "Memuat ringkasan rencana",
+      detail: briefing
+        ? `Menyiapkan briefing dari ${briefing.mode === "practice" ? "mode latihan" : "mode simulasi"} dan topik wawancara yang sudah disusun.`
+        : "Menyiapkan topik dan konfigurasi sesi wawancara.",
+      status: "success",
+    },
+    {
+      id: "briefing-etiquette",
+      label: "Menyiapkan briefing etiket",
+      detail: briefing
+        ? `Menyesuaikan panduan etiket, contoh pembuka, dan struktur jawaban untuk bahasa target ${briefing.targetLang}.`
+        : "Menyesuaikan panduan etiket dengan bahasa target sesi.",
+      status: "running",
+    },
+    {
+      id: "briefing-readiness",
+      label: "Mengecek kesiapan ruang",
+      detail: "Memastikan panduan mulai, pengecekan mikrofon, dan pilihan mode teks siap digunakan.",
+      status: "pending",
+    },
+  ];
+
   const handleCheckMic = async () => {
     if (!navigator.mediaDevices?.getUserMedia) {
       setMicStatus("denied");
@@ -47,19 +75,32 @@ export default function BriefingPage({
 
   if (isLoading || !briefing || !briefingStagesDone) {
     return (
-      <div className="mx-auto max-w-3xl space-y-4 motion-safe:animate-[interviu-ai-enter_360ms_cubic-bezier(.23,1,.32,1)_both]">
-        <Skeleton className="h-10 w-56 rounded-xl" />
-        <AiProcessingPipeline
-          variant="reasoning"
-          compact
+      <div className="mx-auto flex min-h-[55vh] w-full max-w-5xl flex-col justify-center gap-5 motion-safe:animate-[interviu-ai-enter_360ms_cubic-bezier(.23,1,.32,1)_both]">
+        <div className="text-center">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-surface-tint)] px-3 py-1 text-[11px] font-semibold text-[var(--color-primary)]">
+            <Microphone className="h-3.5 w-3.5" aria-hidden="true" />
+            Briefing sesi
+          </span>
+          <h1 className="mt-3 font-serif-display text-2xl text-[var(--color-on-surface)] sm:text-3xl">
+            Menyiapkan briefing wawancara
+          </h1>
+          <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-[var(--color-secondary)]">
+            Kami sedang merangkai panduan etiket, contoh kalimat, dan kesiapan sesi
+            agar kamu bisa mulai wawancara dengan lebih percaya diri.
+          </p>
+        </div>
+        <AiReasoningTrace
+          steps={briefingTraceSteps}
+          activeIndex={0}
           isComplete={Boolean(briefing)}
+          layout="spectrum"
+          stageIntervalMs={1400}
           onComplete={() => setBriefingStagesDoneFor(sessionId)}
-          steps={[
-            "Memuat ringkasan rencana",
-            "Menyiapkan briefing etiket",
-            "Mengecek kesiapan ruang",
-          ]}
+          className="w-full"
         />
+        <p className="text-center text-xs text-[var(--color-secondary)]">
+          Briefing ini hanya menyiapkan konteks sesi—tidak ada jawaban yang dikirim atau dinilai pada tahap ini.
+        </p>
       </div>
     );
   }

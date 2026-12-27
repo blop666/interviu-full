@@ -416,6 +416,9 @@ export async function buildReport(params: {
         languageScore: scores.languageScore,
       }),
       schema: reportGenerationSchema,
+      // Ringkasan + maksimal lima prioritas tidak membutuhkan keluaran
+      // panjang. Batas ini mengurangi waktu generasi tanpa menyentuh skor.
+      maxOutputTokens: 900,
       userId: params.userId,
       sessionId: session.id,
       isMeaningful: (data) => data.summaryId.trim().length > 0,

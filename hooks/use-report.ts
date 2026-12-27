@@ -12,9 +12,11 @@ export function useSessionReport(sessionId: string) {
     queryKey: queryKeys.report(sessionId),
     enabled: Boolean(sessionId),
     staleTime: 60_000,
-    retry: 20,
-    retryDelay: 1500,
-    refetchInterval: (query) => (query.state.data ? false : 2500),
+    // Report generation is idempotent. Retry quickly while the background
+    // evaluation settles, but do not keep a slow 50-second retry tail.
+    retry: 8,
+    retryDelay: 900,
+    refetchInterval: (query) => (query.state.data ? false : 1600),
     queryFn: async () => {
       if (USE_STUB_BE) {
         const fallback = listStubSessions()[0] ?? {

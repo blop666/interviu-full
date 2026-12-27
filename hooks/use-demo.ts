@@ -32,7 +32,9 @@ export function useResetDemo() {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries();
+      // Reset must remove stale user data and quota from every page, not only
+      // invalidate the currently visible query.
+      queryClient.clear();
     },
   });
 }

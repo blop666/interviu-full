@@ -12,7 +12,7 @@ import {
 } from "@/lib/providers/tts/types";
 
 const AZURE_OUTPUT_FORMAT = "audio-24khz-48kbitrate-mono-mp3";
-const AZURE_TIMEOUT_MS = 15_000;
+const AZURE_TIMEOUT_MS = 25_000;
 
 /**
  * Adapter TTS Azure AI Speech Neural - primer resmi (BR-SPCH-002).

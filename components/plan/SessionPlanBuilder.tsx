@@ -58,6 +58,10 @@ export function SessionPlanBuilder({
   const [level, setLevel] = useState<PracticeLevel>("intermediate");
   const [mode, setMode] = useState<InterviewMode>("practice");
   const [plan, setPlan] = useState<SessionPlanDTO | null>(null);
+  // Hasil API ditahan sampai timeline trace selesai ditampilkan. Jangan
+  // langsung memasukkannya ke `plan`, karena card hasil akan muncul di bawah
+  // trace ketika respons API lebih cepat daripada animasi visual.
+  const [pendingPlan, setPendingPlan] = useState<SessionPlanDTO | null>(null);
   const [planModalOpen, setPlanModalOpen] = useState(false);
   const [hasDismissedPlanModal, setHasDismissedPlanModal] = useState(false);
   /**
@@ -80,6 +84,8 @@ export function SessionPlanBuilder({
 
   const handleGenerate = async () => {
     setErrorMsg(null);
+    setPlan(null);
+    setPendingPlan(null);
     setShowPlanPipeline(true);
     try {
       let sid = activeSessionId;
@@ -102,7 +108,7 @@ export function SessionPlanBuilder({
         level,
         mode,
       });
-      setPlan(generated);
+      setPendingPlan(generated);
       setHasDismissedPlanModal(false);
     } catch (err) {
       setShowPlanPipeline(false);
@@ -129,28 +135,6 @@ export function SessionPlanBuilder({
           >
             <WarningTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{errorMsg}</span>
-          </div>
-        )}
-
-        {(isBusy || showPlanPipeline) && (
-          <div className="mt-4" aria-live="polite">
-            <AiProcessingPipeline
-              variant="plan"
-              className="w-full"
-              isComplete={!isBusy}
-              onComplete={() => {
-                setShowPlanPipeline(false);
-                // Modal rencana baru dibuka setelah keempat tahap selesai,
-                // supaya proses penyusunan rencana terlihat sampai akhir.
-                setPlanModalOpen(true);
-              }}
-              steps={[
-                "Profil telah dikonfirmasi",
-                "Mencocokkan pengalaman dengan konteks lowongan",
-                "Menentukan fokus pertanyaan",
-                "Menyusun enam topik wawancara",
-              ]}
-            />
           </div>
         )}
 
@@ -205,19 +189,19 @@ export function SessionPlanBuilder({
           <SelectableCardGroup
             value={mode}
             onChange={(value) => setMode(value as InterviewMode)}
+            label="Mode Wawancara"
             aria-label="Mode wawancara"
             className="space-y-2"
           >
-            <Label className="text-xs font-medium text-[var(--color-on-surface)]">
-              Mode Wawancara
-            </Label>
             <SelectableCard
+              className="h-full"
               value="practice"
               label="Mode Latihan"
               description="Umpan balik langsung setelah tiap jawaban + kerangka jawaban dari fakta CV."
               icon={<TaskList className="h-3.5 w-3.5" aria-hidden="true" />}
             />
             <SelectableCard
+              className="h-full"
               value="simulation"
               label="Mode Simulasi"
               description="Tanpa bantuan di tengah sesi; seluruh skor dan koreksi muncul di laporan akhir."
@@ -225,10 +209,43 @@ export function SessionPlanBuilder({
             />
           </SelectableCardGroup>
 
+          {(isBusy || showPlanPipeline) && (
+            <div className="pt-2" aria-live="polite">
+              <AiProcessingPipeline
+                variant="reasoning-trace"
+                className="w-full rounded-[20px] !border-[var(--color-border-card)] !bg-[var(--color-surface-mist)] p-4 shadow-[0_18px_38px_-25px_rgba(57,48,184,.45)] sm:p-5"
+                isComplete={!isBusy}
+                stageIntervalMs={4200}
+              onComplete={() => {
+                if (pendingPlan) {
+                  setPlan(pendingPlan);
+                  setPendingPlan(null);
+                }
+                setShowPlanPipeline(false);
+                  // Modal rencana baru dibuka setelah keempat tahap selesai,
+                  // supaya proses penyusunan rencana terlihat sampai akhir.
+                  setPlanModalOpen(true);
+                }}
+                stepDetails={[
+                  `Sedang memastikan profil yang sudah dikonfirmasi siap dipakai sebagai dasar rencana ${mode === "practice" ? "latihan dengan umpan balik langsung" : "simulasi tanpa bantuan di tengah sesi"}.`,
+                  `Sedang membandingkan pengalaman dan keahlian profil dengan konteks lowongan untuk tingkat ${LEVEL_OPTIONS.find((option) => option.value === level)?.label ?? level}.`,
+                  `Sedang menentukan fokus pertanyaan dalam ${targetLang === "en-US" ? "Bahasa Inggris" : targetLang === "de-DE" ? "Bahasa Jerman" : "Bahasa Jepang"}, termasuk area kekuatan dan hal yang perlu dilatih.`,
+                  "Sedang menyusun enam topik wawancara yang berurutan agar sesi terasa realistis dan setiap pertanyaan tetap punya hubungan dengan profil kandidat.",
+                ]}
+                steps={[
+                  "Profil telah dikonfirmasi",
+                  "Mencocokkan pengalaman dengan konteks lowongan",
+                  "Menentukan fokus pertanyaan",
+                  "Menyusun enam topik wawancara",
+                ]}
+              />
+            </div>
+          )}
+
           <Button
             type="button"
             variant="primary"
-            isDisabled={isBusy || !isProfileConfirmed}
+            isDisabled={isBusy || showPlanPipeline || !isProfileConfirmed}
             onPress={handleGenerate}
             className="min-h-[44px] w-full rounded-full bg-[var(--color-primary)] text-sm font-medium text-white"
           >

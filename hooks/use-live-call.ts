@@ -71,7 +71,12 @@ interface LiveCallOptions {
  * `ended`). Tanpa batas ini, giliran berikutnya tidak pernah dimulai dan
  * teks pertanyaan tetap tertahan di placeholder.
  */
-const TTS_PLAYBACK_TIMEOUT_MS = 30_000;
+/**
+ * Batas gabungan request sintesis + pemutaran. Jangan memakai 15 detik tetap:
+ * pertanyaan panjang bisa berhasil disintesis tetapi audionya masih berbunyi
+ * ketika timeout lama tercapai, lalu stopSpeaking() memotongnya di tengah.
+ */
+const TTS_PLAYBACK_TIMEOUT_MS = 60_000;
 
 /** Jalankan promise dengan batas waktu; `null` bila melewati batas. */
 async function withTimeout<T>(
@@ -197,7 +202,9 @@ export function useLiveCall({
           targetLang: opts.current.targetLang,
           sessionId: opts.current.sessionId,
           turnNo: spokenTurnNo,
-          assessPronunciation: true,
+            // Pronunciation assessment saat ini hanya tersedia untuk en-US;
+            // bahasa lain tidak perlu melewati jalur assessment tambahan.
+            assessPronunciation: opts.current.targetLang === "en-US",
         });
         // Berhasil transkripsi: bersihkan pesan peringatan sebelumnya
         opts.current.onError(null);
@@ -206,6 +213,9 @@ export function useLiveCall({
           err instanceof Error
             ? err.message
             : "Layanan suara sedang tidak tersedia. Percakapan dapat dilanjutkan lewat panel obrolan teks.";
+        // Audio bukan alasan untuk menahan pertanyaan atau mematikan sesi.
+        // Teks pertanyaan sudah dibuka oleh Room; tampilkan error hanya sebagai
+        // konteks agar user bisa beralih ke input teks.
         opts.current.onError(msg);
         if (!aliveRef.current) return;
         startRecorderRef.current(segmentTurnRef.current);
@@ -247,7 +257,7 @@ export function useLiveCall({
                 // Teks muncul begitu Visi mulai bicara, bukan setelah audio
                 // selesai - pengguna bisa langsung membaca pertanyaannya.
                 opts.current.onQuestionAudioReady?.(nextTurnNo);
-              }),
+              }, false),
               TTS_PLAYBACK_TIMEOUT_MS,
             );
             // Timeout: suara lama bisa saja masih berbunyi dan ikut
@@ -494,7 +504,28 @@ export function useLiveCall({
     const boot = async () => {
       setPhase("requesting");
       setMicError(null);
+
+      // Mulai sintesis bersamaan dengan permission microphone. Sebelumnya
+      // TTS baru dimulai setelah getUserMedia selesai, sehingga pertanyaan
+      // pertama selalu terasa terlambat ketika browser menampilkan prompt mic.
+      const bootTurnNo = opts.current.turnNo;
+      const bootSpeech = opts.current.speakerEnabled
+        ? speak(
+            opts.current.question,
+            opts.current.targetLang,
+            "question",
+            () => {
+              opts.current.onQuestionAudioReady?.(bootTurnNo);
+            },
+            false,
+          )
+        : Promise.resolve();
+      // Tetap pasang rejection handler untuk jalur permission/browser yang
+      // berhenti sebelum sempat menunggu promise TTS di bawah.
+      void bootSpeech.catch(() => undefined);
+
       if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+        stopSpeaking();
         setMicError("Browser tidak mendukung akses mikrofon.");
         setPhase("error");
         return;
@@ -504,6 +535,7 @@ export function useLiveCall({
       try {
         stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       } catch {
+        stopSpeaking();
         setMicError("Izin mikrofon ditolak atau mikrofon tidak tersedia.");
         setPhase("error");
         opts.current.onError("Izin mikrofon ditolak atau mikrofon tidak tersedia.");
@@ -533,20 +565,10 @@ export function useLiveCall({
 
       aliveRef.current = true;
       setPhase("speaking");
-      const bootTurnNo = opts.current.turnNo;
       try {
         if (opts.current.speakerEnabled) {
           const played = await withTimeout(
-            speak(
-              opts.current.question,
-              opts.current.targetLang,
-              "question",
-              () => {
-                // Teks muncul begitu Visi mulai bicara, bukan setelah audio
-                // selesai - pengguna bisa langsung membaca pertanyaannya.
-                opts.current.onQuestionAudioReady?.(bootTurnNo);
-              },
-            ),
+            bootSpeech,
             TTS_PLAYBACK_TIMEOUT_MS,
           );
           if (played === null) stopSpeaking();
@@ -581,6 +603,7 @@ export function useLiveCall({
       void ctxRef.current?.close();
       ctxRef.current = null;
       chunksRef.current = [];
+      stopSpeaking();
     };
   }, [enabled, speak, startLoop, startRecorder, setPhase]);
 

@@ -75,6 +75,30 @@ export function usePlayTts() {
 /** Set referensi global untuk mencegah Garbage Collection memotong pemutaran audio di Chromium/Safari. */
 const activeAudioSet = new Set<HTMLAudioElement>();
 const activeUtteranceSet = new Set<SpeechSynthesisUtterance>();
+let playbackGeneration = 0;
+
+/**
+ * Browser fallback hanya dipakai untuk tombol TTS biasa. Pertanyaan
+ * interviewer memakai provider server utama agar suara tetap natural.
+ */
+const TTS_SERVER_RESPONSE_TIMEOUT_MS = 1_200;
+
+async function withServerResponseTimeout<T>(promise: Promise<T>): Promise<T> {
+  let timer: number | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_, reject) => {
+        timer = window.setTimeout(
+          () => reject(new Error("TTS server response timeout")),
+          TTS_SERVER_RESPONSE_TIMEOUT_MS,
+        );
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) window.clearTimeout(timer);
+  }
+}
 
 /** Buka izin audio di browser (autoplay unlock) saat tombol ditekan oleh gestur pengguna. */
 export function unlockAudioContext() {
@@ -98,6 +122,8 @@ export function unlockAudioContext() {
 }
 
 function stopAllActiveAudio() {
+  // Invalidate requests that are still waiting for the TTS server.
+  playbackGeneration += 1;
   for (const audio of activeAudioSet) {
     try {
       audio.pause();
@@ -150,11 +176,26 @@ export function useTtsSpeaker() {
       targetLang: TargetLang,
       purpose: TtsRequest["purpose"],
       onPlaybackStart?: () => void,
+      allowBrowserFallback = true,
     ) => {
+      // Jangan pernah mengirim payload kosong ke endpoint TTS. Ini bisa
+      // terjadi saat Room berpindah dari countdown ke active sebelum turn
+      // pertama selesai dipasang; teks tetap akan muncul lewat fallback Room.
+      if (!text.trim()) {
+        onPlaybackStart?.();
+        return;
+      }
       stopAllActiveAudio();
+      const generation = playbackGeneration;
+      let fallbackGeneration = generation;
 
       try {
-        const result = await requestRef.current({ text, targetLang, purpose });
+        const result = allowBrowserFallback
+          ? await withServerResponseTimeout(
+              requestRef.current({ text, targetLang, purpose }),
+            )
+          : await requestRef.current({ text, targetLang, purpose });
+        if (generation !== playbackGeneration) return;
         if (result?.blob) {
           if (process.env.NODE_ENV !== "production") {
             console.info("[interviu] TTS audio source", {
@@ -177,6 +218,7 @@ export function useTtsSpeaker() {
               try {
                 audio.removeEventListener("ended", finish);
                 audio.removeEventListener("error", finish);
+                audio.removeEventListener("playing", handlePlaying);
               } catch {
                 // ignore
               }
@@ -188,15 +230,18 @@ export function useTtsSpeaker() {
             audio.src = url;
             audio.addEventListener("ended", finish);
             audio.addEventListener("error", finish);
+            const handlePlaying = () => onPlaybackStart?.();
+            audio.addEventListener("playing", handlePlaying, { once: true });
+            // `pause` juga bisa terjadi spontan pada browser/mobile ketika
+            // tab kehilangan fokus. Jangan menganggap itu sebagai audio
+            // selesai, kecuali pause memang dipicu stopSpeaking() yang sudah
+            // menaikkan playbackGeneration.
             audio.addEventListener("pause", () => {
-              if (audio.ended || audio.currentTime === 0) finish();
+              if (generation !== playbackGeneration) finish();
             });
 
             setIsPlaying(true);
             const playPromise = audio.play();
-            // Reveal a question at the moment the browser starts playback,
-            // rather than when the TTS request merely returns a blob.
-            onPlaybackStart?.();
             if (playPromise !== undefined) {
               playPromise.catch(() => {
                 // Autoplay dicekal atau decoder gagal → batalkan & fallback ke SpeechSynthesis
@@ -210,6 +255,15 @@ export function useTtsSpeaker() {
           return;
         }
       } catch (error) {
+        // Jika playback ini sudah dibatalkan oleh navigasi atau pertanyaan
+        // baru, jangan menghidupkan fallback lama. Untuk error/timeout biasa,
+        // buat generasi baru agar respons server yang terlambat tidak bisa
+        // memulai audio setelah browser fallback sudah berbicara.
+        if (generation !== playbackGeneration) return;
+        if (!allowBrowserFallback) throw error;
+        playbackGeneration += 1;
+        fallbackGeneration = playbackGeneration;
+
         // TTS BE gagal / autoplay dicekal → lanjut ke SpeechSynthesis browser.
         if (process.env.NODE_ENV !== "production") {
           console.warn("[interviu] TTS server/audio playback gagal; memakai browser fallback", {
@@ -234,6 +288,10 @@ export function useTtsSpeaker() {
         };
 
         utter.onstart = () => {
+          if (fallbackGeneration !== playbackGeneration) {
+            finish();
+            return;
+          }
           setIsPlaying(true);
           onPlaybackStart?.();
         };

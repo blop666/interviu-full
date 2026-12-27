@@ -7,14 +7,17 @@
  * di orb tapi tidak pernah terdeteksi VAD -> pengguna harus mengulang jawaban.
  */
 export const SPEECH_RMS = 0.016;
-/** Diam selama ini membuat segmen jawaban dipotong dan dikirim (2.2 detik agar tidak memotong jeda berpikir alami). */
-export const SILENCE_MS = 2200;
+/**
+ * Jeda alami untuk berpikir. 1,6 detik terlalu agresif untuk jawaban
+ * wawancara; jeda napas atau mencari kata langsung mengirim segmen.
+ */
+export const SILENCE_MS = 2600;
 /** Segmen lebih pendek dari ini dibuang (bukan jawaban). */
 export const MIN_SEGMENT_MS = 700;
 /** Rekaman di bawah ukuran ini dianggap kosong (bukan suara pengguna). */
 export const MIN_SEGMENT_BYTES = 1000;
-/** Segmen lebih panjang dari ini dipotong otomatis. */
-export const MAX_SEGMENT_MS = 45000;
+/** Segmen lebih panjang dari ini dipotong otomatis sebagai safety net. */
+export const MAX_SEGMENT_MS = 90000;
 
 /**
  * Gate perekaman jawaban.

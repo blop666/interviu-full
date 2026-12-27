@@ -17,9 +17,10 @@ import { synthesizeSpeech } from "@/lib/providers/tts";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-export const maxDuration = 30;
+export const maxDuration = 45;
 
 export const TTS_TEXT_MAX = 1200;
+export const TTS_TARGET_LANGS = ["en-US", "de-DE", "ja-JP"] as const;
 
 const ttsRequestSchema = z.object({
   text: z
@@ -27,7 +28,7 @@ const ttsRequestSchema = z.object({
     .trim()
     .min(1, "Teks tidak boleh kosong.")
     .max(TTS_TEXT_MAX, `Teks maksimal ${TTS_TEXT_MAX} karakter.`),
-  targetLang: z.enum(["en-US", "de-DE", "ja-JP"]),
+  targetLang: z.enum(TTS_TARGET_LANGS),
   purpose: z.enum(["question", "pronunciation_example"]),
 });
 

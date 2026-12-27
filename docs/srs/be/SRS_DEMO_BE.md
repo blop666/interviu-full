@@ -22,7 +22,7 @@ Juri login sebagai DEMO_JUDGE → klik Reset Sandbox → POST /api/demo/reset
   → requireAuth() + cek role === 'DEMO_JUDGE'
   → rate limit (5 req / 15 menit)
   → hapus data milik DEMO_JUDGE (documents, profiles, job_postings, sessions, language_notes)
-  → seed ulang 1 sesi contoh siap pakai untuk DEMO_JUDGE → catat audit_events ('demo.reset')
+   → hapus usage_counters agar kuota kembali 0 → catat audit_events ('demo.reset')
 ```
 
 ---
@@ -98,12 +98,12 @@ Juri login sebagai DEMO_JUDGE → klik Reset Sandbox → POST /api/demo/reset
 
 ### FR-DEMO-BE-002: Sandbox Reset & Flag `DEMO_ONLY` (Status: Implemented - Batch 2)
 - **Feature:** F-DEMO-02, F-DEMO-03, F-DEMO-04 · **Implements:** `API-DEMO-002`
-- **Acceptance:** `AC-DEMO-BE-002` — `POST /api/demo/reset` hanya bisa dipanggil `DEMO_JUDGE` dan mengembalikan data sandbox awal dalam satu transaksi atomik.
+- **Acceptance:** `AC-DEMO-BE-002` — `POST /api/demo/reset` hanya bisa dipanggil `DEMO_JUDGE`, menghapus seluruh data sandbox dan usage counter milik akun dalam satu transaksi atomik.
 
 ---
 
 ## 6. Data Model dan Migrasi
-Tidak ada tabel baru; memakai fixture statis di `lib/demo/sample-sessions.ts` dan me-reset baris milik `DEMO_JUDGE` di `documents`, `profiles`, `job_postings`, `sessions`, `language_notes`, dan `usage_counters`.
+Tidak ada tabel baru; memakai fixture statis di `lib/demo/sample-sessions.ts` untuk Sesi Contoh publik dan me-reset baris milik `DEMO_JUDGE` di `documents`, `profiles`, `job_postings`, `sessions`, `language_notes`, dan `usage_counters`. Reset sandbox tidak men-seed data baru; akun kembali kosong.
 
 ---
 

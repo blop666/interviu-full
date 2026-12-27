@@ -26,9 +26,15 @@ export const AZURE_VOICES: Record<SpeechTargetLang, string> = {
  * tidak terdengar robot (BR-SPCH-002).
  */
 export const INTERVIEWER_PROSODY = {
-  rate: "+2%",
+  rate: "+5%",
   pitch: "0%",
 } as const;
+
+const LANGUAGE_RATE: Record<SpeechTargetLang, string> = {
+  "en-US": INTERVIEWER_PROSODY.rate,
+  "de-DE": "+8%",
+  "ja-JP": "+8%",
+};
 
 export function escapeSsmlText(text: string): string {
   return text
@@ -54,7 +60,7 @@ export function buildInterviewerSsml(
     "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' " +
     `xml:lang='${targetLang}'>` +
     `<voice name='${voice}'>` +
-    `<prosody pitch='${INTERVIEWER_PROSODY.pitch}' rate='${INTERVIEWER_PROSODY.rate}' volume='+0%'>` +
+      `<prosody pitch='${INTERVIEWER_PROSODY.pitch}' rate='${LANGUAGE_RATE[targetLang]}' volume='+0%'>` +
     `${escapeSsmlText(text)}` +
     "</prosody></voice></speak>"
   );

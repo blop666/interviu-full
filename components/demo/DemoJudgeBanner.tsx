@@ -49,7 +49,7 @@ export function DemoJudgeBanner() {
                 </AlertDialog.Heading>
               </AlertDialog.Header>
               <AlertDialog.Body className="mt-2 text-sm text-[var(--color-secondary)]">
-                Seluruh sesi uji coba di akun demo akan dikembalikan ke kondisi awal.
+                 Seluruh data uji coba dan pemakaian kuota akun demo akan dihapus dan dikembalikan ke kondisi awal.
               </AlertDialog.Body>
               <AlertDialog.Footer className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
                 <Button
