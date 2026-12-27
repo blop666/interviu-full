@@ -1,10 +1,12 @@
 # InterviU — Product Requirements Document
 
-**Versi:** 1.0
-**Tanggal:** 11 Desember 2026
-**Status:** Specification baseline
+**Versi:** 1.1
+**Tanggal:** 27 Desember 2026
+**Status:** Product requirements and implementation snapshot
 **Sumber:** `01-product-and-scope-updated.md` (v1.0), `00_PROJECT_CONTEXT.md`
-**Catatan perubahan terhadap dokumen 01:** (1) sistem ID berpindah dari berbasis halaman ke berbasis modul (lihat §9 pemetaan); (2) maskot interaktif ditambahkan (MASC); (3) tampilan koreksi pengucapan dirinci (REP, SPCH); (4) arah desain Pipit-inspired dicatat; (5) SRS dipisah FE dan BE.
+**Catatan perubahan terhadap dokumen 01:** (1) sistem ID berpindah dari berbasis halaman ke berbasis modul (lihat §9 pemetaan); (2) maskot interaktif ditambahkan (MASC); (3) tampilan koreksi pengucapan dirinci (REP, SPCH); (4) arah desain Pipit-inspired dicatat; (5) SRS dipisah FE dan BE; (6) requirement landing motion dan fallback aksesibel dicatat berdasarkan implementasi commit `7cac753`.
+
+**Last verified:** 27 Desember 2026 · typecheck, lint, dan 35 test files / 291 tests lulus.
 
 > `[ISI]` = belum diputuskan atau belum diverifikasi. `USULAN` = rancangan yang belum dikonfirmasi tim.
 
@@ -61,6 +63,28 @@ Ingin melihat contoh keluaran. **Kebutuhan:** Sesi Contoh tanpa login.
 | Very High, High | Wajib untuk MVP (P0) | MVP |
 | Medium | Masuk MVP, dikerjakan setelah P0 stabil (P0-lite) | MVP ringan |
 | Low | Stretch (P2) | Stretch |
+
+### 3.0 LAND — Landing dan Pengenalan Produk
+
+Landing adalah pintu masuk publik yang menjelaskan manfaat InterviU sebelum
+pengguna membuat akun. Motion berfungsi sebagai penguat hierarki visual, bukan
+sebagai syarat agar konten dapat dibaca.
+
+| ID | Fitur | Prioritas |
+|---|---|---|
+| F-LAND-01 | Hero, navigasi, CTA, dan penjelasan produk | Very High |
+| F-LAND-02 | Scroll reveal bertahap untuk section, kartu, dan gambar | Medium |
+| F-LAND-03 | Variasi motion rise, stagger, scatter, frame reveal, image zoom, contact lift, dan float ringan | Low |
+| F-LAND-04 | Fallback visible tanpa JavaScript/observer serta dukungan `prefers-reduced-motion` | High |
+
+**Catatan implementasi:** pada snapshot `7cac753`, `app/(public)/page.tsx`
+menandai navbar, hero, collage, kartu latihan, journey, proof, agent, bahasa,
+pertanyaan, panel batas pemakaian, dan CTA dengan `data-landing-motion`.
+`components/landing/LandingMotion.tsx` memakai `IntersectionObserver` satu kali
+untuk menambahkan class `.is-in`; CSS di `app/globals.css` menjalankan animasi
+masuk. Elemen tetap visible sebagai default sehingga observer yang terlambat,
+browser tanpa observer, atau embedded screenshot runner tidak menghasilkan
+landing kosong. Tidak ada GSAP, Lenis, atau loop scroll kontinu.
 
 ### 3.1 AUTH — Akun dan Privasi (H12)
 
@@ -422,7 +446,7 @@ Pencarian lowongan live; tes level resmi; fitur sosial; pembayaran; panel admin;
 | RK-03 | Waktu ketat | Prioritas batch; alur teks dulu |
 | RK-10 | Dianggap chatbot biasa | Jejak Keputusan, memori, maskot, koreksi terverifikasi |
 | RK-NEW-01 | Gaya robot-heads kurang selaras dengan arah dewasa | Warna lewat props; pembungkus agar dapat diganti |
-| RK-NEW-02 | Efek scroll CSS tak jalan di Firefox | Fallback statis; efek hanya di landing |
+| RK-NEW-02 | Efek scroll atau observer tidak berjalan di browser tertentu | Konten landing tetap visible sebagai fallback; motion hanya enhancement dan hanya dipakai di landing |
 | RK-NEW-03 | Font tidak mencakup huruf Jepang | Pasangkan Noto Sans/Serif JP |
 | RK-NEW-04 | Biaya speech dan TTS melonjak | Kuota; cache "Dengar contoh"; pemantauan |
 

@@ -3,7 +3,7 @@
 **Sumber kebenaran:** `01_PRD.md`, `00_PROJECT_CONTEXT.md`, `00_TECH_STACK.md`, `00_CODEBASE.md`
 **Versi:** 1.1
 **Tanggal:** 27 Desember 2026
-**Implementation Status:** Specification and implementation snapshot synchronized through commit `98a739f`. FE modules are implemented and registered FE↔BE routes are verified; remaining gaps are documented explicitly instead of being hidden behind the old `Pending — Stub BE` baseline.
+**Implementation Status:** Specification and implementation snapshot synchronized through commit `7cac753`. FE modules are implemented and registered FE↔BE routes are verified; remaining gaps are documented explicitly instead of being hidden behind the old `Pending — Stub BE` baseline.
 
 > Dokumen ini adalah **peta kerja untuk AI agent**. Dari sini agent meneruskan penulisan SRS, membagi pekerjaan antara agent FE dan agent BE, dan melacak penyambungan (wiring) keduanya.
 

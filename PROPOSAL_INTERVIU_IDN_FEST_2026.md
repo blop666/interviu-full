@@ -4,10 +4,10 @@
 > **Tema:** *Young Innovators, Global Explorers*  
 > **Fokus subtema:** Language  
 > **Status:** Draf bahan proposal Final Submission  
-> **Versi:** 2.3 — 27 Desember 2026
-> **Pembaruan terakhir:** sinkronisasi dokumentasi setelah commit `98a739f` —
-> status SRS/Run Book diperbarui, landing motion, feedback proses CV, dan perapian
-> status analisis di Ruang Wawancara dicatat.
+> **Versi:** 2.4 — 27 Desember 2026
+> **Pembaruan terakhir:** sinkronisasi dokumentasi setelah commit `7cac753` —
+> motion seluruh section landing, fallback visible, requirement PRD, feedback proses
+> CV, dan perapian status analisis di Ruang Wawancara dicatat.
 
 ---
 
@@ -530,12 +530,15 @@ lebih tenang agar pengguna dapat berkonsentrasi pada latihan dan refleksi.
 Pengalaman dirancang mobile-first karena persona utama menggunakan ponsel, tetapi
 tetap mendukung desktop untuk pengguna yang ingin membaca CV dan laporan lebih luas.
 
-Landing page menggunakan motion ringan berbasis CSS dan `IntersectionObserver`:
-hero muncul dengan efek rise, kartu section masuk bertahap, gambar memakai frame
-reveal dan zoom, kartu tertentu memakai scatter/pop, serta elemen hero memiliki float
-halus. Implementasi ini mengikuti pola motion dari referensi landing InterviU tanpa
-memasang GSAP, Lenis, atau loop scroll kontinu. Pengguna dengan
-`prefers-reduced-motion` menerima tampilan tanpa animasi.
+Landing page menggunakan motion berbasis CSS dan `IntersectionObserver` untuk
+seluruh marker landing: navbar, hero, collage, kartu latihan, journey, proof,
+agent, bahasa, pertanyaan, panel batas pemakaian, dan CTA. Variasinya meliputi
+rise, stagger, scatter, frame reveal, image zoom, contact lift, dan float halus.
+Elemen tetap terlihat sebagai default; `.is-in` hanya menambahkan animasi masuk.
+Dengan begitu motion menjadi progressive enhancement dan tidak membuat landing
+kosong jika observer terlambat atau tidak tersedia. Implementasi ini tidak memakai
+GSAP, Lenis, atau loop scroll kontinu. Pengguna dengan `prefers-reduced-motion`
+menerima tampilan tanpa animasi.
 
 ## 9.2 Privasi
 
@@ -599,8 +602,8 @@ Dokumentasi proyek mencatat quality gate berikut:
 | Batch 3 — suara dan maskot sisi backend | Gate 23/23, `EXEC-010` |
 | Batch 4 — retensi dan polesan sisi backend | Gate 26/26, `EXEC-011` |
 | Merge FE + BE | Typecheck/lint/test/build tercatat hijau, `EXEC-015` |
-| Test proyek terbaru | 35 berkas test, 291/291 lulus, commit `98a739f` |
-| Typecheck dan lint terbaru | Lulus tanpa error pada commit `98a739f` |
+| Test proyek terbaru | 35 berkas test, 291/291 lulus, commit `7cac753` |
+| Typecheck dan lint terbaru | Lulus tanpa error pada commit `7cac753` |
 | Speech smoke terbaru | 6/6 langkah lulus pada validasi sebelumnya; jalankan ulang sebelum submission |
 
 Angka tersebut adalah bukti dari log proyek pada saat dicatat. Proposal final perlu
@@ -979,5 +982,5 @@ dengan fitur yang benar-benar dapat diperiksa melalui repository, website, atau 
 - Screenshot final dari build yang sama dengan live URL.
 - Hasil browser matrix, Lighthouse/screen reader bila dijalankan, commit submission,
   tanggal verifikasi, dan URL video pitching.
-- Hasil verifikasi deployment setelah commit `98a739f` dan screenshot feedback loading
+- Hasil verifikasi deployment setelah commit `7cac753` dan screenshot feedback loading
   CV serta analisis Visi.

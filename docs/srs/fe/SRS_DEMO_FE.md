@@ -1,6 +1,6 @@
 # SRS DEMO — Frontend
 **Modul:** Demo dan Juri (`DEMO`) · **Feature PRD:** F-DEMO-01—04 · **Versi:** 1.0
-**Implementation Status:** Implemented in the current FE+BE monorepo snapshot (commit `98a739f`)
+**Implementation Status:** Implemented in the current FE+BE monorepo snapshot (commit `7cac753`)
 **SRS BE terkait:** `docs/srs/be/SRS_DEMO_BE.md`
 
 **Last verified:** 27 December 2026 · typecheck, lint, and 35 test files / 291 tests passed.

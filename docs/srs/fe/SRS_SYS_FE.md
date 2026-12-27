@@ -1,6 +1,6 @@
 # SRS SYS — Frontend
 **Modul:** Sistem (`SYS`) · **Feature PRD:** F-SYS-01—04 · **Versi:** 1.0
-**Implementation Status:** Partial — implemented in the current FE+BE monorepo snapshot (commit `98a739f`)
+**Implementation Status:** Partial — implemented in the current FE+BE monorepo snapshot (commit `7cac753`)
 **SRS BE terkait:** `N/A` (memakai kode galat standar dari `00_CODEBASE.md` §4)
 **Last verified:** 27 December 2026 · typecheck, lint, and 35 test files / 291 tests passed.
 **Sumber kebenaran:** `01_PRD.md` §3.14, `00_CODEBASE.md` §4 & §8, `UNIVERSAL_DESIGN_PLAYBOOK.md` §6
@@ -154,4 +154,4 @@ membutuhkan waktu tunggu (contohnya `/career` dan `/room`).
 - `AC-SYS-FE-005`: Saat `navigator.onLine` kembali `true`, `OfflineBanner` otomatis menghilang dan status maskot kembali normal.
  - [ ] Uji skenario 401 saat sedang mengetik di `/room/[sessionId]` (verifikasi draf tetap utuh setelah login ulang lewat `SessionExpiredModal`).
  - [x] Halaman `/route-yang-tidak-ada` menampilkan `not-found.tsx` berbahasa Indonesia dengan CTA ke `/home`.
- - [x] `npm run typecheck`, `npm run lint`, dan `npm run test` lulus pada snapshot `98a739f`.
+ - [x] `npm run typecheck`, `npm run lint`, dan `npm run test` lulus pada snapshot `7cac753`.

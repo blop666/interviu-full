@@ -5,7 +5,7 @@ lulusan baru Indonesia — Web Design & Development Competition, IDN Internation
 Festival 2026.
 
 **Status build:** current production candidate, synchronized through commit
-`98a739f` (27 December 2026). Landing motion, CV-processing feedback, and the
+`7cac753` (27 December 2026). Landing motion, CV-processing feedback, and the
 interview analysis layout are included in this snapshot.
 
 Latihan berbasis suara: peserta menjawab 6 giliran, lalu membaca laporan berisi skor
@@ -44,8 +44,9 @@ docs/                # PRD, SRS FE/BE, run book, execution log
 
 ## Fitur yang sudah diperbarui
 
-- Landing page native Next.js dengan scroll reveal ringan berbasis CSS dan
-  `IntersectionObserver`, termasuk dukungan `prefers-reduced-motion`.
+- Landing page native Next.js dengan motion untuk navbar, hero, collage, kartu,
+  gambar, section, dan CTA. Scroll reveal memakai CSS dan `IntersectionObserver`,
+  dengan konten visible sebagai fallback serta dukungan `prefers-reduced-motion`.
 - Halaman Arah Karier menampilkan status proses CV yang eksplisit (spinner, progress
   bar, status aksesibel, dan state `thinking` pada Visi) saat profil sedang disusun.
 - Fakta CV pada kartu saran tampil sebagai teks biasa, bukan pill background yang dapat

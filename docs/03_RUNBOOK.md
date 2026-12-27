@@ -24,8 +24,8 @@
 
 | Area | Status | Bukti |
 |---|---|---|
-| Monorepo FE+BE | **LULUS** | satu aplikasi Next.js, commit `98a739f` |
-| Landing | **Terimplementasi** | motion native CSS + `IntersectionObserver`, reduced motion |
+| Monorepo FE+BE | **LULUS** | satu aplikasi Next.js, commit `7cac753` |
+| Landing | **Terimplementasi** | motion native CSS untuk seluruh marker landing; `IntersectionObserver` per section; visible fallback; reduced motion |
 | Arah Karier | **Terimplementasi** | loading CV eksplisit, persistensi saran, status aksesibel |
 | Ruang Wawancara | **Terimplementasi** | subtitle pertanyaan dan status analisis tanpa overlap |
 | Quality checks | **LULUS** | typecheck, lint, 35 file test / 291 test |

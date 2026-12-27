@@ -6,7 +6,7 @@ inclusion: auto
 
 **Versi:** 1.1
 **Tanggal:** 27 Desember 2026
-**Status:** Current implementation snapshot — FE+BE monorepo synchronized through commit `98a739f`; remaining gaps are tracked explicitly in the SRS and proposal.
+**Status:** Current implementation snapshot — FE+BE monorepo synchronized through commit `7cac753`; remaining gaps are tracked explicitly in the SRS and proposal.
 **Sumber masukan:** `01-product-and-scope-updated.md` (v1.0, 22 Okt 2026), `DESIGNER_GUIDE.md` (belum dibaca saat dokumen ini ditulis), hasil riset referensi desain, maskot, dan speech.
 
 > Tanda `[ISI]` berarti keputusan belum final atau belum diverifikasi. Agent tidak boleh mengarang nilainya; tanyakan ke ketua tim atau catat sebagai asumsi di EXECUTION_LOG.
@@ -14,7 +14,7 @@ inclusion: auto
 
 > **Catatan sinkronisasi:** Bagian awal dokumen ini adalah konteks produk yang
 > historis. Untuk status implementasi terbaru, gunakan `docs/03_RUNBOOK.md`,
-> `docs/00_SRS_INDEX.md`, dan entri `FE-EXEC-060`.
+> `docs/00_SRS_INDEX.md`, dan entri `FE-EXEC-062`.
 
 ---
 

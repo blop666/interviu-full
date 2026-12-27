@@ -9,6 +9,37 @@ Berkas ini mencatat setiap pekerjaan spesifikasi (SRS) dan implementasi FE/BE se
 
 ---
 
+## [FE-EXEC-062] Perluasan Motion Landing dan Sinkronisasi PRD
+**Tanggal:** 2026-12-27
+**Agen:** FE / Documentation
+**Status:** Implemented; documentation-only update
+**Module:** LAND, Cross-module documentation
+
+### Ringkasan
+- Menyelaraskan proposal, README, Run Book, project context, SRS index, handover,
+  dan orientasi agent dengan commit `7cac753`.
+- Memperbarui `docs/01_PRD.md` ke versi 1.1 dan menambahkan feature map `LAND`:
+  hero/CTA, scroll reveal per section, variasi motion, serta visible fallback dan
+  `prefers-reduced-motion` sebagai requirement aksesibilitas.
+- Mendokumentasikan bahwa marker motion mencakup navbar, hero, collage, kartu,
+  gambar, journey, proof, agent, bahasa, pertanyaan, panel batas, dan CTA.
+- Menjelaskan batas implementasi: CSS native dan `IntersectionObserver` satu kali;
+  tidak ada GSAP, Lenis, atau loop scroll kontinu; konten tetap visible sebagai
+  progressive enhancement.
+
+### Verification
+- `git diff --check` — pass
+- Kode aplikasi tidak diubah; snapshot kode `7cac753` sebelumnya telah lulus
+  typecheck, lint, dan 35 test files / 291 tests.
+
+### Known Issues / Next Step
+1. Verifikasi visual landing pada browser submission dan screenshot final masih
+   perlu dijalankan.
+2. Live URL, Lighthouse, browser matrix, dan speech smoke tetap merupakan gate
+   submission, bukan klaim selesai dari dokumentasi ini.
+
+---
+
 ## [FE-EXEC-061] Sinkronisasi Proposal, Run Book, dan Status SRS dengan Build Terbaru
 **Tanggal:** 2026-12-27
 **Agen:** FE / Documentation

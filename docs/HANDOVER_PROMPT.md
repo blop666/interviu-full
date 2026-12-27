@@ -14,13 +14,14 @@ Kamu mewarisi sebuah proyek lomba bernama **InterviU** (IDN International Festiv
 
 ### Snapshot terbaru (27 Desember 2026)
 
-- Branch `main` tersinkron dengan `origin/main` pada commit `98a739f`.
+- Branch `main` tersinkron dengan `origin/main` pada commit `7cac753`.
 - FE+BE sudah menjadi satu aplikasi Next.js monorepo; jangan gunakan catatan lama
   di bawah yang menyebut `app/api/**` kosong atau seluruh rute masih `Pending`.
 - Validasi terakhir: typecheck pass, lint pass, dan 35 test files / 291 tests pass.
-- Perubahan UX terbaru: landing motion native dengan reduced-motion, feedback loading
-  CV yang aksesibel di `/career`, fakta CV tanpa pill background, serta status analisis
-  Visi yang dipusatkan di kartu pertanyaan agar tidak overlap.
+- Perubahan UX terbaru: motion seluruh section landing dengan visible fallback dan
+  reduced-motion, feedback loading CV yang aksesibel di `/career`, fakta CV tanpa pill
+  background, serta status analisis Visi yang dipusatkan di kartu pertanyaan agar tidak
+  overlap.
 - Export PDF server-side, live URL, browser matrix, Lighthouse, dan verifikasi
   deployment masih merupakan pekerjaan submission, bukan fitur yang boleh diklaim
   selesai.

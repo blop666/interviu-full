@@ -33,12 +33,12 @@ ke user — jangan menebak.
 | 4 — Retensi & polesan (HOME, SET, CAR) | **LULUS** (bagian BE) | gate 26/26 (`EXEC-011`) |
 | Merge FE+BE jadi monorepo | **LULUS** | typecheck/lint/test/build hijau (`EXEC-015`) |
 
-| Snapshot UX terbaru | **LULUS** | commit `98a739f`: landing motion, feedback loading CV, dan status analisis Room tanpa overlap |
+| Snapshot UX terbaru | **LULUS** | commit `7cac753`: motion seluruh section landing, feedback loading CV, dan status analisis Room tanpa overlap |
 
 Commit historis: Batch 1 = `cffec6b`, Batch 2 = `3d918bd`, Batch 3 = `8edb678`,
 Batch 4 = `c10619c`, merge monorepo di `feat/monorepo-merge`.
 
-Snapshot kerja terbaru: `98a739f` (`main` = `origin/main`). Validasi terakhir:
+Snapshot kerja terbaru: `7cac753` (`main` = `origin/main`). Validasi terakhir:
 typecheck pass, lint pass, 35 test files / 291 tests pass. Dokumentasi status
 terbaru ada di `docs/03_RUNBOOK.md`, `docs/00_SRS_INDEX.md`, dan
 `docs/EXECUTION_LOG_FE.md`.

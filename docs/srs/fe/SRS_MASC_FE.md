@@ -1,6 +1,6 @@
 # SRS MASC — Frontend
 **Modul:** Maskot (`MASC`) · **Feature PRD:** F-MASC-01—07 · **Versi:** 1.0
-**Implementation Status:** Implemented in the current FE+BE monorepo snapshot (commit `98a739f`)
+**Implementation Status:** Implemented in the current FE+BE monorepo snapshot (commit `7cac753`)
 **SRS BE terkait:** `N/A` (isyarat `delivery.tone` didefinisikan di `docs/srs/be/SRS_INT_BE.md`)
 
 **Last verified:** 27 December 2026 · typecheck, lint, and 35 test files / 291 tests passed.
