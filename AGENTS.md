@@ -23,7 +23,7 @@ Supabase, satu pintu LLM, skor dihitung di kode.
 Aturan `AI_RULES.md` §1 tetap berlaku: kalau ada yang tidak terbaca, laporkan
 ke user — jangan menebak.
 
-## Status saat ini (24 Des 2026)
+## Status saat ini (27 Des 2026)
 
 | Batch | Status | Bukti |
 |---|---|---|
@@ -33,8 +33,15 @@ ke user — jangan menebak.
 | 4 — Retensi & polesan (HOME, SET, CAR) | **LULUS** (bagian BE) | gate 26/26 (`EXEC-011`) |
 | Merge FE+BE jadi monorepo | **LULUS** | typecheck/lint/test/build hijau (`EXEC-015`) |
 
-Commit lokal: Batch 1 = `cffec6b`, Batch 2 = `3d918bd`, Batch 3 = `8edb678`,
+| Snapshot UX terbaru | **LULUS** | commit `98a739f`: landing motion, feedback loading CV, dan status analisis Room tanpa overlap |
+
+Commit historis: Batch 1 = `cffec6b`, Batch 2 = `3d918bd`, Batch 3 = `8edb678`,
 Batch 4 = `c10619c`, merge monorepo di `feat/monorepo-merge`.
+
+Snapshot kerja terbaru: `98a739f` (`main` = `origin/main`). Validasi terakhir:
+typecheck pass, lint pass, 35 test files / 291 tests pass. Dokumentasi status
+terbaru ada di `docs/03_RUNBOOK.md`, `docs/00_SRS_INDEX.md`, dan
+`docs/EXECUTION_LOG_FE.md`.
 
 **Monorepo (K-MONO-01):** FE dan BE satu repo dan satu aplikasi Next.js di
 root. `types/` = satu sumber kebenaran DTO; FE adapting ke kontrak BE, bukan

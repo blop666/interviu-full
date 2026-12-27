@@ -1,7 +1,9 @@
 # SRS JOB — Frontend
 **Modul:** Lowongan (`JOB`) · **Feature PRD:** F-JOB-01—05 · **Versi:** 1.0
-**Implementation Status:** Pending — Stub BE
+**Implementation Status:** Implemented in the current FE+BE monorepo snapshot (commit `98a739f`)
 **SRS BE terkait:** `docs/srs/be/SRS_JOB_BE.md`
+
+**Last verified:** 27 December 2026 · typecheck, lint, and 35 test files / 291 tests passed.
 **Sumber kebenaran:** `01_PRD.md` §3.4, `00_CODEBASE.md` §7–8, `UNIVERSAL_DESIGN_PLAYBOOK.md` §6
 
 ---
@@ -39,7 +41,7 @@ Pengguna di /setup (setelah atau paralel dengan unggah CV)
 
 ## 3. Functional Requirements
 
-### FR-JOB-FE-001: Input Lowongan (Tempel Teks atau Link) (Status: Pending — Stub BE)
+### FR-JOB-FE-001: Input Lowongan (Tempel Teks atau Link) (Status: Implemented)
 - **Feature:** F-JOB-01, F-JOB-02
 - **Memakai API:** `API-JOB-001` (`POST /api/job-postings`)
 - **Komponen UI Library:** `Card`, `Tabs`, `TextField`, `TextArea`, `Input`, `Label`, `FieldError`, `Button`, `Alert`, `Spinner`, `Link`.
@@ -54,7 +56,7 @@ Pengguna di /setup (setelah atau paralel dengan unggah CV)
 - **Aksesibilitas:** Counter karakter `0 / 30.000` (`tabular-nums`); label jelas untuk input URL; `aria-live="polite"` saat analisis selesai.
 - **Acceptance:** `AC-JOB-FE-001` — Gagal fetch URL (`422`) otomatis mengarahkan pengguna ke tab tempel teks tanpa kehilangan state CV.
 
-### FR-JOB-FE-002: Tampilan Hasil Analisis & Saran Bahasa di Pahami (Status: Pending — Stub BE)
+### FR-JOB-FE-002: Tampilan Hasil Analisis & Saran Bahasa di Pahami (Status: Implemented)
 - **Feature:** F-JOB-04, F-JOB-05
 - **Memakai API:** `API-JOB-002` (`GET /api/job-postings/[jobId]`)
 - **Komponen UI Library:** `Card`, `Badge`, `Chip`, `Skeleton`, `Alert`.
@@ -95,17 +97,17 @@ hooks/use-job-posting.ts  # useAnalyzeJob, useJobPosting
 
 ---
 
-## 7. Fixture Stub (bila BE belum `Done`)
-`hooks/use-job-posting.ts` menyediakan fixture `JobPostingDTO` (`roleTitle: "Frontend Engineering Intern"`, `suggestedTargetLang: "en-US"`) sesuai `types/job.ts`.
+## 7. Verification Notes
+`hooks/use-job-posting.ts` menyediakan data uji kompatibel `JobPostingDTO` (`roleTitle: "Frontend Engineering Intern"`, `suggestedTargetLang: "en-US"`) sesuai `types/job.ts`.
 
 ---
 
-## 8. Edge Cases, Checklist & Open Issues (`[ISI]`)
+## 8. Edge Cases, Checklist & Open Issues
 - **Edge Cases:** URL sangat panjang (dipotong rapi dengan `break-all` di kartu ringkasan), lowongan berbahasa Indonesia (`detectedLanguage: "id"` → tidak memaksa bahasa target tertentu).
 - **Checklist Implementasi:**
   - [ ] Tautan ke `/career` tidak membungkus `<button>` di dalam `<Link>`.
   - [ ] Layout tab dan tombol aksi bebas overlap di layar 360px.
-- **`[ISI]` TS-05 & TS-06:** Menunggu konfirmasi final HeroUI v3 & `iconoir-react`.
+- HeroUI v3 dan `iconoir-react` sudah dipakai pada implementasi saat ini.
 
 ---
 

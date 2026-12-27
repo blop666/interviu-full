@@ -1,7 +1,9 @@
 # SRS PROF — Frontend
 **Modul:** Profil dan Memori (`PROF`) · **Feature PRD:** F-PROF-01—06 · **Versi:** 1.0
-**Implementation Status:** Pending — Stub BE
+**Implementation Status:** Implemented in the current FE+BE monorepo snapshot (commit `98a739f`)
 **SRS BE terkait:** `docs/srs/be/SRS_PROF_BE.md`
+
+**Last verified:** 27 December 2026 · typecheck, lint, and 35 test files / 291 tests passed.
 **Sumber kebenaran:** `01_PRD.md` §3.3, `00_CODEBASE.md` §7–8, `UNIVERSAL_DESIGN_PLAYBOOK.md` §6 & §7.9
 
 ---
@@ -41,7 +43,7 @@ Dari /setup setelah CV terunggah
 
 ## 3. Functional Requirements
 
-### FR-PROF-FE-001: Tampilan & Edit Profil Hasil Ekstraksi (Status: Pending — Stub BE)
+### FR-PROF-FE-001: Tampilan & Edit Profil Hasil Ekstraksi (Status: Implemented)
 - **Feature:** F-PROF-01, F-PROF-02
 - **Memakai API:** `API-PROF-001` (`POST /api/profile/extract`), `API-PROF-002` (`GET /api/profile`), `API-PROF-003` (`PATCH /api/profile`)
 - **Komponen UI Library:** `Card`, `Form`, `TextField`, `TextArea`, `Label`, `Input`, `TagGroup`, `Chip`, `Button`, `Skeleton`, `Alert`, `Badge`.
@@ -56,7 +58,7 @@ Dari /setup setelah CV terunggah
 - **Aksesibilitas:** Setiap field memiliki `Label` dan `FieldError`; tombol hapus tag skill memiliki `aria-label="Hapus keahlian <nama>"` (bukan nested `<button>`).
 - **Acceptance:** `AC-PROF-FE-001` — Pengguna dapat menambah/menghapus skill, mengedit pengalaman, dan menyimpan konfirmasi tanpa double-submit.
 
-### FR-PROF-FE-002: Manajemen Catatan Bahasa Pribadi (Status: Pending — Stub BE)
+### FR-PROF-FE-002: Manajemen Catatan Bahasa Pribadi (Status: Implemented)
 - **Feature:** F-PROF-03, F-PROF-05
 - **Memakai API:** `API-PROF-004` (`GET /api/language-notes`), `API-PROF-005` (`PATCH` & `DELETE /api/language-notes/[noteId]`)
 - **Komponen UI Library:** `Card`, `Tabs` (filter `Semua`, `Inggris`, `Jerman`, `Jepang`), `Switch`, `Button`, `Modal` (edit catatan), `AlertDialog` (konfirmasi hapus), `Badge`, `Skeleton`.
@@ -104,18 +106,20 @@ hooks/use-language-notes.ts   # useLanguageNotes, useUpdateLanguageNote, useDele
 
 ---
 
-## 7. Fixture Stub (bila BE belum `Done`)
-`hooks/use-profile.ts` dan `hooks/use-language-notes.ts` menyediakan fixture `ProfileDTO` dan `LanguageNoteDTO[]` sesuai `types/profile.ts` saat `Pending — Stub BE`.
+## 7. Verification Notes
+`hooks/use-profile.ts` dan `hooks/use-language-notes.ts` memakai `ProfileDTO` dan
+`LanguageNoteDTO[]` dari kontrak live `types/profile.ts`; data uji hanya digunakan
+untuk test dan fallback yang terdokumentasi.
 
 ---
 
-## 8. Edge Cases, Checklist & Open Issues (`[ISI]`)
+## 8. Edge Cases, Checklist & Open Issues
 - **Edge Cases:** CV tanpa pengalaman kerja (pelajar SMK) menghasilkan `experiences: []` yang tampil rapi dengan tombol `"+ Tambah Pengalaman/Proyek"`.
 - **Checklist Implementasi:**
   - [ ] Uji responsif `SkillsTagEditor` dan `LanguageNotesManager` di 360px & 1280px.
   - [ ] Pastikan `Switch` dan tombol hapus catatan menjadi sibling (bukan nested interactive).
   - [ ] Seluruh ikon memakai `iconoir-react`.
-- **`[ISI]` TS-05 & TS-06:** Menunggu konfirmasi final HeroUI v3 & `iconoir-react`.
+- HeroUI v3 dan `iconoir-react` sudah dipakai pada implementasi saat ini.
 
 ---
 

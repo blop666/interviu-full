@@ -1,8 +1,8 @@
 # InterviU — FE/BE Codebase Standard
 
-**Versi:** 1.0
-**Tanggal:** 11 Desember 2026
-**Status:** Wajib untuk seluruh modul SRS. Struktur bersifat `USULAN` sampai repo di-scaffold.
+**Versi:** 1.1
+**Tanggal:** 27 Desember 2026
+**Status:** Wajib untuk seluruh modul SRS. Struktur monorepo sudah terimplementasi; status fitur terbaru ada di `docs/00_SRS_INDEX.md`.
 **Rujukan:** `00_PROJECT_CONTEXT.md`, `01_PRD.md`, `00_TECH_STACK.md`
 
 ---
@@ -93,7 +93,7 @@ scripts/
   llm-smoke.ts
 ```
 
-Aturan: `page.tsx` hanya mengatur komposisi dan layout; logika domain di `lib/`; query dan mutation di `hooks/`; komponen tidak mengakses DB, secret, atau nama vendor. `robot-heads` hanya diimpor dari `components/mascot/Mascot.tsx`, `visi-react` hanya dari `components/mascot/VisiMascot.tsx`, `thinking-orbs` hanya dari `components/ui/thinking-orbs.tsx`.
+Aturan: `page.tsx` hanya mengatur komposisi dan layout; logika domain di `lib/`; query dan mutation di `hooks/`; komponen tidak mengakses DB, secret, atau nama vendor. `robot-heads` hanya diimpor dari `components/mascot/Mascot.tsx`, `visi-react` hanya dari `components/mascot/VisiMascot.tsx`, `thinking-orbs` hanya dari `components/ui/thinking-orbs.tsx`. Landing motion berada di `components/landing/LandingMotion.tsx` dan memakai CSS plus `IntersectionObserver`, bukan dependency animasi eksternal.
 
 ---
 

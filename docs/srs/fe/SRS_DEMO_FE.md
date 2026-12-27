@@ -1,7 +1,9 @@
 # SRS DEMO — Frontend
 **Modul:** Demo dan Juri (`DEMO`) · **Feature PRD:** F-DEMO-01—04 · **Versi:** 1.0
-**Implementation Status:** Pending — Stub BE
+**Implementation Status:** Implemented in the current FE+BE monorepo snapshot (commit `98a739f`)
 **SRS BE terkait:** `docs/srs/be/SRS_DEMO_BE.md`
+
+**Last verified:** 27 December 2026 · typecheck, lint, and 35 test files / 291 tests passed.
 **Sumber kebenaran:** `01_PRD.md` §3.15, `00_CODEBASE.md` §7–8, `UNIVERSAL_DESIGN_PLAYBOOK.md` §6
 
 ---
@@ -40,7 +42,7 @@ Pengunjung / Juri membuka /contoh (tanpa login)
 
 ## 3. Functional Requirements
 
-### FR-DEMO-FE-001: Halaman Sesi Contoh Interaktif Statis (`/contoh`) (Status: Pending — Stub BE)
+### FR-DEMO-FE-001: Halaman Sesi Contoh Interaktif Statis (`/contoh`) (Status: Implemented)
 - **Feature:** F-DEMO-01
 - **Memakai API:** `API-DEMO-001` (`GET /api/demo/sample`) atau Server Component langsung membaca `lib/demo/sample-sessions.ts`
 - **Komponen UI Library:** `Tabs`, `Card`, `Badge`, `Chip`, `Alert`, `Button`, `Link`, plus `direction-aware-tabs`.
@@ -54,7 +56,7 @@ Pengunjung / Juri membuka /contoh (tanpa login)
 - **Aksesibilitas:** Teks Jepang (`ja-JP`) memakai `Noto Sans JP`; status prosody `not_available` untuk `de-DE` & `ja-JP` ditampilkan jujur.
 - **Acceptance:** `AC-DEMO-FE-001` — Halaman `/contoh` dapat dibuka tanpa login dalam < 1 detik dan menampilkan contoh 3 bahasa.
 
-### FR-DEMO-FE-002: Penanda Mode Demo & Tombol Reset Sandbox (Status: Pending — Stub BE)
+### FR-DEMO-FE-002: Penanda Mode Demo & Tombol Reset Sandbox (Status: Implemented)
 - **Feature:** F-DEMO-02, F-DEMO-03, F-DEMO-04
 - **Memakai API:** `API-DEMO-002` (`POST /api/demo/reset`)
 - **Komponen UI Library:** `Alert` / `Surface` banner tipis, `Badge`, `Button`, `AlertDialog` (konfirmasi reset).
@@ -86,18 +88,18 @@ hooks/use-demo.ts          # useSampleSession, useResetDemo
 
 ---
 
-## 6. Fixture Stub (bila BE belum `Done`)
+## 6. Verification Notes
 Halaman `/contoh` dapat merender langsung dari `lib/demo/sample-sessions.ts` tanpa bergantung pada DB atau LLM.
 
 ---
 
-## 7. Edge Cases, Checklist & Open Issues (`[ISI]`)
+## 7. Edge Cases, Checklist & Open Issues
 - **Edge Cases:** Pengunjung membuka `/contoh?lang=ja-JP` langsung memuat tab Jepang; banner demo tidak menumpuk dengan header mobile 360px.
 - **Checklist Implementasi:**
   - [ ] Teks contoh Jepang di `/contoh` memakai `Noto Sans JP`.
   - [ ] `DemoJudgeBanner` responsif di 360px & 1280px tanpa button overlap.
   - [ ] Seluruh ikon berasal dari `iconoir-react`.
-- **`[ISI]` TS-05 & TS-06:** Menunggu konfirmasi final HeroUI v3 & `iconoir-react`.
+- HeroUI v3 dan `iconoir-react` sudah dipakai pada implementasi saat ini.
 
 ---
 

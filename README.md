@@ -4,6 +4,10 @@ Web app latihan wawancara kerja berbahasa Inggris/Jerman/Jepang untuk siswa SMK 
 lulusan baru Indonesia — Web Design & Development Competition, IDN International
 Festival 2026.
 
+**Status build:** current production candidate, synchronized through commit
+`98a739f` (27 December 2026). Landing motion, CV-processing feedback, and the
+interview analysis layout are included in this snapshot.
+
 Latihan berbasis suara: peserta menjawab 6 giliran, lalu membaca laporan berisi skor
 isi, skor bahasa, koreksi terverifikasi kutipan, dan langkah perbaikan.
 
@@ -34,9 +38,31 @@ lib/                 # domain, scoring, verification, providers, db, auth, api-c
 types/               # kontrak DTO - SATU sumber kebenaran FE & BE
 drizzle/             # 4 migrasi
 scripts/             # gate per batch, smoke LLM/voice, seed demo judge
-tests/               # 27 berkas test (vitest)
+tests/               # 35 berkas test (vitest)
 docs/                # PRD, SRS FE/BE, run book, execution log
 ```
+
+## Fitur yang sudah diperbarui
+
+- Landing page native Next.js dengan scroll reveal ringan berbasis CSS dan
+  `IntersectionObserver`, termasuk dukungan `prefers-reduced-motion`.
+- Halaman Arah Karier menampilkan status proses CV yang eksplisit (spinner, progress
+  bar, status aksesibel, dan state `thinking` pada Visi) saat profil sedang disusun.
+- Fakta CV pada kartu saran tampil sebagai teks biasa, bukan pill background yang dapat
+  membuat kalimat panjang terlihat seperti kartu tambahan.
+- Ruang Wawancara memusatkan status analisis di kartu pertanyaan dengan spinner kecil;
+  indikator duplikat di bawah maskot dihapus agar tidak overlap pada layar sempit.
+
+## Validasi terakhir
+
+```text
+npm run typecheck  pass
+npm run lint       pass
+npm run test       35 test files / 291 tests pass
+```
+
+Export PDF server-side belum aktif pada build ini. Template rapor HTML tetap menjadi
+referensi desain sampai renderer yang sesuai dipilih.
 
 `types/` adalah kontrak bersama: FE dan BE membaca tipe yang sama, sehingga
 mismatch DTO terdeteksi oleh `tsc`, bukan saat runtime.

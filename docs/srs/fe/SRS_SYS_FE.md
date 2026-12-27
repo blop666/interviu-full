@@ -1,7 +1,8 @@
 # SRS SYS — Frontend
 **Modul:** Sistem (`SYS`) · **Feature PRD:** F-SYS-01—04 · **Versi:** 1.0
-**Implementation Status:** Pending — Stub BE
+**Implementation Status:** Partial — implemented in the current FE+BE monorepo snapshot (commit `98a739f`)
 **SRS BE terkait:** `N/A` (memakai kode galat standar dari `00_CODEBASE.md` §4)
+**Last verified:** 27 December 2026 · typecheck, lint, and 35 test files / 291 tests passed.
 **Sumber kebenaran:** `01_PRD.md` §3.14, `00_CODEBASE.md` §4 & §8, `UNIVERSAL_DESIGN_PLAYBOOK.md` §6
 
 ---
@@ -45,7 +46,7 @@ lib/api-client.ts menerima error HTTP
 
 ## 3. Functional Requirements
 
-### FR-SYS-FE-001: Halaman 404, Error Boundary & Offline Banner (Status: Pending — Stub BE)
+### FR-SYS-FE-001: Halaman 404, Error Boundary & Offline Banner (Status: Implemented)
 - **Feature:** F-SYS-01
 - **Komponen UI Library:** `Card`, `Button`, `Alert`, `Link`.
 - **State UI (5 State Wajib):**
@@ -55,7 +56,7 @@ lib/api-client.ts menerima error HTTP
 - **Aksesibilitas:** `role="status"` & `aria-live="polite"` pada `OfflineBanner`; tombol retry dapat diakses keyboard.
 - **Acceptance:** `AC-SYS-FE-001` — Tidak ada stack trace, SQL, atau detail teknis yang bocor ke UI.
 
-### FR-SYS-FE-002: Modal Login Kedaluwarsa Tanpa Kehilangan Jawaban (Status: Pending — Stub BE)
+### FR-SYS-FE-002: Modal Login Kedaluwarsa Tanpa Kehilangan Jawaban (Status: Implemented)
 - **Feature:** F-SYS-02
 - **Memakai API:** `API-AUTH-002` (`POST /api/auth/login`)
 - **Komponen UI Library:** `Modal`, `Form`, `TextField`, `Input`, `Button`, `Alert`, `Spinner`.
@@ -64,13 +65,13 @@ lib/api-client.ts menerima error HTTP
   - Setelah login ulang sukses, `queryKeys.me` di-invalidate, modal tertutup, dan pengguna tetap berada di giliran wawancara yang sama dengan draf jawaban utuh.
 - **Acceptance:** `AC-SYS-FE-002` — Login ulang lewat modal mempertahankan teks jawaban yang sedang diketik di `AnswerComposer`.
 
-### FR-SYS-FE-003: Penanganan Kuota Habis → Sesi Contoh (Status: Pending — Stub BE)
+### FR-SYS-FE-003: Penanganan Kuota Habis → Sesi Contoh (Status: Implemented)
 - **Feature:** F-SYS-03
 - **Komponen UI Library:** `Modal`, `Alert`, `Button`, `Link`.
 - **State UI:** Ketika server mengembalikan `429 QUOTA_EXCEEDED`, tampilkan penjelasan batas harian (`3 sesi baru` / `40 pemanggilan AI` per hari, reset pukul **00:00 WIB**) serta tombol CTA utama **"Lihat Sesi Contoh"** (`/contoh`) agar pengguna tidak menemui jalan buntu.
 - **Acceptance:** `AC-SYS-FE-003` — Pengguna yang kehabisan kuota selalu mendapat jalan keluar langsung ke `/contoh`.
 
-### FR-SYS-FE-004: Status Asinkron yang Jujur (Status: Pending — Stub BE)
+### FR-SYS-FE-004: Status Asinkron yang Jujur (Status: Partial)
 - **Feature:** F-SYS-04
 - **Komponen UI Library:** `Spinner`, `Skeleton`, `Alert`.
 - **State UI:** Helper/komponen status asinkron menampilkan estimasi waktu jujur (`"Biasanya selesai dalam 5–15 detik"`) dan tombol `"Coba Lagi"` bila melewati batas tunggu.
@@ -104,17 +105,20 @@ hooks/use-online-status.ts
 
 ---
 
-## 6. Fixture Stub
-Dapat diuji dengan simulasi `Offline` di Chrome DevTools atau toggle mock `401`/`429` pada `lib/api-client.ts`.
+## 6. Verification Notes
+Komponen global dapat diuji dengan simulasi `Offline` di Chrome DevTools dan event
+`401`/`429` dari `lib/api-client.ts`. `AsyncStatusNotice` sebagai komponen generik
+belum dibuat; status proses saat ini diimplementasikan langsung oleh layar yang
+membutuhkan waktu tunggu (contohnya `/career` dan `/room`).
 
 ---
 
-## 7. Edge Cases, Checklist & Open Issues (`[ISI]`)
+## 7. Edge Cases, Checklist & Open Issues
 - **Edge Cases:** Beberapa request paralel mengembalikan `401` bersamaan (pastikan `SessionExpiredModal` hanya terbuka satu instance, tidak menumpuk).
 - **Checklist Implementasi:**
-  - [ ] `SessionExpiredModal` memiliki focus trap, dapat ditutup Escape, dan tombol aksi memakai `flex flex-wrap gap-2.5`.
+  - [x] `SessionExpiredModal` memiliki focus trap, dapat ditutup Escape, dan tombol aksi memakai `flex flex-wrap gap-2.5`.
   - [ ] Seluruh ikon berasal dari `iconoir-react`.
-- **`[ISI]` TS-05 & TS-06:** Menunggu konfirmasi final HeroUI v3 & `iconoir-react`.
+- Status async generik masih menjadi gap yang dapat dipertimbangkan untuk iterasi berikutnya.
 
 ---
 
@@ -148,6 +152,6 @@ Dapat diuji dengan simulasi `Offline` di Chrome DevTools atau toggle mock `401`/
 
 ## 10. Checklist Implementasi & Acceptance Criteria Lengkap
 - `AC-SYS-FE-005`: Saat `navigator.onLine` kembali `true`, `OfflineBanner` otomatis menghilang dan status maskot kembali normal.
-- [ ] Uji skenario 401 saat sedang mengetik di `/room/[sessionId]` (verifikasi draf tetap utuh setelah login ulang lewat `SessionExpiredModal`).
-- [ ] Uji halaman `/route-yang-tidak-ada` menampilkan `not-found.tsx` berbahasa Indonesia dengan CTA ke `/home`.
-- [ ] Uji `npx tsc --noEmit`, `npm run lint`, dan `npm run build` setelah implementasi modul `SYS`.
+ - [ ] Uji skenario 401 saat sedang mengetik di `/room/[sessionId]` (verifikasi draf tetap utuh setelah login ulang lewat `SessionExpiredModal`).
+ - [x] Halaman `/route-yang-tidak-ada` menampilkan `not-found.tsx` berbahasa Indonesia dengan CTA ke `/home`.
+ - [x] `npm run typecheck`, `npm run lint`, dan `npm run test` lulus pada snapshot `98a739f`.

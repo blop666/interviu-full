@@ -2,6 +2,8 @@
 **Modul:** Arah Karier (`CAR`) · **Feature PRD:** F-CAR-01—03 · **Versi:** 1.0
 **Implementation Status:** Implemented
 **SRS BE terkait:** `docs/srs/be/SRS_CAR_BE.md`
+
+**Last verified:** 27 December 2026 · typecheck, lint, and 35 test files / 291 tests passed.
 **Sumber kebenaran:** `01_PRD.md` §3.12, `00_CODEBASE.md` §7–8, `UNIVERSAL_DESIGN_PLAYBOOK.md` §6
 
 ---
@@ -31,7 +33,7 @@ Pengguna di /setup klik "Belum punya lowongan? Lihat Arah Karier" → /career
 
 | Elemen UI | Sumber & Nama Asli di `ui-libbrary/` | Catatan Adaptasi & Sanitasi |
 |---|---|---|
-| Kartu Saran Karier | `ui-libbrary/cult-ui/.../ui/shift-card.tsx` atau `ui-libbrary/heroui`: `Card` | Adaptasi kartu saran peran dengan badge bahasa target & chip fakta CV. |
+| Kartu Saran Karier | `ui-libbrary/cult-ui/.../ui/shift-card.tsx` atau `ui-libbrary/heroui`: `Card` | Adaptasi kartu saran peran dengan badge bahasa target dan fakta CV sebagai teks ringan. |
 | Empty State & Feedback | `ui-libbrary/spectrum-ui/.../blocks/demos-empty-states.tsx` & `ui-libbrary/heroui`: `Alert`, `Badge`, `Chip`, `Button`, `Skeleton`, `Spinner`, `Link` | Pastikan disclaimer bukan tes bakat tampil jelas menggunakan `Alert`. |
 | Ikon | `ui-libbrary/iconoir` (`iconoir-react`) | `Compass`, `Suitcase`, `CheckCircle`, `ArrowRight`, `WarningTriangle`. |
 
@@ -39,14 +41,14 @@ Pengguna di /setup klik "Belum punya lowongan? Lihat Arah Karier" → /career
 
 ## 3. Functional Requirements
 
-### FR-CAR-FE-001: Tampilan Saran Arah Karier & Disclaimer (Status: Pending — Stub BE)
+### FR-CAR-FE-001: Tampilan Saran Arah Karier & Disclaimer (Status: Implemented)
 - **Feature:** F-CAR-01, F-CAR-02
 - **Memakai API:** `API-CAR-001` (`GET`/`POST /api/career/suggestions`), `API-PROF-002` (`GET /api/profile`)
 - **Komponen UI Library:** `Card`, `Badge`, `Chip`, `Alert`, `Button`, `Skeleton`, `Link`.
-- **Implementasi saat ini:** `app/(app)/career/page.tsx` — saran **dimuat otomatis** begitu profil tersedia (sesuai alur UX §1), tombol utama berubah jadi "Susun Ulang Saran"; kartu saran menampilkan badge bahasa (`English · en-US`), badge "Paling cocok" pada saran pertama, blok "Contoh lowongan" (`sampleJobSummary`), dan chip `matchedFacts`.
+- **Implementasi saat ini:** `app/(app)/career/page.tsx` — saran **dimuat otomatis** begitu profil tersedia (sesuai alur UX §1), tombol utama berubah jadi "Susun Ulang Saran"; kartu saran menampilkan badge bahasa (`English · en-US`), badge "Paling cocok" pada saran pertama, blok "Contoh lowongan" (`sampleJobSummary`), dan `matchedFacts` sebagai teks tanpa pill background agar kalimat panjang tetap natural.
 - **State UI (5 State Wajib):**
   - *Empty (belum ada CV/profil):* Tampilkan pesan ramah `"Unggah CV Anda terlebih dahulu agar kami bisa memberi saran posisi yang relevan."` + CTA `"Unggah CV di Setup"` (`/setup`).
-  - *Loading:* `Skeleton` 3 kartu saran peran + pesan jujur `"Menyusun saran arah karier dari CV Anda..."`.
+  - *Loading:* kartu proses dengan spinner, ikon pulse, progress bar bergerak, `role="status"`, dan pesan jujur bahwa CV sedang dibaca, dirapikan, lalu disimpan.
   - *Error:* `Alert` ramah + tombol `"Coba Lagi"`.
   - *Disabled:* Tombol generate ulang disabled saat mutasi berjalan.
   - *Success:* Tampilkan banner disclaimer (`"Saran ini disusun dari isi CV Anda sebagai inspirasi latihan, bukan tes bakat resmi."`) + 2–3 kartu saran berisi `roleTitle`, `rationaleId`, chip `matchedFacts` dari CV, dan badge `suggestedTargetLang`.
@@ -94,17 +96,19 @@ hooks/use-career.ts         # useCareerSuggestions, useStartSessionFromCareer
 
 ---
 
-## 6. Fixture Stub (bila BE belum `Done`)
-`hooks/use-career.ts` menyediakan fixture `CareerSuggestionsDTO` (2–3 saran posisi magang/junior) sesuai `types/career.ts`.
+## 6. Verification Notes
+`hooks/use-career.ts` memanggil kontrak live melalui `lib/api-client.ts`; hasil saran
+disimpan di server dan dibaca kembali pada pemuatan halaman. Fixture lama hanya
+dipertahankan sebagai catatan kompatibilitas test, bukan jalur utama aplikasi.
 
 ---
 
-## 7. Edge Cases, Checklist & Open Issues (`[ISI]`)
+## 7. Edge Cases, Checklist & Open Issues
 - **Edge Cases:** CV dengan fakta minimal tetap menghasilkan 2 saran umum yang jujur tanpa mengarang pengalaman; teks `rationaleId` panjang tidak memotong tombol aksi di bagian bawah kartu.
 - **Checklist Implementasi:**
   - [ ] Kartu saran memakai `flex flex-col justify-between` agar tombol aksi sejajar rapi dan tidak overlap di 360px.
   - [ ] Seluruh ikon berasal dari `iconoir-react`.
-- **`[ISI]` TS-05 & TS-06:** Menunggu konfirmasi final HeroUI v3 & `iconoir-react`.
+- HeroUI v3 dan `iconoir-react` sudah dipakai pada implementasi saat ini.
 
 ---
 

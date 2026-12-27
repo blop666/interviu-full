@@ -1,7 +1,9 @@
 # SRS INT — Frontend
 **Modul:** Ruang Wawancara (`INT`) · **Feature PRD:** F-INT-01—09 · **Versi:** 1.0
-**Implementation Status:** Pending — Stub BE
+**Implementation Status:** Implemented in the current FE+BE monorepo snapshot (commit `98a739f`)
 **SRS BE terkait:** `docs/srs/be/SRS_INT_BE.md`
+
+**Last verified:** 27 December 2026 · typecheck, lint, and 35 test files / 291 tests passed.
 **Sumber kebenaran:** `01_PRD.md` §3.6, `00_CODEBASE.md` §7–8, `UNIVERSAL_DESIGN_PLAYBOOK.md` §4.4, §5.2, §7.3
 
 ---
@@ -47,7 +49,7 @@ Masuk /room/[sessionId]
 
 ## 3. Functional Requirements
 
-### FR-INT-FE-001: Shell Ruang Wawancara & Progres 6 Giliran (Status: Pending — Stub BE)
+### FR-INT-FE-001: Shell Ruang Wawancara & Progres 6 Giliran (Status: Implemented)
 - **Feature:** F-INT-01, F-INT-02, F-INT-05, F-INT-08
 - **Memakai API:** `API-INT-001` (`POST /start`), `API-INT-002` (`GET /state`)
 - **Komponen UI Library:** `Card`, `ProgressBar` (giliran `X dari 6` dengan `tabular-nums`), `Badge` (Mode Simulasi/Latihan + bahasa target), `Disclosure` (Jejak Keputusan), `Button`, `Skeleton`, `Alert`, `speech-bubble`.
@@ -61,7 +63,7 @@ Masuk /room/[sessionId]
 - **Aksesibilitas:** `aria-live="polite"` saat pertanyaan baru muncul; kontras tenang dan fokus (`UNIVERSAL_DESIGN_PLAYBOOK.md` §4.4).
 - **Acceptance:** `AC-INT-FE-001` — Membuka URL `/room/[sessionId]` dari perangkat lain memulihkan giliran terakhir dengan tepat.
 
-### FR-INT-FE-002: Mode Panggilan Langsung (Mic Permanen, Auto-Submit) & Jalur Cadangan Teks (Status: Pending — Stub BE)
+### FR-INT-FE-002: Mode Panggilan Langsung (Mic Permanen, Auto-Submit) & Jalur Cadangan Teks (Status: Implemented)
 - **Feature:** F-INT-04
 - **Memakai API:** `API-INT-003` (`POST /turns/[turnNo]/answer`)
 - **Komponen UI Library:** `Button`, `Badge`, `Alert`, `Skeleton`; tidak ada composer di fase aktif.
@@ -75,14 +77,14 @@ Masuk /room/[sessionId]
 - **Query/Mutation:** `useSubmitAnswer(sessionId)` (`retry: 0`, invalidate `queryKeys.session(sessionId)` & `queryKeys.turns(sessionId)`); hook live: `hooks/use-live-call.ts`; logika potong-segmen murni: `lib/live-audio.ts` (`stepVad`).
 - **Acceptance:** `AC-INT-FE-002` — Pengguna tidak pernah menekan tombol kirim; jawaban > 4.000 karakter dicegah di jalur teks; mic mati tidak membocorkan audio.
 
-### FR-INT-FE-003: Kerangka Jawaban (Latihan) & Umpan Balik Langsung (Status: Pending — Stub BE)
+### FR-INT-FE-003: Kerangka Jawaban (Latihan) & Umpan Balik Langsung (Status: Implemented)
 - **Feature:** F-INT-02, F-INT-07
 - **Memakai API:** `API-INT-004` (`POST /turns/[turnNo]/hint`) + polling `EVAL`
 - **Komponen UI Library:** `Button`, `Chip`, `Skeleton`, `Alert`.
 - **State UI:** Skor aspek + koreksi bahasa hanya tampil di Laporan (`/report/[sessionId]`, `EvaluationSplitPanel`). Di `/room` tidak ada permukaan penilaian — panel obrolan hanya berisi Pertanyaan, Jawaban kita, Pengucapan. Mode Simulasi tidak bocorkan skor/koreksi di tengah wawancara.
 - **Acceptance:** `AC-INT-FE-003` — Mode Simulasi tidak membocorkan skor/koreksi di tengah wawancara.
 
-### FR-INT-FE-005: Panel Obrolan Ruang Wawancara (Status: Pending — Stub BE)
+### FR-INT-FE-005: Panel Obrolan Ruang Wawancara (Status: Implemented)
 - **Feature:** F-INT-01, F-INT-07
 - **Komponen UI Library:** `Button` HeroUI v3 (tombol dengarkan), `AlertDialog` (konfirmasi akhiri).
 - **State UI:** Satu panel non-modal di kanan bawah (`components/interview/RoomChatPanel.tsx`), dibuka manual lewat tombol `ChatLines` dan otomatis saat Visi mulai bicara / mikrofon gagal. Isi tiga blok:
@@ -92,7 +94,7 @@ Masuk /room/[sessionId]
   - *Balas lewat Teks:* textarea cadangan (`max 4.000` karakter) — hanya tampil saat mikrofon gagal.
 - **Acceptance:** `AC-INT-FE-005` — Panggung interviewer tetap kosong dari teks UI; tidak ada pop-up modal di tengah layar.
 
-### FR-INT-FE-004: Hentikan Sesi Lebih Awal (Status: Pending — Stub BE)
+### FR-INT-FE-004: Hentikan Sesi Lebih Awal (Status: Implemented)
 - **Feature:** F-INT-06
 - **Memakai API:** `API-INT-005` (`POST /stop`)
 - **Komponen UI Library:** `AlertDialog` (konfirmasi hentikan sesi), `Button`.
@@ -138,12 +140,12 @@ lib/live-audio.ts           # stepVad murni (ambang RMS, potong diam, batas dura
 
 ---
 
-## 7. Fixture Stub (bila BE belum `Done`)
-`hooks/use-interview.ts` menyediakan fixture `InterviewStateDTO` 6 giliran lengkap dengan `delivery.tone` dan `decisionNote` sesuai `types/interview.ts`.
+## 7. Verification Notes
+`hooks/use-interview.ts` menyediakan data uji kompatibel `InterviewStateDTO` 6 giliran lengkap dengan `delivery.tone` dan `decisionNote` sesuai `types/interview.ts`.
 
 ---
 
-## 8. Edge Cases, Checklist & Open Issues (`[ISI]`)
+## 8. Edge Cases, Checklist & Open Issues
 - **Edge Cases:**
   - Mikrofon ditolak saat sesi berjalan → banner galat + jalur "Balas lewat Teks"; giliran tetap dapat dijawab manual.
   - Pengguna diam > 45 detik di tengah jawaban → segmen dipotong otomatis dan dikirim, sehingga tidak ada jawaban yang menggantung.
@@ -154,7 +156,7 @@ lib/live-audio.ts           # stepVad murni (ambang RMS, potong diam, batas dura
   - [ ] Pastikan `MediaStream`/`AudioContext` dibersihkan saat keluar dari Room.
   - [ ] Pastikan tidak ada tombol kirim/rekam di fase aktif.
   - [ ] Seluruh ikon dari `iconoir-react`.
-- **`[ISI]` TS-05 & TS-06:** Menunggu konfirmasi final HeroUI v3 & `iconoir-react`.
+- HeroUI v3 dan `iconoir-react` sudah dipakai pada implementasi saat ini.
 
 ---
 

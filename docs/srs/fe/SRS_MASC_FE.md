@@ -1,7 +1,9 @@
 # SRS MASC — Frontend
 **Modul:** Maskot (`MASC`) · **Feature PRD:** F-MASC-01—07 · **Versi:** 1.0
-**Implementation Status:** Pending — Stub BE
+**Implementation Status:** Implemented in the current FE+BE monorepo snapshot (commit `98a739f`)
 **SRS BE terkait:** `N/A` (isyarat `delivery.tone` didefinisikan di `docs/srs/be/SRS_INT_BE.md`)
+
+**Last verified:** 27 December 2026 · typecheck, lint, and 35 test files / 291 tests passed.
 **Sumber kebenaran:** `01_PRD.md` §3.8 & §5, `00_PROJECT_CONTEXT.md` §6, `00_TECH_STACK.md` §2 & §6, `00_CODEBASE.md` §10
 
 ---
@@ -50,7 +52,7 @@ Kejadian Nyata Aplikasi
 
 ## 3. Functional Requirements
 
-### FR-MASC-FE-001: Wrapper Komponen Maskot Terisolasi (Status: Pending — Stub BE)
+### FR-MASC-FE-001: Wrapper Komponen Maskot Terisolasi (Status: Implemented)
 - **Feature:** F-MASC-01, F-MASC-07
 - **Aturan Keras:** `robot-heads` tidak boleh di-import di file halaman atau komponen lain selain `components/mascot/Mascot.tsx`; `visi-react` hanya boleh di-import di `components/mascot/VisiMascot.tsx`.
 - **Penyelarasan Tema (`DESIGN.md`):** Props warna `color`, `trimColor`, `screenColor` diambil dari token palet proyek (`#f2f1fa`, `#3930b8`, `#26225e` — `DESIGN.md` §1 & §4.1) agar menyatu dengan nuansa dewasa Pipit-inspired (`RK-NEW-01`).
@@ -58,7 +60,7 @@ Kejadian Nyata Aplikasi
 - **Atribusi:** Lisensi MIT `robot-heads` wajib tercantum di `README.md` dan halaman `/privacy` (`SET`).
 - **Acceptance:** `AC-MASC-FE-001` — Pencarian `robot-heads` di luar `components/mascot/Mascot.tsx` dan `visi-react` di luar `components/mascot/VisiMascot.tsx` menghasilkan `0` kemunculan.
 
-### FR-MASC-FE-002: State Machine Berbasis Kejadian Nyata & Sinkron Audio (Status: Pending — Stub BE)
+### FR-MASC-FE-002: State Machine Berbasis Kejadian Nyata & Sinkron Audio (Status: Implemented)
 - **Feature:** F-MASC-02, F-MASC-03, F-MASC-05, F-MASC-06
 - **Hook:** `hooks/use-mascot-state.ts`
 - **Aturan Pemetaan:**
@@ -71,7 +73,7 @@ Kejadian Nyata Aplikasi
 - **Aturan Ukuran di Room:** `VisiMascot size="full"` (kotak `clamp(200px, min(56vh, 84vw), 560px)`) dipakai untuk panggung panggilan layar penuh; status maskot di Room mengikuti fase panggilan (`idle → requesting → speaking → listening → processing → error`). Label status disembunyikan (`showLabel={false}`) karena panggung harus bersih seperti pada panggilan video; teks status tetap terbaca lewat `aria-label` orb.
 - **Acceptance:** `AC-MASC-FE-002` — Transisi state mulus tanpa flicker; tidak ada ekspresi negatif di mode Simulasi.
 
-### FR-MASC-FE-003: Aksesibilitas & Reduced Motion (Status: Pending — Stub BE)
+### FR-MASC-FE-003: Aksesibilitas & Reduced Motion (Status: Implemented)
 - **Feature:** F-MASC-04
 - **Komponen UI Library:** `Badge`, `Surface`.
 - **Aturan:**
@@ -101,12 +103,12 @@ hooks/
 
 ---
 
-## 6. Fixture Stub
+## 6. Verification Notes
 Dapat diuji langsung di halaman `/contoh` atau playground lokal dengan toggle manual `state` dan `level`.
 
 ---
 
-## 7. Edge Cases, Checklist & Open Issues (`[ISI]`)
+## 7. Edge Cases, Checklist & Open Issues
 - **Edge Cases:** Perubahan status beruntun dalam < 400 ms ditahan oleh hold timer; ukuran maskot menyesuaikan viewport (`sm` di mobile 360px agar tidak memakan ruang composer).
 - **Checklist Implementasi:**
   - [ ] Verifikasi tampilan 7 state `robot-heads` dan keselarasan warna props di playground sebelum finalisasi (`00_PROJECT_CONTEXT.md` §6).

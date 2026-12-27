@@ -4,13 +4,17 @@ inclusion: auto
 
 # InterviU — Project Context
 
-**Versi:** 1.0
-**Tanggal:** 11 Desember 2026
-**Status:** Specification baseline — seluruh fitur berstatus `Pending` sampai diverifikasi di codebase.
+**Versi:** 1.1
+**Tanggal:** 27 Desember 2026
+**Status:** Current implementation snapshot — FE+BE monorepo synchronized through commit `98a739f`; remaining gaps are tracked explicitly in the SRS and proposal.
 **Sumber masukan:** `01-product-and-scope-updated.md` (v1.0, 22 Okt 2026), `DESIGNER_GUIDE.md` (belum dibaca saat dokumen ini ditulis), hasil riset referensi desain, maskot, dan speech.
 
 > Tanda `[ISI]` berarti keputusan belum final atau belum diverifikasi. Agent tidak boleh mengarang nilainya; tanyakan ke ketua tim atau catat sebagai asumsi di EXECUTION_LOG.
 > Tanda `USULAN` berarti rancangan dari dokumen ini yang belum dikonfirmasi tim.
+
+> **Catatan sinkronisasi:** Bagian awal dokumen ini adalah konteks produk yang
+> historis. Untuk status implementasi terbaru, gunakan `docs/03_RUNBOOK.md`,
+> `docs/00_SRS_INDEX.md`, dan entri `FE-EXEC-060`.
 
 ---
 

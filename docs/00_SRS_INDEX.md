@@ -1,9 +1,9 @@
 # InterviU — Software Requirements Specification Index
 
 **Sumber kebenaran:** `01_PRD.md`, `00_PROJECT_CONTEXT.md`, `00_TECH_STACK.md`, `00_CODEBASE.md`
-**Versi:** 1.0
-**Tanggal:** 11 Desember 2026
-**Implementation Status:** Specification complete (29/29 berkas SRS modul telah ditulis di `docs/srs/`) — seluruh fitur kode berstatus `Pending` sampai scaffolding dan implementasi selesai. Keputusan tech stack sudah final; lihat **§10**.
+**Versi:** 1.1
+**Tanggal:** 27 Desember 2026
+**Implementation Status:** Specification and implementation snapshot synchronized through commit `98a739f`. FE modules are implemented and registered FE↔BE routes are verified; remaining gaps are documented explicitly instead of being hidden behind the old `Pending — Stub BE` baseline.
 
 > Dokumen ini adalah **peta kerja untuk AI agent**. Dari sini agent meneruskan penulisan SRS, membagi pekerjaan antara agent FE dan agent BE, dan melacak penyambungan (wiring) keduanya.
 
@@ -58,21 +58,21 @@ Rute dan prefix API bersifat `USULAN`; BE SRS menetapkan yang final. Kode layar 
 
 | No | Modul | SRS FE | SRS BE | Feature PRD | Rute FE | Prefix API (usulan) | Status FE | Status BE |
 |---:|---|---|---|---|---|---|---|---|
-| 01 | Akun dan Privasi | `SRS_AUTH_FE.md` | `SRS_AUTH_BE.md` | F-AUTH-01—08 | `/login`, `/register` | `/api/auth/*` | Pending | **Verified** (`EXEC-007`) |
-| 02 | Dokumen | `SRS_DOC_FE.md` | `SRS_DOC_BE.md` | F-DOC-01—06 | `/setup` | `/api/documents` | Pending | **Verified** (`EXEC-007`) |
-| 03 | Profil dan Memori | `SRS_PROF_FE.md` | `SRS_PROF_BE.md` | F-PROF-01—06 | `/understand/[sessionId]` | `/api/profile` | Pending | **Verified** (`EXEC-007`) |
-| 04 | Lowongan | `SRS_JOB_FE.md` | `SRS_JOB_BE.md` | F-JOB-01—05 | `/setup`, `/understand/[sessionId]` | `/api/job-postings` | Pending | **Verified** (`EXEC-007`) |
-| 05 | Rencana dan Briefing | `SRS_PLAN_FE.md` | `SRS_PLAN_BE.md` | F-PLAN-01—06 | `/understand/[sessionId]`, `/briefing/[sessionId]` | `/api/sessions/[id]/plan` | Pending | **Verified** (`EXEC-008`) |
-| 06 | Ruang Wawancara | `SRS_INT_FE.md` | `SRS_INT_BE.md` | F-INT-01—09 | `/room/[sessionId]` | `/api/sessions`, `/api/sessions/[id]/turns` | Pending | **Verified** (`EXEC-008`) |
-| 07 | Suara | `SRS_SPCH_FE.md` | `SRS_SPCH_BE.md` | F-SPCH-01—08 | tertanam | `/api/speech/*` | Pending | **Verified** (`EXEC-010`) |
-| 08 | Maskot | `SRS_MASC_FE.md` | `SRS_MASC_BE.md` | F-MASC-01—07 | tertanam | N/A (isyarat `delivery` didefinisikan di INT BE) | Pending | N/A |
-| 09 | Penilaian | `SRS_EVAL_FE.md` | `SRS_EVAL_BE.md` | F-EVAL-01—08 | tertanam | `/api/answers/[id]/evaluation` | Pending | **Verified** (`EXEC-008`) |
-| 10 | Laporan dan Review | `SRS_REP_FE.md` | `SRS_REP_BE.md` | F-REP-01—07 | `/report/[sessionId]` | `/api/sessions/[id]/report` | Pending | **Verified** (`EXEC-008`) |
-| 11 | Beranda dan Riwayat | `SRS_HOME_FE.md` | `SRS_HOME_BE.md` | F-HOME-01—05 | `/home`, `/history` | `/api/sessions`, `/api/language-notes` | Pending | **Verified** (`EXEC-011`) |
-| 12 | Arah Karier | `SRS_CAR_FE.md` | `SRS_CAR_BE.md` | F-CAR-01—03 | `/career` | `/api/career` | Pending | **Verified** (`EXEC-011`) |
-| 13 | Pengaturan dan Privasi | `SRS_SET_FE.md` | `SRS_SET_BE.md` | F-SET-01—05 | `/privacy`, `/settings` | `/api/me/*` | Pending | **Verified** (`EXEC-011`) |
-| 14 | Sistem | `SRS_SYS_FE.md` | `SRS_SYS_BE.md` | F-SYS-01—04 | 404, error, modal | N/A (memakai kode galat bersama) | Pending | N/A |
-| 15 | Demo dan Juri | `SRS_DEMO_FE.md` | `SRS_DEMO_BE.md` | F-DEMO-01—04 | `/contoh` | `/api/demo/*` | Pending | **Verified** (`EXEC-008`) |
+| 01 | Akun dan Privasi | `SRS_AUTH_FE.md` | `SRS_AUTH_BE.md` | F-AUTH-01—08 | `/login`, `/register` | `/api/auth/*` | Implemented | **Verified** (`EXEC-007`) |
+| 02 | Dokumen | `SRS_DOC_FE.md` | `SRS_DOC_BE.md` | F-DOC-01—06 | `/setup` | `/api/documents` | Implemented | **Verified** (`EXEC-007`) |
+| 03 | Profil dan Memori | `SRS_PROF_FE.md` | `SRS_PROF_BE.md` | F-PROF-01—06 | `/understand/[sessionId]` | `/api/profile` | Implemented | **Verified** (`EXEC-007`) |
+| 04 | Lowongan | `SRS_JOB_FE.md` | `SRS_JOB_BE.md` | F-JOB-01—05 | `/setup`, `/understand/[sessionId]` | `/api/job-postings` | Implemented | **Verified** (`EXEC-007`) |
+| 05 | Rencana dan Briefing | `SRS_PLAN_FE.md` | `SRS_PLAN_BE.md` | F-PLAN-01—06 | `/understand/[sessionId]`, `/briefing/[sessionId]` | `/api/sessions/[id]/plan` | Implemented | **Verified** (`EXEC-008`) |
+| 06 | Ruang Wawancara | `SRS_INT_FE.md` | `SRS_INT_BE.md` | F-INT-01—09 | `/room/[sessionId]` | `/api/sessions`, `/api/sessions/[id]/turns` | Implemented | **Verified** (`EXEC-008`) |
+| 07 | Suara | `SRS_SPCH_FE.md` | `SRS_SPCH_BE.md` | F-SPCH-01—08 | tertanam | `/api/speech/*` | Implemented | **Verified** (`EXEC-010`) |
+| 08 | Maskot | `SRS_MASC_FE.md` | `SRS_MASC_BE.md` | F-MASC-01—07 | tertanam | N/A (isyarat `delivery` didefinisikan di INT BE) | Implemented | N/A |
+| 09 | Penilaian | `SRS_EVAL_FE.md` | `SRS_EVAL_BE.md` | F-EVAL-01—08 | tertanam | `/api/answers/[id]/evaluation` | Implemented | **Verified** (`EXEC-008`) |
+| 10 | Laporan dan Review | `SRS_REP_FE.md` | `SRS_REP_BE.md` | F-REP-01—07 | `/report/[sessionId]` | `/api/sessions/[id]/report` | Implemented | **Verified** (`EXEC-008`) |
+| 11 | Beranda dan Riwayat | `SRS_HOME_FE.md` | `SRS_HOME_BE.md` | F-HOME-01—05 | `/home`, `/history` | `/api/sessions`, `/api/language-notes` | Implemented | **Verified** (`EXEC-011`) |
+| 12 | Arah Karier | `SRS_CAR_FE.md` | `SRS_CAR_BE.md` | F-CAR-01—03 | `/career` | `/api/career` | Implemented | **Verified** (`EXEC-011`) |
+| 13 | Pengaturan dan Privasi | `SRS_SET_FE.md` | `SRS_SET_BE.md` | F-SET-01—05 | `/privacy`, `/settings` | `/api/me/*` | Implemented | **Verified** (`EXEC-011`) |
+| 14 | Sistem | `SRS_SYS_FE.md` | `SRS_SYS_BE.md` | F-SYS-01—04 | 404, error, modal | N/A (memakai kode galat bersama) | Partial | N/A |
+| 15 | Demo dan Juri | `SRS_DEMO_FE.md` | `SRS_DEMO_BE.md` | F-DEMO-01—04 | `/contoh` | `/api/demo/*` | Implemented | **Verified** (`EXEC-008`) |
 | 16 | Operasional | `SRS_OPS_FE.md` | `SRS_OPS_BE.md` | F-OPS-01—07 | N/A | `/api/health`, `/api/usage` | N/A | **Verified** (`EXEC-007`) |
 
 Berkas bertanda `N/A` tidak perlu dibuat selama memang tidak ada pekerjaan di sisi tersebut; bila ternyata ada, ubah status dan buat berkasnya.

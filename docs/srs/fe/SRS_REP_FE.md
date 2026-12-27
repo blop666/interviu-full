@@ -1,7 +1,9 @@
 # SRS REP — Frontend
 **Modul:** Laporan dan Review (`REP`) · **Feature PRD:** F-REP-01—07 · **Versi:** 1.0
-**Implementation Status:** Pending — Stub BE
+**Implementation Status:** Implemented in the current FE+BE monorepo snapshot (commit `98a739f`)
 **SRS BE terkait:** `docs/srs/be/SRS_REP_BE.md`
+
+**Last verified:** 27 December 2026 · typecheck, lint, and 35 test files / 291 tests passed.
 **Sumber kebenaran:** `01_PRD.md` §3.10 & §4, `00_CODEBASE.md` §7–8, `UNIVERSAL_DESIGN_PLAYBOOK.md` §6
 
 ---
@@ -39,7 +41,7 @@ Masuk /report/[sessionId] (setelah giliran 6 selesai atau stop parsial)
 
 ## 3. Functional Requirements
 
-### FR-REP-FE-001: Ringkasan Laporan, Skor Dua Jalur & Banner Parsial (Status: Pending — Stub BE)
+### FR-REP-FE-001: Ringkasan Laporan, Skor Dua Jalur & Banner Parsial (Status: Implemented)
 - **Feature:** F-REP-01, F-REP-05, F-REP-06
 - **Memakai API:** `API-REP-001` (`GET /api/sessions/[sessionId]/report`)
 - **Komponen UI Library:** `Card`, `Badge`, `ProgressBar`, `Alert` (banner `"Laporan Parsial"` bila `isPartial === true`), `Disclosure` (Jejak Keputusan), `Skeleton`, `Button`, plus `rolling-number`.
@@ -52,7 +54,7 @@ Masuk /report/[sessionId] (setelah giliran 6 selesai atau stop parsial)
 - **Query/Mutation:** `useSessionReport(sessionId)` (`staleTime: 60_000`).
 - **Acceptance:** `AC-REP-FE-001` — Tidak ada klaim CEFR/JLPT; skor Isi dan Bahasa terpisah jelas.
 
-### FR-REP-FE-002: Kartu Pengucapan Pendamping & Review per Kata (Status: Pending — Stub BE)
+### FR-REP-FE-002: Kartu Pengucapan Pendamping & Review per Kata (Status: Implemented)
 - **Feature:** F-REP-03, F-REP-04
 - **Memakai API:** `API-REP-001` + `API-SPCH-002` (`Dengar contoh`)
 - **Komponen UI Library:** `Card`, `Chip`, `Badge`, `Popover`, `Button`.
@@ -61,7 +63,7 @@ Masuk /report/[sessionId] (setelah giliran 6 selesai atau stop parsial)
   - Bila tersedia, tampilkan **3–5 kata prioritas** (bukan fokus angka skor). Di Review per Jawaban, tiap kata pada transkrip diberi tanda `baik` / `perlu dilatih` (ikon + teks, bukan warna saja), tombol `"Dengar contoh"` memutar suara model TTS (bukan rekaman user), dan metrik `not_available` (prosody `de-DE`/`ja-JP`) ditandai jujur.
 - **Acceptance:** `AC-REP-FE-002` — Kata pengucapan mudah disentuh di mobile (target ≥ 44 px) dan tidak ada klaim prosody palsu untuk non-Inggris.
 
-### FR-REP-FE-003: Review per Jawaban (Status: Pending — Stub BE)
+### FR-REP-FE-003: Review per Jawaban (Status: Implemented)
 - **Feature:** F-REP-02
 - **Memakai API:** `API-REP-001`
 - **Komponen UI Library:** `Accordion` / `Tabs` (Giliran 1–6), `EvaluationSplitPanel` (`EVAL`), `Button`, `Link`.
@@ -97,18 +99,18 @@ lib/demo/stub-sessions.ts   # Daftar sesi stub (sumber tunggal)
 
 ---
 
-## 6. Fixture Stub (bila BE belum `Done`)
-`lib/demo/stub-report.ts` menyediakan fixture `ReportDTO` **per sesi** (`buildStubReport(session)`): skor sesi jadi patokan, tiap giliran punya variasi sendiri sehingga rata-rata giliran kembali ke skor sesi, dilengkapi `pronunciationCard` + `decisionTrace` sesuai `types/report.ts`. Daftar sesi stub tempat sumbernya ada di `lib/demo/stub-sessions.ts`.
+## 6. Verification Notes
+`lib/demo/stub-report.ts` menyediakan data uji kompatibel `ReportDTO` **per sesi** (`buildStubReport(session)`): skor sesi jadi patokan, tiap giliran punya variasi sendiri sehingga rata-rata giliran kembali ke skor sesi, dilengkapi `pronunciationCard` + `decisionTrace` sesuai `types/report.ts`. Daftar sesi stub tempat sumbernya ada di `lib/demo/stub-sessions.ts`.
 
 ---
 
-## 7. Edge Cases, Checklist & Open Issues (`[ISI]`)
+## 7. Edge Cases, Checklist & Open Issues
 - **Edge Cases:** Laporan parsial hanya menampilkan giliran yang sudah dijawab; tombol `"Dengar contoh"` dibatasi rate limit sehingga menampilkan toast/alert bila terlalu cepat diklik berulang.
 - **Checklist Implementasi:**
   - [ ] Kata interaktif di transkrip tidak memakai nested `<button>`.
   - [ ] Tombol aksi footer (`Kembali ke Beranda`, `Latihan Lagi`) memakai `flex flex-col sm:flex-row flex-wrap gap-2.5` (anti-overlap).
   - [ ] Seluruh ikon berasal dari `iconoir-react`.
-- **`[ISI]` TS-05 & TS-06:** Menunggu konfirmasi final HeroUI v3 & `iconoir-react`.
+- HeroUI v3 dan `iconoir-react` sudah dipakai pada implementasi saat ini.
 
 ---
 

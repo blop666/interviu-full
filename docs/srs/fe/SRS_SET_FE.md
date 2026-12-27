@@ -1,7 +1,9 @@
 # SRS SET — Frontend
 **Modul:** Pengaturan dan Privasi (`SET`) · **Feature PRD:** F-SET-01—05 · **Versi:** 1.0
-**Implementation Status:** Pending — Stub BE
+**Implementation Status:** Implemented in the current FE+BE monorepo snapshot (commit `98a739f`)
 **SRS BE terkait:** `docs/srs/be/SRS_SET_BE.md`
+
+**Last verified:** 27 December 2026 · typecheck, lint, and 35 test files / 291 tests passed.
 **Sumber kebenaran:** `01_PRD.md` §3.13, `00_CODEBASE.md` §7–8, `UNIVERSAL_DESIGN_PLAYBOOK.md` §7.9
 
 ---
@@ -42,7 +44,7 @@ Halaman Terproteksi /settings:
 
 ## 3. Functional Requirements
 
-### FR-SET-FE-001: Halaman Privasi, Cara Kerja & Atribusi (`/privacy`) (Status: Pending — Stub BE)
+### FR-SET-FE-001: Halaman Privasi, Cara Kerja & Atribusi (`/privacy`) (Status: Implemented)
 - **Feature:** F-SET-02
 - **Komponen UI Library:** `Card`, `Accordion`, `Badge`, `Separator`, `Link`, plus `faq-accordion`.
 - **Konten Wajib:**
@@ -51,7 +53,7 @@ Halaman Terproteksi /settings:
   3. Atribusi wajib lisensi MIT **`robot-heads`** dan catatan referensi desain (*8B.com Pipit & Saylo*).
 - **Acceptance:** `AC-SET-FE-001` — Dapat diakses publik tanpa login; atribusi `robot-heads` terlihat jelas.
 
-### FR-SET-FE-002: Pengaturan Profil, Preferensi Default & Kelola Persetujuan (Status: Pending — Stub BE)
+### FR-SET-FE-002: Pengaturan Profil, Preferensi Default & Kelola Persetujuan (Status: Implemented)
 - **Feature:** F-SET-01, F-SET-04
 - **Memakai API:** `API-SET-001` (`GET /api/me/settings`), `API-SET-002` (`PATCH /api/me/settings`), `API-SET-003` (`POST /api/me/consent/revoke`)
 - **Komponen UI Library:** `Card`, `Form`, `TextField`, `Input`, `Select`, `Button`, `Badge`, `Skeleton`, `Alert`.
@@ -69,7 +71,7 @@ Halaman Terproteksi /settings:
   profil belum ada, BE membuatnya otomatis (upsert).
 - **Acceptance:** `AC-SET-FE-002` — Perubahan nama/preferensi tersimpan; mencabut persetujuan langsung memunculkan `ConsentModal` atau mengarahkan ke status non-aktif.
 
-### FR-SET-FE-003: Zona Berbahaya — Hard Delete Akun (Status: Pending — Stub BE)
+### FR-SET-FE-003: Zona Berbahaya — Hard Delete Akun (Status: Implemented)
 - **Feature:** F-SET-03
 - **Memakai API:** `API-SET-004` (`DELETE /api/me`), `API-SET-005` (`GET /api/me/export`, **API baru** `CC-10` — untuk tombol "Unduh semua data saya")
 - **Komponen UI Library:** `Card` (border merah semantik lembut), `Button` (`variant="danger"`), `Modal` / `AlertDialog`, `TextField`, `Input`, `FieldError`.
@@ -121,17 +123,17 @@ hooks/use-settings.ts         # useSettings, useUpdateSettings, useRevokeConsent
 
 ---
 
-## 7. Fixture Stub (bila BE belum `Done`)
-`hooks/use-settings.ts` menyediakan fixture `UserSettingsDTO` sesuai `types/settings.ts`.
+## 7. Verification Notes
+`hooks/use-settings.ts` menyediakan data uji kompatibel `UserSettingsDTO` sesuai `types/settings.ts`.
 
 ---
 
-## 8. Edge Cases, Checklist & Open Issues (`[ISI]`)
+## 8. Edge Cases, Checklist & Open Issues
 - **Edge Cases:** Pengguna mengetik `"hapus"` huruf kecil di modal konfirmasi (tombol tetap disabled); setelah hard delete, menekan tombol Back browser tidak menampilkan data sensitif dari cache (`queryClient.clear()`).
 - **Checklist Implementasi:**
   - [ ] Modal `DangerZoneDeleteCard` memakai `flex flex-col sm:flex-row flex-wrap gap-2.5` (anti-overlap).
   - [ ] Seluruh ikon berasal dari `iconoir-react`.
-- **`[ISI]` TS-05 & TS-06:** Menunggu konfirmasi final HeroUI v3 & `iconoir-react`.
+- HeroUI v3 dan `iconoir-react` sudah dipakai pada implementasi saat ini.
 - **`[ISI]` F-SET-05 (UI Bahasa Inggris):** Fitur `Low` (Batch 5 Stretch); default MVP adalah Bahasa Indonesia.
 
 ---

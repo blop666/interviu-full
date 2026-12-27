@@ -1,7 +1,7 @@
 # InterviU — Run Book BE
 
 **Status:** Aktif — dipakai sebagai titik masuk utama sesi baru.
-**Tanggal:** 15 Desember 2026
+**Tanggal:** 27 Desember 2026
 **Pemakai:** BE Agent · FE Agent
 
 > Dokumen ini menjawab satu pertanyaan: *"aku mau lanjut dari mana, dan
@@ -10,7 +10,7 @@
 
 ---
 
-## 0. Status Terkini (15 Des 2026)
+## 0. Status Terkini (27 Des 2026)
 
 | Batch | Modul | Status | Bukti |
 |---|---|---|---|
@@ -19,6 +19,17 @@
 | 3 — Suara & Maskot | SPCH (+ MASC FE) | **LULUS** (bagian BE) | gate 23/23 (`EXEC-010`) |
 | 4 — Retensi & Polesan | HOME, SET, CAR (+ SYS) | **LULUS** (bagian BE) | gate 26/26 (`EXEC-011`) |
 | 5 — Stretch | lintas modul | belum | hanya bila waktu tersisa |
+
+### Snapshot FE/produk terbaru
+
+| Area | Status | Bukti |
+|---|---|---|
+| Monorepo FE+BE | **LULUS** | satu aplikasi Next.js, commit `98a739f` |
+| Landing | **Terimplementasi** | motion native CSS + `IntersectionObserver`, reduced motion |
+| Arah Karier | **Terimplementasi** | loading CV eksplisit, persistensi saran, status aksesibel |
+| Ruang Wawancara | **Terimplementasi** | subtitle pertanyaan dan status analisis tanpa overlap |
+| Quality checks | **LULUS** | typecheck, lint, 35 file test / 291 test |
+| Export PDF server-side | **Belum aktif** | template HTML tersedia; renderer belum dipilih |
 
 Commit lokal: Batch 1 = `cffec6b`, Batch 2 = `3d918bd`, Batch 3 = `8edb678`,
 Batch 4 = `c10619c`. Merge FE+BE (monorepo) di branch `feat/monorepo-merge`.
@@ -105,7 +116,7 @@ memastikankan `LLM_API_KEY` terisi — bukan bukti model bisa dihubungi.
 |---|---|
 | Type check | `npm run typecheck` |
 | Lint | `npm run lint` |
-| Test (23 berkas / 197 test) | `npm run test` |
+| Test | `npm run test` (35 berkas / 291 test pada snapshot terbaru) |
 | Build | `NEXT_DIST_DIR=.next-gate npm run build` |
 | Smoke test LLM | `npm run llm:smoke` |
 | Smoke test suara | `npm run speech:smoke` |

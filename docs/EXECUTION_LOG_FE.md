@@ -9,6 +9,93 @@ Berkas ini mencatat setiap pekerjaan spesifikasi (SRS) dan implementasi FE/BE se
 
 ---
 
+## [FE-EXEC-061] Sinkronisasi Proposal, Run Book, dan Status SRS dengan Build Terbaru
+**Tanggal:** 2026-12-27
+**Agen:** FE / Documentation
+**Status:** Implemented; documentation-only update
+**Module:** Cross-module documentation
+
+### Ringkasan
+- Memperbarui `PROPOSAL_INTERVIU_IDN_FEST_2026.md` menjadi versi 2.3 dan mencatat
+  landing motion, loading CV, status analisis Room, jumlah test terbaru, serta batasan
+  export PDF dan deployment yang belum diverifikasi.
+- Menyelaraskan `README.md`, `docs/03_RUNBOOK.md`, `docs/00_PROJECT_CONTEXT.md`,
+  `docs/00_CODEBASE.md`, dan `docs/HANDOVER_PROMPT.md` dengan monorepo aktif dan
+  snapshot `98a739f`.
+- Memperbarui `docs/00_SRS_INDEX.md`: status FE tidak lagi tertinggal sebagai
+  `Pending`; modul sistem ditandai `Partial` karena `AsyncStatusNotice` generik belum
+  dibuat.
+- Menyelaraskan seluruh SRS FE dengan implementasi saat ini, termasuk status FR,
+  tanggal verifikasi, catatan live wiring, dan gap yang masih nyata. Tidak ada klaim
+  bahwa Google OAuth atau export PDF sudah aktif.
+
+### Files Changed
+- `PROPOSAL_INTERVIU_IDN_FEST_2026.md`
+- `README.md`
+- `AGENTS.md`
+- `docs/03_RUNBOOK.md`
+- `docs/00_SRS_INDEX.md`
+- `docs/00_PROJECT_CONTEXT.md`
+- `docs/00_CODEBASE.md`
+- `docs/HANDOVER_PROMPT.md`
+- `docs/srs/fe/*.md`
+
+### Verification
+- `git diff --check` — pass
+- Kode aplikasi tidak diubah; validasi kode terakhir tetap typecheck/lint pass dan
+  35 test files / 291 tests pass pada commit `98a739f`.
+
+### Known Issues / Next Step
+1. Jalankan ulang `npm run typecheck`, `npm run lint`, dan `npm run test` setelah
+   dokumentasi di-commit sebagai pemeriksaan regresi terakhir.
+2. Isi live URL, verifikasi deployment, browser matrix, Lighthouse, dan credit aset
+   sebelum proposal PDF final.
+
+---
+
+## [FE-EXEC-060] Feedback Loading CV, Landing Motion Ringan, dan Perapian Status Analisis Room
+**Tanggal:** 2026-12-27
+**Agen:** FE
+**Status:** Implemented; typecheck/lint/test passed
+**Module:** CAR, INT, HOME
+
+### Ringkasan
+- Menambahkan kartu loading eksplisit pada `/career` ketika CV tersedia tetapi profil
+  belum selesai diekstrak. Kartu menampilkan spinner, ikon pulse, progress bar bergerak,
+  pesan bahwa CV sedang dibaca/dirapikan/disimpan, serta `role="status"` dengan
+  `aria-live="polite"`.
+- Maskot panel cara kerja ikut menggunakan state `thinking` selama ekstraksi profil.
+- Menambahkan motion landing native di `components/landing/LandingMotion.tsx`.
+  `IntersectionObserver` satu kali memicu rise, stagger, scatter, frame reveal, image
+  zoom, dan contact lift. Tidak menambah GSAP, Lenis, atau loop scroll kontinu;
+  `prefers-reduced-motion` tetap didukung.
+- Menghapus background pill pada fakta CV yang panjang di kartu rekomendasi karier.
+- Menghapus indikator analisis duplikat di bawah Visi pada Ruang Wawancara. Status
+  analisis sekarang berada di kartu subtitle pertanyaan dengan spinner kecil agar tidak
+  overlap pada viewport sempit.
+
+### Files Changed
+- `app/(app)/career/page.tsx`
+- `app/(app)/room/[sessionId]/page.tsx`
+- `app/(public)/page.tsx`
+- `app/globals.css`
+- `components/landing/LandingMotion.tsx`
+- `PROPOSAL_INTERVIU_IDN_FEST_2026.md`
+- `README.md`
+
+### Verification
+- `npm run typecheck` — pass
+- `npm run lint` — pass
+- `npm run test` — 35 test files / 291 tests pass
+
+### Known Issues / Next Step
+1. Export PDF server-side masih ditahan karena belum dipilih renderer ringan yang
+   mempertahankan template HTML tanpa menambah beban deployment.
+2. Live URL, screenshot final, Lighthouse, browser matrix, dan speech smoke pada
+   deployment submission tetap perlu diverifikasi sebelum proposal final.
+
+---
+
 ## [FE-EXEC-058] Spectrum AI Trace Variants, QC Mobile Fixes, dan Persistensi Arah Karier
 **Tanggal:** 2026-12-26
 **Agen:** FE

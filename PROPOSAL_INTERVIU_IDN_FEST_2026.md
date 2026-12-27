@@ -4,7 +4,10 @@
 > **Tema:** *Young Innovators, Global Explorers*  
 > **Fokus subtema:** Language  
 > **Status:** Draf bahan proposal Final Submission  
-> **Versi:** 2.1 — 26 Desember 2026
+> **Versi:** 2.3 — 27 Desember 2026
+> **Pembaruan terakhir:** sinkronisasi dokumentasi setelah commit `98a739f` —
+> status SRS/Run Book diperbarui, landing motion, feedback proses CV, dan perapian
+> status analisis di Ruang Wawancara dicatat.
 
 ---
 
@@ -70,6 +73,12 @@ Bahasa Indonesia, briefing etiket lintas budaya, dan catatan kelemahan bahasa li
 sesi. Teknologi web, desain responsif, fallback teks, serta pengelolaan privasi
 mendukung pengalaman pengguna yang dapat diakses oleh pelajar dengan perangkat dan
 kesiapan belajar yang berbeda.
+
+Pengalaman asinkron juga dibuat eksplisit. Saat CV sedang dibaca dan disusun menjadi
+profil, pengguna melihat spinner, progress indicator, dan pesan status bahwa profil
+sedang diproses serta disimpan. Saat jawaban dianalisis di Ruang Wawancara, indikator
+status berada di area subtitle pertanyaan agar tidak menutupi panggung atau bertumpuk
+dengan komponen Visi.
 
 ---
 
@@ -219,6 +228,11 @@ Landing
   → Review per jawaban / Riwayat / Catatan Bahasa
 ```
 
+Pada titik yang membutuhkan waktu tunggu, UI memberi umpan balik yang terlihat:
+ekstraksi CV menampilkan spinner dan progress bar; generasi rekomendasi menampilkan
+trace tahapan AI; sedangkan analisis jawaban menampilkan status ringkas di kartu
+pertanyaan tanpa membuat indikator ganda di bawah maskot.
+
 ## 4.3 Cabang dan Fallback
 
 | Kondisi | Perilaku InterviU |
@@ -258,6 +272,11 @@ teks lowongan tetap menjadi fallback yang direkomendasikan.
 Pengguna dapat memeriksa, mengedit, dan mengonfirmasi profil hasil ekstraksi sebelum
 profil tersebut dipakai untuk menyusun rencana wawancara.
 
+Saat profil belum tersedia tetapi CV sudah tersimpan, halaman Arah Karier otomatis
+memulai ekstraksi profil. Kartu proses menjelaskan bahwa CV sedang dibaca, dirapikan,
+dan disimpan; spinner, titik aktif, serta progress bar memberi tanda bahwa aplikasi
+tidak sedang diam. Maskot pada panel cara kerja ikut berpindah ke state `thinking`.
+
 ## 5.2 Rencana dan Briefing
 
 InterviU menyusun rencana wawancara dengan enam topik berbobot berdasarkan profil,
@@ -279,6 +298,12 @@ profil dan jawaban sebelumnya. Tersedia dua mode:
 - **Simulasi:** umpan balik utama ditampilkan setelah sesi selesai;
 - **Latihan:** pengguna dapat menerima bantuan/umpan balik lebih dekat dengan proses
   latihan.
+
+Di panggung Ruang Wawancara, pertanyaan tampil sebagai kartu subtitle utama di bawah
+Visi. Kartu yang sama menampilkan status pembacaan pertanyaan, giliran pengguna, atau
+analisis jawaban dengan spinner kecil. Indikator analisis tidak diduplikasi sebagai
+badge terpisah di bawah maskot, sehingga tetap terbaca pada layar sempit tanpa
+menimpa kartu pertanyaan.
 
 Jawaban teks merupakan jalur utama yang dapat dipakai di semua kondisi. Jalur suara
 tersedia bila browser, provider, konfigurasi, dan kuota mendukungnya.
@@ -339,6 +364,13 @@ Sesi Contoh tersedia tanpa login dan tanpa panggilan AI. Isinya menampilkan cont
 profil, rencana enam topik, Jejak Keputusan, evaluasi dua jalur, koreksi terverifikasi,
 dan variasi bahasa. Fitur ini membantu juri memahami produk walaupun provider atau
 kuota AI sedang tidak tersedia.
+
+## 5.8 Status Export PDF
+
+Export PDF server-side belum diaktifkan pada build ini. Template HTML rapor tetap
+disimpan sebagai referensi desain, tetapi fitur export ditahan agar tidak menambah
+dependency browser headless dan beban rendering pada deployment. Laporan yang
+ditampilkan di aplikasi tetap menjadi sumber pengalaman report yang aktif.
 
 ---
 
@@ -498,6 +530,13 @@ lebih tenang agar pengguna dapat berkonsentrasi pada latihan dan refleksi.
 Pengalaman dirancang mobile-first karena persona utama menggunakan ponsel, tetapi
 tetap mendukung desktop untuk pengguna yang ingin membaca CV dan laporan lebih luas.
 
+Landing page menggunakan motion ringan berbasis CSS dan `IntersectionObserver`:
+hero muncul dengan efek rise, kartu section masuk bertahap, gambar memakai frame
+reveal dan zoom, kartu tertentu memakai scatter/pop, serta elemen hero memiliki float
+halus. Implementasi ini mengikuti pola motion dari referensi landing InterviU tanpa
+memasang GSAP, Lenis, atau loop scroll kontinu. Pengguna dengan
+`prefers-reduced-motion` menerima tampilan tanpa animasi.
+
 ## 9.2 Privasi
 
 - Persetujuan privasi dan penggunaan AI dicatat.
@@ -520,6 +559,7 @@ Target UX meliputi:
 - teks dan status tidak hanya menggunakan warna;
 - `aria-live` untuk status agent dan proses asinkron;
 - dukungan `prefers-reduced-motion`;
+- animasi landing yang berhenti/diturunkan untuk `prefers-reduced-motion`;
 - fallback jika canvas/WebGL atau efek browser tidak tersedia;
 - font fallback yang terbaca untuk Bahasa Jepang.
 
@@ -530,7 +570,7 @@ ditambahkan setelah pengujian final dijalankan.
 
 | No. | Screenshot | Isi caption |
 |---|---|---|
-| 1 | Landing | Masalah, tagline, dan CTA latihan |
+| 1 | Landing | Masalah, tagline, CTA latihan, dan motion saat scroll |
 | 2 | Setup | Unggah CV dan input lowongan |
 | 3 | Pahami | Profil hasil ekstraksi dan Jejak Keputusan |
 | 4 | Rencana | Enam topik dan kecocokan |
@@ -559,8 +599,9 @@ Dokumentasi proyek mencatat quality gate berikut:
 | Batch 3 — suara dan maskot sisi backend | Gate 23/23, `EXEC-010` |
 | Batch 4 — retensi dan polesan sisi backend | Gate 26/26, `EXEC-011` |
 | Merge FE + BE | Typecheck/lint/test/build tercatat hijau, `EXEC-015` |
-| Test proyek terbaru | 34 berkas test, 274/274 lulus, `EXEC-022`/`EXEC-023` |
-| Speech smoke terbaru | 6/6 langkah lulus, `EXEC-021`/`EXEC-023`; jalankan ulang sebelum submission |
+| Test proyek terbaru | 35 berkas test, 291/291 lulus, commit `98a739f` |
+| Typecheck dan lint terbaru | Lulus tanpa error pada commit `98a739f` |
+| Speech smoke terbaru | 6/6 langkah lulus pada validasi sebelumnya; jalankan ulang sebelum submission |
 
 Angka tersebut adalah bukti dari log proyek pada saat dicatat. Proposal final perlu
 menambahkan tanggal, commit, dan output terbaru dari build yang dikirim.
@@ -634,6 +675,9 @@ availability provider tetap menjadi placeholder sampai benar-benar diuji.
 | Evaluasi tidak instan | Status asinkron, polling, retry, dan laporan parsial | UX lebih jujur terhadap waktu proses |
 | Data pengguna berisiko tercampur | Ownership query berbasis `user_id` | Isolasi data lebih kuat |
 | Juri dapat terhambat kuota AI | Sesi Contoh statis tanpa login | Demo tetap dapat dilakukan |
+| Landing terasa statis setelah integrasi | Motion ringan per section dengan observer sekali pakai | Scroll reveal lebih hidup tanpa dependency runtime berat |
+| CV/proses analisis terlihat diam | Spinner, progress bar, state thinking, dan status subtitle terpusat | Pengguna memahami aplikasi sedang bekerja |
+| Status analisis Visi sempat bertumpuk | Menghapus indikator duplikat di bawah Visi dan mempertahankan status di kartu pertanyaan | Subtitle tetap terbaca tanpa overlap |
 
 ## 11.3 Keterbatasan Saat Ini
 
@@ -644,6 +688,8 @@ availability provider tetap menjadi placeholder sampai benar-benar diuji.
 - Google OAuth, lupa password, UI Inggris penuh, dan beberapa stretch feature tidak
   termasuk MVP.
 - Provider eksternal dipengaruhi jaringan, kuota, dan availability.
+- Export PDF langsung belum menjadi fitur aktif; template rapor dipertahankan sebagai
+  referensi visual sampai renderer ringan yang sesuai dipilih.
 
 ---
 
@@ -688,7 +734,9 @@ availability provider tetap menjadi placeholder sampai benar-benar diuji.
 6. Buka satu koreksi terverifikasi dan jelaskan kutipannya.
 7. Tunjukkan Catatan Bahasa atau riwayat perkembangan.
 8. Jelaskan arsitektur AI, scoring di kode, privasi, dan fallback teks.
-9. Jika akun demo tersedia, tunjukkan satu bagian alur nyata.
+9. Tunjukkan feedback spinner saat CV sedang disusun dan status analisis Visi di kartu
+   pertanyaan.
+10. Jika akun demo tersedia, tunjukkan satu bagian alur nyata.
 
 ## 13.2 Hal yang Tidak Boleh Diklaim Saat Demo
 
@@ -698,6 +746,7 @@ availability provider tetap menjadi placeholder sampai benar-benar diuji.
 - Penyimpanan atau pemutaran ulang rekaman pengguna.
 - Hasil skor sebagai sertifikasi bahasa resmi.
 - Data fixture sebagai hasil AI nyata.
+- Export PDF otomatis, karena fitur tersebut masih ditahan pada build ini.
 
 ## 13.3 Struktur Video Maksimal 5 Menit
 
@@ -817,6 +866,8 @@ tim sendiri.
 12. `docs/02_BATCH_ROADMAP.md`
 13. `docs/content/briefing-content.md`
 14. **Klarifikasi panitia bahwa karya boleh berbeda dan fitur pada brief tidak wajib**
+15. `https://github.com/gloomsgluyy/landing-interviu` — referensi motion dan struktur
+    landing; implementasi final ditulis ulang sebagai komponen Next.js native.
 
 ---
 
@@ -899,8 +950,8 @@ dengan fitur yang benar-benar dapat diperiksa melalui repository, website, atau 
 |---|---|
 | Kontrak API dan status wiring | `docs/00_SRS_INDEX.md` §5 |
 | Status batch dan cara menjalankan gate | `docs/03_RUNBOOK.md` §0–§4 |
-| Keputusan teknis dan perubahan kontrak | `docs/EXECUTION_LOG.md` `EXEC-004`–`EXEC-023` |
-| Log implementasi antarmuka | `docs/EXECUTION_LOG_FE.md` entri `FE-EXEC-*` |
+| Keputusan teknis dan perubahan kontrak | `docs/EXECUTION_LOG.md` dan commit terbaru |
+| Log implementasi antarmuka | `docs/EXECUTION_LOG_FE.md` entri `FE-EXEC-*`, termasuk `FE-EXEC-060` dan `FE-EXEC-061` |
 | Aturan arsitektur dan ownership | `docs/00_CODEBASE.md` §2–§5 |
 | Stack dan environment | `docs/00_TECH_STACK.md` §1–§4 |
 | Profil, wawancara, evaluasi, dan laporan | `app/`, `components/`, `hooks/`, `lib/`, `types/` |
@@ -928,3 +979,5 @@ dengan fitur yang benar-benar dapat diperiksa melalui repository, website, atau 
 - Screenshot final dari build yang sama dengan live URL.
 - Hasil browser matrix, Lighthouse/screen reader bila dijalankan, commit submission,
   tanggal verifikasi, dan URL video pitching.
+- Hasil verifikasi deployment setelah commit `98a739f` dan screenshot feedback loading
+  CV serta analisis Visi.

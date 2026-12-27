@@ -1,7 +1,9 @@
 # SRS AUTH — Frontend
 **Modul:** Akun dan Privasi (`AUTH`) · **Feature PRD:** F-AUTH-01—08 · **Versi:** 1.0
-**Implementation Status:** Pending — Stub BE
+**Implementation Status:** Implemented in the current FE+BE monorepo snapshot (commit `98a739f`)
 **SRS BE terkait:** `docs/srs/be/SRS_AUTH_BE.md`
+
+**Last verified:** 27 December 2026 · typecheck, lint, and 35 test files / 291 tests passed.
 **Sumber kebenaran:** `01_PRD.md` §3.1, `00_PROJECT_CONTEXT.md` §14, `00_CODEBASE.md` §7–8, `UNIVERSAL_DESIGN_PLAYBOOK.md` §7.5
 
 ---
@@ -42,7 +44,7 @@ Pengguna buka /login atau /register
 
 ## 3. Functional Requirements
 
-### FR-AUTH-FE-001: Halaman Masuk (`/login`) (Status: Pending — Stub BE)
+### FR-AUTH-FE-001: Halaman Masuk (`/login`) (Status: Implemented)
 - **Feature:** F-AUTH-01, F-AUTH-02, F-AUTH-06
 - **Memakai API:** `API-AUTH-002` (`POST /api/auth/login`), `API-AUTH-003` (`POST /api/auth/demo`), `API-AUTH-007` (`GET /api/auth/google`)
 - **Komponen UI Library:** `Card`, `Form`, `TextField`, `Label`, `Input`, `InputGroup`, `FieldError`, `Button`, `Alert`, `Separator`, `Link`, `Spinner`.
@@ -57,7 +59,7 @@ Pengguna buka /login atau /register
 - **Aksesibilitas:** Wordmark/logo di atas form (`object-contain`), tombol toggle show/hide password di `InputGroup` memiliki `aria-label="Tampilkan kata sandi"` / `"Sembunyikan kata sandi"`, target sentuh tombol ≥ 44 px.
 - **Acceptance:** `AC-AUTH-FE-001` — Login valid masuk ke `/home`; error 401/429 tampil ramah; tombol tidak double-submit.
 
-### FR-AUTH-FE-002: Halaman Daftar & Persetujuan Privasi (`/register`) (Status: Pending — Stub BE)
+### FR-AUTH-FE-002: Halaman Daftar & Persetujuan Privasi (`/register`) (Status: Implemented)
 - **Feature:** F-AUTH-01, F-AUTH-03
 - **Memakai API:** `API-AUTH-001` (`POST /api/auth/register`)
 - **Komponen UI Library:** `Card`, `Form`, `TextField`, `Label`, `Input`, `InputGroup`, `Checkbox`, `FieldError`, `Button`, `Alert`, `Link`.
@@ -67,7 +69,7 @@ Pengguna buka /login atau /register
 - **Aksesibilitas:** `aria-describedby` mengarah ke helper aturan password dan `FieldError`.
 - **Acceptance:** `AC-AUTH-FE-002` — Pendaftaran tanpa centang privasi ditolak di client; error email duplikat (`409`) tampil jelas di field email.
 
-### FR-AUTH-FE-003: Auth Guard & Modal Persetujuan Tertunda (Status: Pending — Stub BE)
+### FR-AUTH-FE-003: Auth Guard & Modal Persetujuan Tertunda (Status: Implemented)
 - **Feature:** F-AUTH-03, F-AUTH-04
 - **Memakai API:** `API-AUTH-005` (`GET /api/auth/me`), `API-AUTH-006` (`POST /api/auth/consent`), `API-AUTH-004` (`POST /api/auth/logout`)
 - **Komponen UI Library:** `Modal`, `Button`, `Checkbox`, `Skeleton`, `Alert`.
@@ -120,19 +122,23 @@ hooks/use-auth.ts         # useMe, useLogin, useRegister, useDemoLogin, useLogou
 
 ---
 
-## 7. Fixture Stub (bila BE belum `Done`)
-Selama `SRS_AUTH_BE.md` belum `Done`, `hooks/use-auth.ts` menyediakan fixture `AuthUserResponse` (`id`, `name: "Rani Putri"`, `role: "LEARNER"`, `consentGranted: true`) yang persis mengikuti `types/auth.ts` dengan status modul `Pending — Stub BE`.
+## 7. Verification Notes
+`hooks/use-auth.ts` memakai `AuthUserResponse` (`id`, `name`, `role`, dan
+`consentGranted`) dari kontrak live `types/auth.ts`. Data uji kompatibel hanya
+digunakan dalam test; jalur aplikasi memanggil route auth nyata.
 
 ---
 
-## 8. Edge Cases, Checklist & Open Issues (`[ISI]`)
+## 8. Edge Cases, Checklist & Open Issues
 - **Edge Cases:** Redirect `?next=` wajib divalidasi agar hanya menerima path internal dimulai `/` (bukan `//evil.com`); klik berulang tombol Demo Juri ditahan oleh `isPending`.
 - **Checklist Implementasi:**
   - [ ] Halaman `/login` & `/register` responsif di 360px dan 1280px tanpa tombol overlap (`flex-col sm:flex-row`).
   - [ ] Tidak ada `<button>` di dalam `<button>` atau `<Link>` di dalam `<button>`.
   - [ ] Hanya `iconoir-react` yang di-import.
-- **`[ISI]` TS-02, TS-05, TS-06:** Menunggu konfirmasi library auth (Auth.js / Better Auth / custom cookie), HeroUI v3, dan `iconoir-react`.
-- **`[ISI]` Aset Brand:** Logo khusus InterviU belum ada di `design-refference/`; sementara pakai wordmark serif `Platypi` bersih sesuai `design-refference/DESIGN.md`.
+- Custom session cookie, HeroUI v3, dan `iconoir-react` sudah menjadi keputusan
+  implementasi pada snapshot saat ini. Google OAuth tetap stretch/pending di sisi BE.
+- Aset foto landing dari repo referensi masih memerlukan verifikasi credit/licence
+  final sebelum rilis publik.
 
 ---
 

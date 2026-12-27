@@ -12,20 +12,41 @@ inclusion: auto
 
 Kamu mewarisi sebuah proyek lomba bernama **InterviU** (IDN International Festival 2026 — Web Design & Development Competition, tema *Young Innovators, Global Explorers*).
 
+### Snapshot terbaru (27 Desember 2026)
+
+- Branch `main` tersinkron dengan `origin/main` pada commit `98a739f`.
+- FE+BE sudah menjadi satu aplikasi Next.js monorepo; jangan gunakan catatan lama
+  di bawah yang menyebut `app/api/**` kosong atau seluruh rute masih `Pending`.
+- Validasi terakhir: typecheck pass, lint pass, dan 35 test files / 291 tests pass.
+- Perubahan UX terbaru: landing motion native dengan reduced-motion, feedback loading
+  CV yang aksesibel di `/career`, fakta CV tanpa pill background, serta status analisis
+  Visi yang dipusatkan di kartu pertanyaan agar tidak overlap.
+- Export PDF server-side, live URL, browser matrix, Lighthouse, dan verifikasi
+  deployment masih merupakan pekerjaan submission, bukan fitur yang boleh diklaim
+  selesai.
+
+Gunakan `docs/03_RUNBOOK.md`, `docs/00_SRS_INDEX.md`, dan `docs/EXECUTION_LOG_FE.md`
+sebagai sumber status terbaru. Bagian historis di bawah dipertahankan untuk konteks
+handover lama.
+
 **Produk (1 kalimat):** web app latihan wawancara kerja berbahasa asing untuk pelajar SMK dan lulusan baru Indonesia yang mau magang di perusahaan berbahasa Inggris/Jerman/Jepang. User unggah CV → AI Agent menyusun rencana wawancara → mewawancarai 6 pertanyaan → feedback dua jalur terpisah (**Isi** = apa yang dijawab, **Bahasa** = bagaimana jawaban itu diucapkan atau ditulis) → Agent mengingat kelemahan berulang antar sesi (*Catatan Bahasa Pribadi*).
 
 **Target user:** Rani (17 tahun SMK, utama HP), Dika (22 tahun lulusan baru, laptop + HP). Copy UI berbahasa Indonesia.
 
 **Meja kerja kamu sekarang:**
 - Repo `C:\Users\Glooms\Documents\Interviu`, branch `main`
-- HEAD = `bf55b6c docs: update HANDOVER_PROMPT to EXEC-033 baseline (UI improvements /history + /room)`
-- Working tree **TIDAK bersih** (per EXEC-044): **63 file termodifikasi + 14 untracked** (`app/(public)/orbs/`, `components/demo/thinking-orbs-demo.tsx`, `components/history/`, `components/interview/`, `components/mascot/VisiMascot.tsx`, `components/mascot/labels.ts`, `components/ui/thinking-orbs.tsx`, `hooks/use-live-call.ts`, `lib/demo/stub-report.ts`, `lib/demo/stub-sessions.ts`, `lib/live-audio.ts`, `lib/session-format.ts`, `tests/live-audio.test.ts`, `contoh_glass.md`). Isi perubahan kumulatif EXEC-035…EXEC-044: promosi palet global + card system satu lapis → perapian `/practice` → maskot `visi-react` → room mode panggilan layar penuh → voice orb ganti meter volume → panggung Room (orb di bawah maskot + panel obrolan) → pemisahan `/history` vs `/report` → **redesign `/career`**. Belum di-commit; biarkan apa adanya kecuali user memutuskan.
-- **Backend belum ada sama sekali.** `app/api/**` kosong; tidak ada `lib/domain`, `lib/scoring`, `lib/db/schema.ts`, `lib/env.ts`, `drizzle/`. FE jalan **stub mode**: `USE_STUB_BE = process.env.NEXT_PUBLIC_USE_STUB_BE !== "false"` (default `true`). Semua data dari fixture di `hooks/*.ts`, bentuknya persis mengikuti DTO.
-- Log eksekusi: **EXEC-044** adalah entri terakhir (redesign `/career`: hero 2 kolom + tile langkah bermaskot, saran dimuat otomatis, kartu saran diperkaya; typecheck/lint/test/build hijau + verifikasi visual headless).
+> Catatan historis berikut berasal dari baseline sebelum monorepo. Jangan gunakan
+> sebagai status kerja saat ini; snapshot aktif ada di bagian "Snapshot terbaru" di
+> atas dan di `docs/03_RUNBOOK.md`.
+- Baseline lama: HEAD `bf55b6c`, working tree berisi perubahan kumulatif EXEC-035…EXEC-044.
+- Baseline lama menyebut backend kosong dan FE berjalan dalam stub mode. Itu sudah
+  tidak berlaku setelah merge FE+BE dan implementasi route di `app/api/**`.
+- Log terakhir pada baseline lama adalah EXEC-044; log aktif sekarang berlanjut
+  melalui `FE-EXEC-058` sampai `FE-EXEC-061` di `docs/EXECUTION_LOG_FE.md`.
 
 ---
 
-## Rute yang ada (16 total)
+## Rute yang ada pada baseline lama (dipertahankan untuk referensi)
 
 | Rute | File | Status |
 |---|---|---|

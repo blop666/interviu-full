@@ -1,7 +1,9 @@
 # SRS DOC — Frontend
 **Modul:** Dokumen (`DOC`) · **Feature PRD:** F-DOC-01—06 · **Versi:** 1.0
-**Implementation Status:** Pending — Stub BE
+**Implementation Status:** Implemented in the current FE+BE monorepo snapshot (commit `98a739f`)
 **SRS BE terkait:** `docs/srs/be/SRS_DOC_BE.md`
+
+**Last verified:** 27 December 2026 · typecheck, lint, and 35 test files / 291 tests passed.
 **Sumber kebenaran:** `01_PRD.md` §3.2, `00_CODEBASE.md` §7–8, `UNIVERSAL_DESIGN_PLAYBOOK.md` §6 & §7.9
 
 ---
@@ -40,7 +42,7 @@ Pengguna buka /setup
 
 ## 3. Functional Requirements
 
-### FR-DOC-FE-001: Unggah CV & Validasi Pra-Kirim (Status: Pending — Stub BE)
+### FR-DOC-FE-001: Unggah CV & Validasi Pra-Kirim (Status: Implemented)
 - **Feature:** F-DOC-01, F-DOC-02, F-DOC-05
 - **Memakai API:** `API-DOC-001` (`POST /api/documents`)
 - **Komponen UI Library:** `Card`, `Tabs`, `Button`, `Alert`, `ProgressBar`, `Badge`, `Chip`, plus adaptasi `halo-dropzone` & `file-icons`.
@@ -55,7 +57,7 @@ Pengguna buka /setup
 - **Aksesibilitas:** Dropzone dapat dioperasikan via keyboard (`Enter`/`Space` memicu file picker), `aria-live="polite"` mengumumkan status ekstraksi selesai/gagal.
 - **Acceptance:** `AC-DOC-FE-001` — File > 4 MB ditolak sebelum request; `422` otomatis menawarkan mode tempel teks.
 
-### FR-DOC-FE-002: Fallback Tempel Teks CV (Status: Pending — Stub BE)
+### FR-DOC-FE-002: Fallback Tempel Teks CV (Status: Implemented)
 - **Feature:** F-DOC-03
 - **Memakai API:** `API-DOC-001` (`POST /api/documents`)
 - **Komponen UI Library:** `TextArea`, `TextField`, `Label`, `FieldError`, `Button`, `Description`.
@@ -63,7 +65,7 @@ Pengguna buka /setup
 - **Query/Mutation:** `usePasteDocument()` (`retry: 0`, invalidate `queryKeys.documents(userId)`).
 - **Acceptance:** `AC-DOC-FE-002` — Teks tempel tersimpan dan langsung dapat dipakai ke tahap ekstraksi profil (`PROF`).
 
-### FR-DOC-FE-003: Dokumen Tambahan (Maks. 3) & Hapus Dokumen (Status: Pending — Stub BE)
+### FR-DOC-FE-003: Dokumen Tambahan (Maks. 3) & Hapus Dokumen (Status: Implemented)
 - **Feature:** F-DOC-04, F-DOC-06
 - **Memakai API:** `API-DOC-002` (`GET /api/documents`), `API-DOC-003` (`DELETE /api/documents/[id]`)
 - **Komponen UI Library:** `Card`, `Button`, `AlertDialog` (konfirmasi hapus), `Badge`, `Skeleton`.
@@ -109,18 +111,18 @@ hooks/use-documents.ts    # useDocuments, useUploadDocument, usePasteDocument, u
 
 ---
 
-## 7. Fixture Stub (bila BE belum `Done`)
-`hooks/use-documents.ts` menyediakan fixture `DocumentDTO` (contoh CV siswi SMK RPL) sesuai `types/document.ts` saat status `Pending — Stub BE`.
+## 7. Verification Notes
+`hooks/use-documents.ts` menyediakan data uji kompatibel `DocumentDTO` (contoh CV siswi SMK RPL) sesuai `types/document.ts` pada baseline sebelum wiring live.
 
 ---
 
-## 8. Edge Cases, Checklist & Open Issues (`[ISI]`)
+## 8. Edge Cases, Checklist & Open Issues
 - **Edge Cases:** File PDF kosong/scan gambar (`422`), file berekstensi `.pdf` palsu (`400`), pengguna membatalkan file picker, teks > 60.000 karakter saat paste.
 - **Checklist Implementasi:**
   - [ ] Uji layout tab & action bar pada lebar 360px dan 1280px (anti-overlap).
   - [ ] Tidak ada `<button>` di dalam `<button>` pada baris daftar dokumen.
   - [ ] Seluruh ikon berasal dari `iconoir-react`.
-- **`[ISI]` TS-05 & TS-06:** Menunggu konfirmasi final HeroUI v3 & `iconoir-react`.
+- HeroUI v3 dan `iconoir-react` sudah dipakai pada implementasi saat ini.
 
 ---
 

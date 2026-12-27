@@ -1,7 +1,9 @@
 # SRS SPCH — Frontend
 **Modul:** Suara (`SPCH`) · **Feature PRD:** F-SPCH-01—08 · **Versi:** 1.0
-**Implementation Status:** Pending — Stub BE
+**Implementation Status:** Implemented in the current FE+BE monorepo snapshot (commit `98a739f`)
 **SRS BE terkait:** `docs/srs/be/SRS_SPCH_BE.md`
+
+**Last verified:** 27 December 2026 · typecheck, lint, and 35 test files / 291 tests passed.
 **Sumber kebenaran:** `01_PRD.md` §3.7, `00_TECH_STACK.md` §6, `00_CODEBASE.md` §8 & §10
 
 ---
@@ -45,7 +47,7 @@ Ruang Wawancara (H5):
 
 ## 3. Functional Requirements
 
-### FR-SPCH-FE-001: Cek Dukungan Browser & Izin Mikrofon (Status: Pending — Stub BE)
+### FR-SPCH-FE-001: Cek Dukungan Browser & Izin Mikrofon (Status: Implemented)
 - **Feature:** F-SPCH-01
 - **Komponen UI Library:** `Card`, `Button`, `Badge`, `ProgressBar` / `Meter`, `Alert`.
 - **State UI (5 State Wajib):**
@@ -56,7 +58,7 @@ Ruang Wawancara (H5):
 - **Hook:** `hooks/use-microphone.ts` (tidak menyebut nama vendor).
 - **Acceptance:** `AC-SPCH-FE-001` — Penolakan izin mic tidak menghasilkan error crash dan langsung mengaktifkan mode teks.
 
-### FR-SPCH-FE-002: Pemutaran TTS Pertanyaan & Ekstraksi Level Audio (Status: Pending — Stub BE)
+### FR-SPCH-FE-002: Pemutaran TTS Pertanyaan & Ekstraksi Level Audio (Status: Implemented)
 - **Feature:** F-SPCH-03, F-SPCH-06
 - **Memakai API:** `API-SPCH-002` (`POST /api/speech/tts`)
 - **Komponen UI Library:** `Button` (`"Dengarkan"`), `Badge` (`"Membacakan..."`), `Alert`, `Spinner`.
@@ -67,7 +69,7 @@ Ruang Wawancara (H5):
   - Bila `API-SPCH-002` gagal (`502`), pertanyaan tetap tampil sebagai teks dan user tetap dapat melanjutkan sesi (`BR-SPCH-004`).
 - **Acceptance:** `AC-SPCH-FE-002` — Audio TTS memicu status `speaking` dan `level > 0` ke Maskot; kegagalan TTS tidak membatalkan wawancara.
 
-### FR-SPCH-FE-003: Rekaman Jawaban Kontinu & Transkripsi Otomatis (Status: Pending — Stub BE)
+### FR-SPCH-FE-003: Rekaman Jawaban Kontinu & Transkripsi Otomatis (Status: Implemented)
 - **Feature:** F-SPCH-02, F-SPCH-04, F-SPCH-06, F-SPCH-07
 - **Memakai API:** `API-SPCH-001` (`POST /api/speech/transcribe`)
 - **Komponen UI Library:** `Badge`, `Spinner`, `Alert`; tanpa tombol rekam/hentikan (mode panggilan).
@@ -109,18 +111,18 @@ lib/live-audio.ts         # stepVad murni (ambang RMS, potong diam, batas durasi
 
 ---
 
-## 6. Fixture Stub (bila BE belum `Done`)
+## 6. Verification Notes
 `hooks/use-speech.ts` menyediakan stub transkrip statis dan silent audio fallback bila key Azure/ElevenLabs belum dikonfigurasi.
 
 ---
 
-## 7. Edge Cases, Checklist & Open Issues (`[ISI]`)
+## 7. Edge Cases, Checklist & Open Issues
 - **Edge Cases:** Pengguna mencabut izin mic di tengah sesi; user meninggalkan halaman saat `MediaRecorder` aktif (wajib `track.stop()` & `AudioContext.close()` saat unmount).
 - **Checklist Implementasi:**
   - [ ] `MediaStream` dan `AudioContext` selalu dibersihkan saat unmount.
   - [ ] Tidak ada nama vendor (Azure/ElevenLabs) di komponen/hook FE.
   - [ ] Seluruh ikon berasal dari `iconoir-react`.
-- **`[ISI]` TS-05 & TS-06:** Menunggu konfirmasi final HeroUI v3 & `iconoir-react`.
+- HeroUI v3 dan `iconoir-react` sudah dipakai pada implementasi saat ini.
 
 ---
 

@@ -1,7 +1,9 @@
 # SRS HOME — Frontend
 **Modul:** Beranda dan Riwayat (`HOME`) · **Feature PRD:** F-HOME-01—05 · **Versi:** 1.0
-**Implementation Status:** Pending — Stub BE
+**Implementation Status:** Implemented in the current FE+BE monorepo snapshot (commit `98a739f`)
 **SRS BE terkait:** `docs/srs/be/SRS_HOME_BE.md`
+
+**Last verified:** 27 December 2026 · typecheck, lint, and 35 test files / 291 tests passed.
 **Sumber kebenaran:** `01_PRD.md` §3.11, `00_CODEBASE.md` §7–8, `UNIVERSAL_DESIGN_PLAYBOOK.md` §6, §7.6 & §7.8
 
 ---
@@ -41,7 +43,7 @@ Setelah login → /home
 
 ## 3. Functional Requirements
 
-### FR-HOME-FE-001: Landing Page (`/`) & Beranda (`/home`) (Status: Pending — Stub BE)
+### FR-HOME-FE-001: Landing Page (`/`) & Beranda (`/home`) (Status: Implemented)
 - **Feature:** F-HOME-01, F-HOME-04
 - **Memakai API:** `API-HOME-001` (`GET /api/home/summary`), `API-PROF-004` (`GET /api/language-notes`)
 - **Komponen UI Library:** `Card`, `Button`, `Badge`, `ProgressBar`, `Skeleton`, `Alert`, `Link`, plus `app-sidebar` / `footer`.
@@ -58,7 +60,7 @@ Setelah login → /home
   kuota suara sebagai baris keempat.
 - **Acceptance:** `AC-HOME-FE-001` — Tidak ada metrik palsu; seluruh modul utama terjangkau dari navigasi utama.
 
-### FR-HOME-FE-002: Perkembangan Antar Sesi & Riwayat Paginated (Status: Pending — Stub BE)
+### FR-HOME-FE-002: Perkembangan Antar Sesi & Riwayat Paginated (Status: Implemented)
 - **Feature:** F-HOME-02, F-HOME-03, F-HOME-05
 - **Memakai API:** `API-HOME-002` (`GET /api/sessions`), `API-HOME-003` (`DELETE /api/sessions/[sessionId]`)
 - **Komponen UI Library:** `Card`, `Tabs` / `Select` (filter bahasa & status), `Table`, `Badge`, `Button`, `AlertDialog`, `Skeleton`, plus `chart-area-interactive` / `cards/metric`.
@@ -110,18 +112,18 @@ hooks/use-home.ts             # useHomeSummary, useSessionsHistory, useDeleteSes
 
 ---
 
-## 6. Fixture Stub (bila BE belum `Done`)
-`hooks/use-home.ts` menyediakan fixture `HomeSummaryDTO` dan `SessionListItemDTO[]` sesuai `types/home.ts`.
+## 6. Verification Notes
+`hooks/use-home.ts` menyediakan data uji kompatibel `HomeSummaryDTO` dan `SessionListItemDTO[]` sesuai `types/home.ts`.
 
 ---
 
-## 7. Edge Cases, Checklist & Open Issues (`[ISI]`)
+## 7. Edge Cases, Checklist & Open Issues
 - **Edge Cases:** Pengguna baru dengan 0 sesi tidak menampilkan grafik kosong yang membingungkan (diganti ajakan latihan pertama); Firefox fallback statis untuk efek scroll di Landing (`RK-NEW-02`).
 - **Checklist Implementasi:**
   - [ ] Landing Page (`/`) bebas badge eyebrow dekoratif di atas H1 dan bebas angka metrik/testimoni palsu.
   - [ ] Kartu riwayat tidak membungkus `<button>` hapus di dalam `<Link>`.
   - [ ] Seluruh ikon berasal dari `iconoir-react`.
-- **`[ISI]` TS-05 & TS-06:** Menunggu konfirmasi final HeroUI v3 & `iconoir-react`.
+- HeroUI v3 dan `iconoir-react` sudah dipakai pada implementasi saat ini.
 
 ---
 
