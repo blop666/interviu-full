@@ -273,6 +273,10 @@ body {
     transition-delay: var(--landing-delay, 0ms);
   }
 
+  /* JS adds .landing-motion-ready only after the client has mounted. Before
+     that, every landing element keeps its normal visible layout as a no-JS /
+     hydration-safe fallback. */
+
   .landing-motion-ready [data-landing-motion="scatter"] {
     transform: translate(-36px, 200px) rotate(-5deg);
   }
