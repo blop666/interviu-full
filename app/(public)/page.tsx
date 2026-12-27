@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Check, Microphone } from "iconoir-react";
 import { Wordmark } from "@/components/layout/Wordmark";
+import { LandingMotion } from "@/components/landing/LandingMotion";
 
 const HELP_CARDS = [
   {
@@ -88,6 +89,7 @@ function LandingImage({ src, alt, className }: { src: string; alt: string; class
 export default function LandingPage() {
   return (
     <div className="landing-page min-h-screen overflow-hidden bg-white text-[var(--color-on-surface)]">
+      <LandingMotion />
       <header className="landing-nav fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-6 sm:pt-6">
         <div className="mx-auto flex min-h-14 max-w-[1180px] items-center gap-4 rounded-full bg-white px-4 py-2 shadow-[0_14px_34px_-18px_rgba(38,34,94,.45)] sm:px-6">
           <Link href="#opening" aria-label="InterviU, kembali ke atas" className="inline-flex shrink-0 items-center">
@@ -117,7 +119,7 @@ export default function LandingPage() {
         <section id="opening" className="landing-hero scroll-mt-24 px-3 pt-3">
           <div className="landing-hero-sky mx-auto flex min-h-[min(800px,100svh)] max-w-[1400px] items-center rounded-[32px] px-5 pb-16 pt-32 sm:px-10 lg:px-16">
             <div className="mx-auto grid w-full max-w-[1180px] gap-10 lg:grid-cols-[.9fr_1.1fr] lg:items-center">
-              <div className="landing-reveal max-w-2xl">
+              <div className="landing-reveal max-w-2xl" data-landing-motion="rise">
                 <div className="mb-5 inline-flex items-center gap-2 rounded-full bg-white/85 px-3 py-1.5 text-xs font-semibold text-[var(--color-primary)] shadow-sm">
                   <span className="size-2 rounded-full bg-[var(--color-primary)]" />
                   Lawan latihan yang sabar
@@ -137,13 +139,13 @@ export default function LandingPage() {
                 </ul>
               </div>
               <div className="landing-hero-collage grid grid-cols-2 gap-3 sm:gap-4">
-                <div className="landing-collage-card col-span-2 min-h-48 bg-white p-5 sm:min-h-56 sm:p-7">
+                <div className="landing-collage-card landing-motion-float col-span-2 min-h-48 bg-white p-5 sm:min-h-56 sm:p-7" data-landing-motion="rise">
                   <p className="text-xs font-semibold text-[var(--color-primary)]">Agent InterviU</p>
                   <p className="mt-3 max-w-sm font-serif-display text-2xl sm:text-3xl">Koreksi yang menunjuk ke kalimatmu sendiri.</p>
                   <div className="mt-5 flex items-center gap-2 text-xs text-[var(--color-secondary)]"><span className="size-2 rounded-full bg-emerald-500" /> Siap membantu latihanmu</div>
                 </div>
-                <div className="landing-collage-image aspect-square overflow-hidden rounded-[24px] bg-[var(--color-surface-mist)]"><LandingImage src="/images/landing/05-visit-3-latih.jpg" alt="Seseorang tersenyum saat panggilan video lewat laptop" /></div>
-                <div className="landing-collage-card flex aspect-square flex-col justify-between bg-[var(--color-on-surface)] p-5 text-white sm:p-7">
+                <div className="landing-collage-image landing-motion-frame aspect-square overflow-hidden rounded-[24px] bg-[var(--color-surface-mist)]" data-landing-motion="frame"><LandingImage src="/images/landing/05-visit-3-latih.jpg" alt="Seseorang tersenyum saat panggilan video lewat laptop" /></div>
+                <div className="landing-collage-card flex aspect-square flex-col justify-between bg-[var(--color-on-surface)] p-5 text-white sm:p-7" data-landing-motion="rise">
                   <Microphone className="size-6 text-[var(--color-tertiary)]" />
                   <p className="font-serif-display text-xl sm:text-2xl">Enam pertanyaan. Satu langkah lebih percaya diri.</p>
                 </div>
@@ -154,14 +156,14 @@ export default function LandingPage() {
 
         <section id="help" className="landing-section scroll-mt-24">
           <div className="landing-wrap">
-            <div className="landing-heading max-w-2xl">
+            <div className="landing-heading max-w-2xl" data-landing-motion="rise">
               <p className="landing-kicker">Yang dilatih di InterviU</p>
               <h2 className="landing-title">Jawaban yang terdengar seperti dirimu, hanya lebih siap.</h2>
               <p className="landing-lead">Lima hal yang paling sering membuat jawaban wawancara terdengar kurang meyakinkan. Tiap kartu menunjukkan contoh sebelum dan sesudah.</p>
             </div>
             <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               {HELP_CARDS.map((card) => (
-                <article key={card.title} className="landing-card flex min-h-72 flex-col justify-between p-6">
+                <article key={card.title} className="landing-card flex min-h-72 flex-col justify-between p-6" data-landing-motion="scatter">
                   <div>
                     <h3 className="landing-card-title">{card.title}</h3>
                     <p className="mt-5 text-sm leading-relaxed"><span className="text-[var(--color-secondary)] line-through">{card.before}</span><span className="mx-2 text-[var(--color-secondary)]">→</span><strong>{card.after}</strong></p>
@@ -169,7 +171,7 @@ export default function LandingPage() {
                   </div>
                   <div className="mt-6 flex items-end justify-between gap-4">
                     <span className="text-xs font-semibold text-[var(--color-primary)]">{card.label}</span>
-                    {card.image && <div className="size-16 overflow-hidden rounded-2xl"><LandingImage src={card.image} alt={card.title} /></div>}
+                    {card.image && <div className="landing-motion-frame size-16 overflow-hidden rounded-2xl" data-landing-motion="frame"><LandingImage src={card.image} alt={card.title} /></div>}
                   </div>
                 </article>
               ))}
@@ -180,15 +182,15 @@ export default function LandingPage() {
         <section id="visit" className="landing-section scroll-mt-24 bg-[var(--color-surface-mist)]">
           <div className="landing-wrap">
             <div className="grid gap-10 lg:grid-cols-[.75fr_1.25fr] lg:items-start">
-              <div className="landing-heading lg:sticky lg:top-28">
+              <div className="landing-heading lg:sticky lg:top-28" data-landing-motion="rise">
                 <p className="landing-kicker">Cara kerja</p>
                 <h2 className="landing-title">Kita unggah, pahami, latih dan tinjau.</h2>
                 <p className="landing-lead">Dari CV sampai laporan, inilah yang terjadi di setiap langkah.</p>
               </div>
               <ol className="space-y-4">
                 {JOURNEY.map(([number, title, body, image]) => (
-                  <li key={number} className="landing-journey-card grid gap-5 p-5 sm:grid-cols-[180px_1fr] sm:p-6">
-                    <div className="aspect-[4/3] overflow-hidden rounded-2xl"><LandingImage src={image} alt={title} /></div>
+                  <li key={number} className="landing-journey-card grid gap-5 p-5 sm:grid-cols-[180px_1fr] sm:p-6" data-landing-motion="rise">
+                    <div className="landing-motion-frame aspect-[4/3] overflow-hidden rounded-2xl" data-landing-motion="frame"><LandingImage src={image} alt={title} /></div>
                     <div className="flex flex-col justify-center">
                       <p className="text-xs font-bold tracking-wider text-[var(--color-primary)] uppercase">Langkah {number}</p>
                       <h3 className="mt-2 landing-card-title">{title}</h3>
@@ -203,7 +205,7 @@ export default function LandingPage() {
 
         <section id="proof" className="landing-section scroll-mt-24">
           <div className="landing-wrap">
-            <div className="landing-heading max-w-2xl"><p className="landing-kicker">Bukti di setiap koreksi</p><h2 className="landing-title">Koreksi yang ada buktinya.</h2><p className="landing-lead">Kamu berhak tahu mengapa jawabanmu dikoreksi. Koreksi tanpa bukti tidak ditampilkan.</p></div>
+            <div className="landing-heading max-w-2xl" data-landing-motion="rise"><p className="landing-kicker">Bukti di setiap koreksi</p><h2 className="landing-title">Koreksi yang ada buktinya.</h2><p className="landing-lead">Kamu berhak tahu mengapa jawabanmu dikoreksi. Koreksi tanpa bukti tidak ditampilkan.</p></div>
             <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {[
                 ["Kutipan nyata", "Setiap koreksi menunjuk ke kalimat yang benar-benar kamu tulis atau ucapkan.", "/images/landing/07-play-1-kutipan-nyata.jpg"],
@@ -211,8 +213,8 @@ export default function LandingPage() {
                 ["Penjelasan Indonesia", "Koreksi dalam bahasa target, penjelasannya dalam bahasamu.", "/images/landing/09-play-3-penjelasan-indonesia.jpg"],
                 ["Pengucapan pendamping", "Kata yang perlu dilatih ditandai tanpa menghakimi dan tidak mengubah skor.", "/images/landing/10-play-4-pengucapan.jpg"],
               ].map(([title, body, image]) => (
-                <article key={title} className="landing-proof-card overflow-hidden">
-                  <div className="aspect-[4/3] overflow-hidden"><LandingImage src={image} alt={title} /></div>
+                <article key={title} className="landing-proof-card overflow-hidden" data-landing-motion="rise">
+                  <div className="landing-motion-frame aspect-[4/3] overflow-hidden" data-landing-motion="frame"><LandingImage src={image} alt={title} /></div>
                   <div className="p-5"><p className="text-sm leading-relaxed"><strong>{title}.</strong> {body}</p></div>
                 </article>
               ))}
@@ -222,11 +224,11 @@ export default function LandingPage() {
 
         <section id="team" className="landing-section scroll-mt-24 bg-[var(--color-on-surface)] text-white">
           <div className="landing-wrap">
-            <div className="landing-heading max-w-2xl"><p className="landing-kicker text-[var(--color-tertiary)]">Siapa di balik sesimu</p><h2 className="landing-title text-white">Empat bagian agent, satu sesi yang terarah.</h2><p className="landing-lead text-white/70">Empat bagian agent bekerja bergantian untuk satu sesimu, dan setiap keputusan punya tujuan yang jelas.</p></div>
+            <div className="landing-heading max-w-2xl" data-landing-motion="rise"><p className="landing-kicker text-[var(--color-tertiary)]">Siapa di balik sesimu</p><h2 className="landing-title text-white">Empat bagian agent, satu sesi yang terarah.</h2><p className="landing-lead text-white/70">Empat bagian agent bekerja bergantian untuk satu sesimu, dan setiap keputusan punya tujuan yang jelas.</p></div>
             <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {AGENTS.map(([title, role, tags, body, image]) => (
-                <article key={title} className="landing-agent-card overflow-hidden border-white/15 bg-white/10">
-                  <div className="aspect-[4/5] overflow-hidden"><LandingImage src={image} alt={title} /></div>
+                <article key={title} className="landing-agent-card overflow-hidden border-white/15 bg-white/10" data-landing-motion="rise">
+                  <div className="landing-motion-frame aspect-[4/5] overflow-hidden" data-landing-motion="frame"><LandingImage src={image} alt={title} /></div>
                   <div className="p-5"><h3 className="landing-card-title text-white">{title}</h3><p className="mt-1 text-xs text-[var(--color-tertiary)]">{role}</p><p className="mt-4 text-xs font-semibold text-white/70">{tags}</p><p className="mt-3 text-sm leading-relaxed text-white/70">{body}</p></div>
                 </article>
               ))}
@@ -236,26 +238,26 @@ export default function LandingPage() {
 
         <section id="languages" className="landing-section scroll-mt-24">
           <div className="landing-wrap">
-            <div className="landing-heading max-w-2xl"><p className="landing-kicker">Ruang latihan</p><h2 className="landing-title">Pilih bahasa latihanmu.</h2><p className="landing-lead">Tiga bahasa, satu tempat untuk membangun kesiapan sebelum bertemu pewawancara sungguhan.</p></div>
+            <div className="landing-heading max-w-2xl" data-landing-motion="rise"><p className="landing-kicker">Ruang latihan</p><h2 className="landing-title">Pilih bahasa latihanmu.</h2><p className="landing-lead">Tiga bahasa, satu tempat untuk membangun kesiapan sebelum bertemu pewawancara sungguhan.</p></div>
             <div className="mt-10 grid gap-4 md:grid-cols-3">
-              {LANGUAGES.map(([title, body, image]) => (<article key={title} className="landing-language-card overflow-hidden"><div className="aspect-[16/10] overflow-hidden"><LandingImage src={image} alt={title} /></div><div className="p-5"><h3 className="landing-card-title">{title}</h3><p className="mt-2 text-sm leading-relaxed text-[var(--color-secondary)]">{body}</p></div></article>))}
+              {LANGUAGES.map(([title, body, image]) => (<article key={title} className="landing-language-card overflow-hidden" data-landing-motion="rise"><div className="landing-motion-frame aspect-[16/10] overflow-hidden" data-landing-motion="frame"><LandingImage src={image} alt={title} /></div><div className="p-5"><h3 className="landing-card-title">{title}</h3><p className="mt-2 text-sm leading-relaxed text-[var(--color-secondary)]">{body}</p></div></article>))}
             </div>
           </div>
         </section>
 
-        <section id="questions" className="landing-section scroll-mt-24 bg-[var(--color-surface-tint)]">
-          <div className="landing-wrap"><div className="landing-heading max-w-2xl"><p className="landing-kicker">Di dalam sesi</p><h2 className="landing-title">Pertanyaan yang akan kamu hadapi.</h2><p className="landing-lead">Pertanyaan pembuka dan motivasi dalam tiga bahasa, disusun dari konteks latihanmu.</p></div><div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{QUESTIONS.map(([question, language, type]) => (<blockquote key={question} className="landing-question-card"><p className="font-serif-display text-xl">“{question}”</p><footer className="mt-6 flex items-center justify-between gap-3 text-xs text-[var(--color-secondary)]"><strong>{language}</strong><span>{type}</span></footer></blockquote>))}</div></div>
+         <section id="questions" className="landing-section scroll-mt-24 bg-[var(--color-surface-tint)]">
+           <div className="landing-wrap"><div className="landing-heading max-w-2xl" data-landing-motion="rise"><p className="landing-kicker">Di dalam sesi</p><h2 className="landing-title">Pertanyaan yang akan kamu hadapi.</h2><p className="landing-lead">Pertanyaan pembuka dan motivasi dalam tiga bahasa, disusun dari konteks latihanmu.</p></div><div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{QUESTIONS.map(([question, language, type]) => (<blockquote key={question} className="landing-question-card" data-landing-motion="rise"><p className="font-serif-display text-xl">“{question}”</p><footer className="mt-6 flex items-center justify-between gap-3 text-xs text-[var(--color-secondary)]"><strong>{language}</strong><span>{type}</span></footer></blockquote>))}</div></div>
         </section>
 
         <section id="limits" className="landing-section scroll-mt-24">
           <div className="landing-wrap grid gap-10 lg:grid-cols-[.8fr_1.2fr]">
-            <div className="landing-heading"><p className="landing-kicker">Batas pemakaian</p><h2 className="landing-title">Apa adanya, supaya tetap adil.</h2><p className="landing-lead">Batas harian ini menjaga layanan tetap berjalan dan bisa dipakai bersama.</p><div className="mt-7 space-y-3 text-sm text-[var(--color-secondary)]"><p><strong className="text-[var(--color-on-surface)]">Apakah skornya resmi?</strong> Tidak. Skor adalah estimasi untuk latihan.</p><p><strong className="text-[var(--color-on-surface)]">Mikrofon bermasalah?</strong> Kamu tetap bisa menjawab dengan mengetik.</p></div></div>
-            <div className="landing-limit-panel"><div className="grid gap-3 sm:grid-cols-2">{[["Sesi baru per hari", "3", "Enam pertanyaan per sesi"], ["Pemanggilan AI per hari", "40", "Dihitung per permintaan"], ["Panjang jawaban", "4.000", "Karakter maksimal"], ["Ukuran CV", "4 MB", "PDF, DOCX, atau tempel teks"]].map(([label, value, note]) => (<div key={label} className="border-b border-[var(--color-border-subtle)] pb-4"><p className="text-sm text-[var(--color-secondary)]">{label}</p><p className="mt-2 font-serif-display text-3xl text-[var(--color-primary)]">{value}</p><p className="mt-1 text-xs text-[var(--color-secondary)]">{note}</p></div>))}</div><p className="mt-6 text-xs text-[var(--color-secondary)]">Batas ini bisa berubah. Kuota dihitung per hari menurut waktu Indonesia bagian barat (WIB).</p></div>
+             <div className="landing-heading" data-landing-motion="rise"><p className="landing-kicker">Batas pemakaian</p><h2 className="landing-title">Apa adanya, supaya tetap adil.</h2><p className="landing-lead">Batas harian ini menjaga layanan tetap berjalan dan bisa dipakai bersama.</p><div className="mt-7 space-y-3 text-sm text-[var(--color-secondary)]"><p><strong className="text-[var(--color-on-surface)]">Apakah skornya resmi?</strong> Tidak. Skor adalah estimasi untuk latihan.</p><p><strong className="text-[var(--color-on-surface)]">Mikrofon bermasalah?</strong> Kamu tetap bisa menjawab dengan mengetik.</p></div></div>
+             <div className="landing-limit-panel" data-landing-motion="rise"><div className="grid gap-3 sm:grid-cols-2">{[["Sesi baru per hari", "3", "Enam pertanyaan per sesi"], ["Pemanggilan AI per hari", "40", "Dihitung per permintaan"], ["Panjang jawaban", "4.000", "Karakter maksimal"], ["Ukuran CV", "4 MB", "PDF, DOCX, atau tempel teks"]].map(([label, value, note]) => (<div key={label} className="border-b border-[var(--color-border-subtle)] pb-4"><p className="text-sm text-[var(--color-secondary)]">{label}</p><p className="mt-2 font-serif-display text-3xl text-[var(--color-primary)]">{value}</p><p className="mt-1 text-xs text-[var(--color-secondary)]">{note}</p></div>))}</div><p className="mt-6 text-xs text-[var(--color-secondary)]">Batas ini bisa berubah. Kuota dihitung per hari menurut waktu Indonesia bagian barat (WIB).</p></div>
           </div>
         </section>
 
         <section id="contact" className="landing-contact scroll-mt-24 px-3 pb-3">
-          <div className="mx-auto grid max-w-[1400px] gap-8 rounded-[32px] bg-[var(--color-surface-tint)] px-5 py-14 sm:px-10 lg:grid-cols-2 lg:px-16 lg:py-20"><div className="max-w-xl"><p className="landing-kicker">Mulai latihan</p><h2 className="landing-title">Siapkan satu sesi yang benar-benar milikmu.</h2><p className="landing-lead">Buat akun, unggah CV, dan pilih bahasa yang ingin kamu latih. Tidak perlu menyiapkan apa pun selain keberanian untuk mencoba.</p></div><div className="flex flex-col justify-center gap-3 sm:flex-row sm:items-center lg:justify-end"><Link href="/register" className="landing-cta">Buat akun gratis <ArrowRight className="size-4" /></Link><Link href="/login" className="landing-secondary-cta">Sudah punya akun? Masuk</Link></div></div>
+           <div className="landing-motion-contact mx-auto grid max-w-[1400px] gap-8 rounded-[32px] bg-[var(--color-surface-tint)] px-5 py-14 sm:px-10 lg:grid-cols-2 lg:px-16 lg:py-20" data-landing-motion="contact"><div className="max-w-xl"><p className="landing-kicker">Mulai latihan</p><h2 className="landing-title">Siapkan satu sesi yang benar-benar milikmu.</h2><p className="landing-lead">Buat akun, unggah CV, dan pilih bahasa yang ingin kamu latih. Tidak perlu menyiapkan apa pun selain keberanian untuk mencoba.</p></div><div className="flex flex-col justify-center gap-3 sm:flex-row sm:items-center lg:justify-end"><Link href="/register" className="landing-cta">Buat akun gratis <ArrowRight className="size-4" /></Link><Link href="/login" className="landing-secondary-cta">Sudah punya akun? Masuk</Link></div></div>
         </section>
       </main>
 

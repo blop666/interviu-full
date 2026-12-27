@@ -189,7 +189,7 @@ export default function CareerPage() {
     }
   };
 
-  const mascotState = suggestCareer.isPending
+  const mascotState = profilePreparing || suggestCareer.isPending
     ? "thinking"
     : result
       ? "happy"
@@ -363,15 +363,33 @@ export default function CareerPage() {
         </Card>
       ) : null}
 
-      {!profile && currentCv && profilePreparing ? (
-        <Card className="card-outline p-8 text-center">
-          <Compass className="mx-auto h-8 w-8 text-[var(--color-primary)] motion-safe:animate-pulse" />
-          <p className="mt-3 text-sm font-medium text-[var(--color-on-surface)]">
-            Menyusun profil dari CV Anda
+      {!profile && profilePreparing ? (
+        <Card
+          role="status"
+          aria-live="polite"
+          className="card-outline relative overflow-hidden p-8 text-center"
+        >
+          <div
+            className="relative mx-auto grid size-14 place-items-center rounded-full bg-[var(--color-surface-tint)] text-[var(--color-primary)] shadow-[0_0_0_8px_rgba(239,237,255,.7)]"
+            aria-hidden="true"
+          >
+            <span className="absolute size-14 rounded-full border-2 border-[var(--color-primary)]/20 border-t-[var(--color-primary)] motion-safe:animate-spin" />
+            <Compass className="size-7 motion-safe:animate-pulse" />
+          </div>
+          <p className="mt-5 text-sm font-semibold text-[var(--color-on-surface)]">
+            Menyusun dan menyimpan profil CV Anda
           </p>
           <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-[var(--color-secondary)]">
-            CV yang sudah diunggah sedang dibaca. Anda tidak perlu mengunggahnya lagi.
+            CV sedang dibaca, dirapikan menjadi profil, lalu disimpan untuk membantu
+            menyiapkan rekomendasi posisi Anda.
           </p>
+          <div className="mx-auto mt-5 flex max-w-xs items-center justify-center gap-2 text-[11px] font-medium text-[var(--color-primary)]">
+            <span className="size-1.5 rounded-full bg-[var(--color-primary)] motion-safe:animate-pulse" />
+            Mohon tunggu sebentar, proses sedang berjalan...
+          </div>
+          <div className="mx-auto mt-3 h-1.5 max-w-xs overflow-hidden rounded-full bg-[var(--color-surface-tint)]" aria-hidden="true">
+            <span className="block h-full w-2/5 rounded-full bg-[var(--color-primary)] motion-safe:animate-[profile-loading_1.6s_ease-in-out_infinite]" />
+          </div>
         </Card>
       ) : null}
 
@@ -493,8 +511,8 @@ export default function CareerPage() {
                         key={fact}
                         className={
                           idx === 0
-                            ? "rounded-full bg-white/12 px-2.5 py-0.5 text-[11px] text-white"
-                            : "rounded-full bg-[var(--color-surface-mist)] px-2.5 py-0.5 text-[11px] text-[var(--color-on-surface)]"
+                            ? "text-[11px] leading-relaxed text-white/85"
+                            : "text-[11px] leading-relaxed text-[var(--color-on-surface)]/75"
                         }
                       >
                         {fact}

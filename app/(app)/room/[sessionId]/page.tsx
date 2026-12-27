@@ -929,23 +929,6 @@ export default function InterviewRoomPage({
                   className="text-[var(--color-primary)]"
                 />
               </div>
-              {(isAdvancing || live.phase === "processing") && (
-                <div
-                  role="status"
-                  aria-live="polite"
-                  className="mt-1 flex items-center gap-2 rounded-full border border-[var(--color-border-card)] bg-white/95 px-4 py-2 shadow-sm backdrop-blur-sm motion-safe:animate-[interviu-ai-enter_280ms_cubic-bezier(.23,1,.32,1)_both]"
-                >
-                  <span className="relative flex size-2">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--color-primary)] opacity-75" />
-                    <span className="relative inline-flex size-2 rounded-full bg-[var(--color-primary)]" />
-                  </span>
-                  <span className="text-xs font-medium text-[var(--color-on-surface)]">
-                    {advancingStep === "generating"
-                      ? "Visi sedang menyusun pertanyaan berikutnya…"
-                      : "Visi sedang menganalisis jawaban Anda…"}
-                  </span>
-                </div>
-              )}
             </div>
           </div>
 
@@ -1001,8 +984,12 @@ export default function InterviewRoomPage({
                     Giliran Anda: silakan bicara sekarang
                   </span>
                 ) : isAdvancing ? (
-                  <span className="flex items-center gap-1.5 font-medium text-[var(--color-secondary)]">
-                    <span className="inline-block size-1.5 rounded-full bg-[var(--color-primary)] animate-pulse" />
+                  <span
+                    role="status"
+                    aria-live="polite"
+                    className="flex items-center gap-1.5 font-medium text-[var(--color-secondary)]"
+                  >
+                    <span className="inline-block size-3 rounded-full border-2 border-[var(--color-primary)]/25 border-t-[var(--color-primary)] motion-safe:animate-spin" />
                     {advancingStep === "generating"
                       ? "Menyiapkan pertanyaan berikutnya…"
                       : "Menganalisis jawaban Anda…"}
