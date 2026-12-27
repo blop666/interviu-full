@@ -52,8 +52,8 @@ export function LandingMotion() {
     animated.forEach((element) => observer.observe(element));
 
     // Reveal anything already visible immediately instead of waiting for an
-    // observer callback. The timeout is a last-resort safety net: motion must
-    // never hide the actual landing content.
+    // observer callback. Elements outside the viewport stay visible by default
+    // and receive their entrance animation when the user scrolls to them.
     const revealVisible = () => {
       const viewportHeight = window.innerHeight;
       animated.forEach((element) => {
@@ -62,10 +62,8 @@ export function LandingMotion() {
       });
     };
     revealVisible();
-    const fallbackReveal = window.setTimeout(() => animated.forEach(reveal), 900);
 
     return () => {
-      window.clearTimeout(fallbackReveal);
       observer.disconnect();
       page.classList.remove("landing-motion-ready");
     };

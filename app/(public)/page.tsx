@@ -90,7 +90,7 @@ export default function LandingPage() {
   return (
     <div className="landing-page min-h-screen overflow-hidden bg-white text-[var(--color-on-surface)]">
       <LandingMotion />
-      <header className="landing-nav fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-6 sm:pt-6">
+      <header className="landing-nav fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-6 sm:pt-6" data-landing-motion="nav">
         <div className="mx-auto flex min-h-14 max-w-[1180px] items-center gap-4 rounded-full bg-white px-4 py-2 shadow-[0_14px_34px_-18px_rgba(38,34,94,.45)] sm:px-6">
           <Link href="#opening" aria-label="InterviU, kembali ke atas" className="inline-flex shrink-0 items-center">
             <Image
