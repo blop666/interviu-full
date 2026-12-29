@@ -452,7 +452,7 @@ textarea.m-field__control { min-height: 120px; resize: vertical; }
 @layer sections {
 #team { padding: clamp(96px, 14vh, 160px) 0 clamp(80px, 12vh, 140px); }
 #team .team__head { margin-bottom: clamp(40px, 6vw, 64px); }
-#team .team__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+#team .team__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 #team .team__card { position: relative; overflow: hidden; min-height: 500px; padding: 22px 22px 0; display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--color-7); background: linear-gradient(180deg, var(--color-1) 55%, var(--color-5)); }
 #team .team__role { color: var(--color-8); }
 #team .team__days { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
@@ -479,14 +479,14 @@ textarea.m-field__control { min-height: 120px; resize: vertical; }
 #places .places__head { display: grid; gap: 18px; max-width: 40rem; }
 #places .places__head .m-text-5 { color: var(--color-8); }
 #places .places__index { display: none; }
-#places .places__list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+#places .places__list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 #places .places__item { display: grid; gap: 18px; align-content: start; }
 #places .places__pic { aspect-ratio: 0.9; overflow: hidden; background: var(--color-7); }
 #places .places__pic img { width: 100%; height: 100%; object-fit: cover; }
 #places .places__item--clinic .places__pic { border-radius: 999px 999px var(--radius-2) var(--radius-2); }
 #places .places__item--home .places__pic { border-radius: 50%; }
 #places .places__item--nursery .places__pic { border-radius: var(--radius-2); }
-#places .places__item--online .places__pic { border-radius: var(--radius-4); }
+
 #places .places__text { display: grid; gap: 8px; }
 #places .places__text .m-text { color: var(--color-8); }
 @media (max-width: 1023px) {
@@ -1124,7 +1124,7 @@ html { --ease-power1-inout: linear(0, 0.0019 3.1%, 0.0077 6.2%, 0.0173 9.3%, 0.0
       <div class="places__stage l-wrap">
         <div class="places__head">
           <h2 class="m-text-2">Pilih ruang latihanmu</h2>
-          <p class="m-text-5">Tiga bahasa dan satu jalan pintas. Pilih yang sesuai dengan perusahaan yang kamu incar.</p>
+          <p class="m-text-5">Tiga bahasa. Pilih yang sesuai dengan perusahaan yang kamu incar.</p>
         </div>
         <ul class="places__list" data-8b-items data-8b-copies="1">
           <li class="places__item places__item--clinic">
@@ -1138,10 +1138,6 @@ html { --ease-power1-inout: linear(0, 0.0019 3.1%, 0.0077 6.2%, 0.0173 9.3%, 0.0
           <li class="places__item places__item--nursery">
             <div class="places__pic" data-8b-box="places-pic"><img src="assets/17-places-3-nihongo.jpg" width="5492" height="3452" alt="Jalan ramai bercahaya neon di Shibuya, Tokyo" loading="lazy" style="object-position: 40% 50%"></div>
             <div class="places__text"><h3 class="places__name m-text-3">日本語</h3><p class="m-text">Latihan bahasa sopan dan salam wawancara yang pantas dalam konteks kerja di Jepang.</p></div>
-          </li>
-          <li class="places__item places__item--online">
-            <div class="places__pic" data-8b-box="places-pic"><img src="assets/18-places-4-sesi-contoh.jpg" width="3840" height="2160" alt="Laptop abu-abu di atas meja" loading="lazy" style="object-position: 55% 50%"></div>
-            <div class="places__text"><h3 class="places__name m-text-3">Sesi Contoh</h3><p class="m-text">Lihat satu sesi lengkap tanpa login dan tanpa memakai kuota AI.</p></div>
           </li>
         </ul>
       </div>
