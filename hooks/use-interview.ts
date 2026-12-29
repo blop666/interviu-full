@@ -63,6 +63,18 @@ export async function waitForNextTurn(
 }
 
 /**
+ * A replayed/idempotent answer response may omit `nextTurnPending` even while
+ * the background job that advances the session is still running. The turn
+ * number is the reliable signal that a non-final answer still needs resolving.
+ */
+export function shouldWaitForNextTurn(
+  response: Pick<SubmitAnswerResponse, "nextTurn" | "nextTurnPending" | "turnNumber">,
+  totalTurns: number,
+): boolean {
+  return !response.nextTurn && response.turnNumber < totalTurns;
+}
+
+/**
  * Wait until background evaluation has caught up with the final answer.
  * The session endpoint intentionally returns before evaluation/report work;
  * this keeps the completion dialog honest instead of navigating into a blank

@@ -1,7 +1,58 @@
 import { describe, expect, it } from "vitest";
 
 import { pickNextPlanTopic } from "@/lib/sessions/advance";
+import { shouldWaitForNextTurn } from "@/hooks/use-interview";
 import type { SessionPlanPayload } from "@/lib/db/schema";
+
+describe("shouldWaitForNextTurn", () => {
+  it("polls after an idempotent replay that omitted nextTurnPending", () => {
+    expect(
+      shouldWaitForNextTurn(
+        {
+          nextTurn: null,
+          nextTurnPending: false,
+          turnNumber: 2,
+        },
+        6,
+      ),
+    ).toBe(true);
+  });
+
+  it("does not poll after the final turn", () => {
+    expect(
+      shouldWaitForNextTurn(
+        {
+          nextTurn: null,
+          nextTurnPending: false,
+          turnNumber: 6,
+        },
+        6,
+      ),
+    ).toBe(false);
+  });
+
+  it("does not poll when the response already includes the next turn", () => {
+    expect(
+      shouldWaitForNextTurn(
+        {
+          nextTurn: {
+            id: "turn-3",
+            turnNumber: 3,
+            topicTitle: "Next",
+            questionText: "Question?",
+            isFollowUp: false,
+            delivery: { tone: "neutral" },
+            decisionNote: "",
+            answer: null,
+          },
+          nextTurnPending: false,
+          turnNumber: 2,
+        },
+        6,
+      ),
+    ).toBe(false);
+  });
+});
 
 describe("pickNextPlanTopic", () => {
   const samplePlan: SessionPlanPayload = {

@@ -15,6 +15,7 @@ interface RoomChatPanelProps {
   pronunciation: TranscribeResponseDTO["pronunciation"]["words"];
   isJp?: boolean;
   speakerEnabled: boolean;
+  questionReady?: boolean;
   onSpeakingChange?: (speaking: boolean) => void;
   /** Cadangan mengetik: tampil hanya saat mikrofon tidak aktif. */
   showTextFallback: boolean;
@@ -40,6 +41,7 @@ export function RoomChatPanel({
   pronunciation,
   isJp = false,
   speakerEnabled,
+  questionReady = true,
   onSpeakingChange,
   showTextFallback,
   textValue,
@@ -92,6 +94,7 @@ export function RoomChatPanel({
             text={question}
             targetLang={targetLang}
             speakerEnabled={speakerEnabled}
+            isReady={questionReady}
             onSpeakingChange={onSpeakingChange}
           />
         </div>

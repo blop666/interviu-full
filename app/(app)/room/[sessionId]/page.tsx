@@ -27,6 +27,7 @@ import {
   useStartInterview,
   useStopSession,
   useSubmitAnswer,
+  shouldWaitForNextTurn,
   waitForReportReady,
   waitForNextTurn,
 } from "@/hooks/use-interview";
@@ -244,7 +245,7 @@ export default function InterviewRoomPage({
   const [chatOpen, setChatOpen] = useState(false);
   const [textAnswer, setTextAnswer] = useState("");
   const [answerSeconds, setAnswerSeconds] = useState(0);
-  const [prevLivePhase, setPrevLivePhase] = useState<LivePhase>("idle");
+  const previousLivePhaseRef = useRef<LivePhase>("idle");
   /** Pertanyaan saat ini; dipakai saat mikrofon mati dan giliran maju lewat teks. */
   const [displayQuestion, setDisplayQuestion] = useState<string | null>(null);
   /** Holds the first/next question until TTS actually starts or text fallback is chosen. */
@@ -357,7 +358,7 @@ export default function InterviewRoomPage({
       );
       return res.nextTurn;
     }
-    if (!res.nextTurnPending) return null;
+    if (!shouldWaitForNextTurn(res, state?.totalTurns ?? 6)) return null;
 
     setAdvancingStep("generating");
     const nextTurnNumber = res.turnNumber + 1;
@@ -406,7 +407,11 @@ export default function InterviewRoomPage({
       if (!nextTurn) {
         // Cek jika resolveNextTurn mendapati sesi sudah selesai
         const currentData = queryClient.getQueryData<InterviewStateDTO>(queryKeys.turns(sessionId));
-        if (currentData?.status === "completed") {
+        if (
+          currentData?.status === "completed" ||
+          currentData?.status === "partial" ||
+          currentData?.status === "abandoned"
+        ) {
           setMascotState("happy");
           beginCompletion();
           return null;
@@ -469,16 +474,24 @@ export default function InterviewRoomPage({
   }, [completionPhase, sessionFinished]);
 
   /* ── Panel obrolan mengikuti fase panggilan: terbuka saat Visi bicara
-        dan saat mikrofon gagal. ── */
-  if (prevLivePhase !== live.phase) {
-    setPrevLivePhase(live.phase);
+        dan saat mikrofon gagal. State updates belong in an effect, not during
+        render, otherwise React can interrupt a turn transition mid-render. ── */
+  useEffect(() => {
+    if (previousLivePhaseRef.current === live.phase) return;
+    previousLivePhaseRef.current = live.phase;
+    let timer: number | undefined;
     if (live.phase === "speaking" && !isMobile) {
-      setChatOpen(true);
-      setAnswerSeconds(0);
+      timer = window.setTimeout(() => {
+        setChatOpen(true);
+        setAnswerSeconds(0);
+      }, 0);
     } else if (live.phase === "error") {
-      setChatOpen(true);
+      timer = window.setTimeout(() => setChatOpen(true), 0);
     }
-  }
+    return () => {
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [isMobile, live.phase]);
 
   /* ── Status maskot mengikuti fase panggilan & pemrosesan AI ── */
   const mascotAppState = manualSpeaking
@@ -536,7 +549,11 @@ export default function InterviewRoomPage({
       const nextTurn = await resolveNextTurn(res);
       if (!nextTurn) {
         const currentData = queryClient.getQueryData<InterviewStateDTO>(queryKeys.turns(sessionId));
-        if (currentData?.status === "completed") {
+        if (
+          currentData?.status === "completed" ||
+          currentData?.status === "partial" ||
+          currentData?.status === "abandoned"
+        ) {
           setMascotState("happy");
           beginCompletion();
           return;
@@ -1001,6 +1018,7 @@ export default function InterviewRoomPage({
                   text={activeTurn.questionText}
                   targetLang={state.targetLang}
                   speakerEnabled={speakerOn}
+                  isReady={questionIsRevealed}
                   onSpeakingChange={setManualSpeaking}
                 />
               </div>
@@ -1052,6 +1070,7 @@ export default function InterviewRoomPage({
                 pronunciation={pronunciationWords}
                 isJp={isJp}
                 speakerEnabled={speakerOn}
+                questionReady={questionIsRevealed}
                 onSpeakingChange={setManualSpeaking}
                 showTextFallback={muted || Boolean(live.micError) || Boolean(errorMsg)}
                 textValue={textAnswer}

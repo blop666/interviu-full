@@ -210,26 +210,35 @@ export function useTtsSpeaker() {
             activeAudioSet.add(audio);
 
             let settled = false;
-            const finish = () => {
+            const cleanup = () => {
               if (settled) return;
               settled = true;
               activeAudioSet.delete(audio);
               setIsPlaying(false);
               try {
                 audio.removeEventListener("ended", finish);
-                audio.removeEventListener("error", finish);
+                audio.removeEventListener("error", handleError);
                 audio.removeEventListener("playing", handlePlaying);
               } catch {
                 // ignore
               }
               URL.revokeObjectURL(url);
+            };
+            const finish = () => {
+              if (settled) return;
+              cleanup();
               resolve();
+            };
+            const handleError = () => {
+              if (settled) return;
+              cleanup();
+              reject(new Error("Audio playback failed"));
             };
 
             audio.preload = "auto";
             audio.src = url;
             audio.addEventListener("ended", finish);
-            audio.addEventListener("error", finish);
+            audio.addEventListener("error", handleError);
             const handlePlaying = () => onPlaybackStart?.();
             audio.addEventListener("playing", handlePlaying, { once: true });
             // `pause` juga bisa terjadi spontan pada browser/mobile ketika
@@ -245,10 +254,7 @@ export function useTtsSpeaker() {
             if (playPromise !== undefined) {
               playPromise.catch(() => {
                 // Autoplay dicekal atau decoder gagal → batalkan & fallback ke SpeechSynthesis
-                activeAudioSet.delete(audio);
-                setIsPlaying(false);
-                URL.revokeObjectURL(url);
-                reject(new Error("Audio playback failed or autoplay blocked"));
+                handleError();
               });
             }
           });

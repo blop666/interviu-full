@@ -454,11 +454,13 @@ export function AiMessageActions({
   text,
   targetLang,
   speakerEnabled,
+  isReady = true,
   onSpeakingChange,
 }: {
   text: string;
   targetLang: TargetLang;
   speakerEnabled: boolean;
+  isReady?: boolean;
   onSpeakingChange?: (speaking: boolean) => void;
 }) {
   const handleCopy = async () => {
@@ -477,11 +479,13 @@ export function AiMessageActions({
         purpose="question"
         label="Putar ulang"
         isDisabled={!speakerEnabled}
+        isReady={isReady}
         onSpeakingChange={onSpeakingChange}
       />
       <button
         type="button"
         onClick={() => void handleCopy()}
+        disabled={!isReady}
         className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-white px-3 text-xs font-medium text-[var(--color-secondary)] transition-[background-color,border-color,color,transform] duration-200 hover:-translate-y-0.5 hover:border-[var(--color-primary)] hover:bg-[var(--color-surface-mist)] hover:text-[var(--color-on-surface)]"
       >
         <Copy className="size-3.5" aria-hidden="true" />

@@ -257,7 +257,7 @@ export function useLiveCall({
                 // Teks muncul begitu Visi mulai bicara, bukan setelah audio
                 // selesai - pengguna bisa langsung membaca pertanyaannya.
                 opts.current.onQuestionAudioReady?.(nextTurnNo);
-              }, false),
+              }),
               TTS_PLAYBACK_TIMEOUT_MS,
             );
             // Timeout: suara lama bisa saja masih berbunyi dan ikut
@@ -273,6 +273,11 @@ export function useLiveCall({
         }
         if (!aliveRef.current) return;
         startRecorderRef.current(nextTurnNo);
+      } else if (aliveRef.current) {
+        // If the background turn did not arrive before the polling deadline,
+        // keep the recorder alive on the same turn instead of entering a
+        // listening phase with no recorder attached.
+        startRecorderRef.current(spokenTurnNo);
       }
       setPhase("listening");
     },
@@ -528,6 +533,7 @@ export function useLiveCall({
         stopSpeaking();
         setMicError("Browser tidak mendukung akses mikrofon.");
         setPhase("error");
+        opts.current.onQuestionAudioReady?.(bootTurnNo);
         return;
       }
 
@@ -539,6 +545,7 @@ export function useLiveCall({
         setMicError("Izin mikrofon ditolak atau mikrofon tidak tersedia.");
         setPhase("error");
         opts.current.onError("Izin mikrofon ditolak atau mikrofon tidak tersedia.");
+        opts.current.onQuestionAudioReady?.(bootTurnNo);
         return;
       }
       if (cancelled) {
@@ -557,9 +564,12 @@ export function useLiveCall({
       }
 
       if (typeof window === "undefined" || typeof MediaRecorder === "undefined") {
+        stream.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
         setMicError("Perekam suara tidak tersedia di browser ini.");
         setPhase("error");
         opts.current.onError("Perekam suara tidak tersedia di browser ini.");
+        opts.current.onQuestionAudioReady?.(bootTurnNo);
         return;
       }
 

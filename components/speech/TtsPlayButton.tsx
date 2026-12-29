@@ -11,6 +11,7 @@ interface TtsPlayButtonProps {
   purpose: "question" | "pronunciation_example";
   label?: string;
   isDisabled?: boolean;
+  isReady?: boolean;
   onSpeakingChange?: (speaking: boolean) => void;
 }
 
@@ -20,6 +21,7 @@ export function TtsPlayButton({
   purpose,
   label = "Putar Suara",
   isDisabled = false,
+  isReady = true,
   onSpeakingChange,
 }: TtsPlayButtonProps) {
   const { speak, isPlaying } = useTtsSpeaker();
@@ -38,7 +40,7 @@ export function TtsPlayButton({
       type="button"
       variant="outline"
       size="sm"
-      isDisabled={isDisabled || isPlaying}
+      isDisabled={isDisabled || !isReady || isPlaying}
       onPress={handlePlay}
       className="min-h-[36px] rounded-full border-[var(--color-border)] px-3 text-xs font-medium"
     >
