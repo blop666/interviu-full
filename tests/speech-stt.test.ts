@@ -134,7 +134,7 @@ describe("format aksara Jepang pada adapter Groq", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(requests[0].get("language")).toBeNull();
-    expect(requests[1].get("language")).toBe("ja");
+    expect(requests[1].get("language")).toBeNull();
     expect(requests[1].get("prompt")).toContain("ひらがな");
     expect(result.transcript).toBe("私は開発者です。");
     expect(result.detectedLanguage).toBe("Japanese");

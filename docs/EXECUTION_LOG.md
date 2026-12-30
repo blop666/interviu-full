@@ -2291,4 +2291,41 @@ memastikan payload log tidak memuat `wss://`, `Sec-MS-GEC`, `muid`, atau teks so
    mencurigakan; timeout repair dibatasi 8 detik.
 2. Entri berikutnya: **EXEC-027**.
 
+## EXEC-027 (30 Des 2026) - Hapus Pemaksaan `language=ja` pada Retry Repair Jepang
+
+### Masalah
+- Retry repair pada `lib/providers/stt/groq.ts` masih mengirim parameter
+  multipart `language=ja`, walaupun request primer sudah auto-detect.
+- Pemaksaan tersebut dapat membuat Whisper menerjemahkan atau merusak ucapan
+  non-Jepang yang direkam dalam sesi `ja-JP`; hasil produksi yang aneh muncul
+  setelah perubahan sebelumnya.
+
+### Perubahan
+- Request primer Groq tetap auto-detect dan tidak berubah.
+- Request repair Jepang sekarang juga auto-detect: hanya prompt aksara Jepang
+  yang dikirim, tanpa field `language`.
+- Hasil repair tetap hanya diterima bila mengandung kana/kanji; bila tidak,
+  transkrip primer dipertahankan.
+- Tes adapter mengunci bahwa request primer dan retry sama-sama tidak memiliki
+  parameter `language`, serta tetap memverifikasi preservasi English dan
+  Indonesian (`gua Advino dari SMK`).
+
+### Files Changed
+- `lib/providers/stt/groq.ts` (DIUBAH) - hapus `language: "ja"` dari request
+  repair dan pertahankan validasi aksara Jepang.
+- `tests/speech-stt.test.ts` (DIUBAH) - ekspektasi retry kembali auto-detect.
+
+### Verification
+- `npm run typecheck` -> lulus.
+- `npm run lint` -> lulus.
+- `npm run test` -> 37 test files passed (312 tests passed).
+- `NEXT_DIST_DIR=.next-gate npm run build` -> lulus.
+- `git diff --check` -> lulus.
+
+### Known Issues / Next Step
+1. Repair tetap hanya berjalan pada sesi `ja-JP` dengan output yang dicurigai;
+   sesi bahasa lain tidak menjalankan konversi Jepang.
+2. Verifikasi rekaman Jepang, English, dan Indonesian perlu diulang pada
+   deployment setelah commit ini dipublikasikan.
+
 

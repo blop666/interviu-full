@@ -179,8 +179,12 @@ export const groqSttProvider: SpeechToTextProvider = {
         request.targetLang === "ja-JP" &&
         needsJapaneseScriptRepair(payload.text, payload.language)
       ) {
+        // Keep the repair request auto-detected as well. The prompt asks for
+        // Japanese script when the speech is Japanese, but forcing
+        // `language=ja` can translate or distort non-Japanese audio recorded
+        // during a Japanese practice session.
         const repaired = await sendRequest(
-          { language: "ja", prompt: JAPANESE_SCRIPT_REPAIR_PROMPT },
+          { prompt: JAPANESE_SCRIPT_REPAIR_PROMPT },
           8_000,
         );
 
