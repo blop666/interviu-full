@@ -19,7 +19,7 @@ loadEnvFile({ path: [".env.local", ".env"] });
 
 const BASE = process.env.GATE_BASE ?? "http://localhost:3100";
 const EMAIL = (process.env.DEMO_JUDGE_EMAIL ?? "demo@interviu.local").trim().toLowerCase();
-const PASSWORD = process.env.DEMO_JUDGE_PASSWORD ?? "juri12345";
+const PASSWORD = process.env.DEMO_JUDGE_PASSWORD ?? "D@ttebasa2009";
 
 type GateStep = { name: string; ok: boolean; detail: string };
 const steps: GateStep[] = [];
@@ -72,7 +72,7 @@ async function main(): Promise<void> {
   const demoLogin = await callApi("/api/auth/demo", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({}),
+    body: JSON.stringify({ password: PASSWORD }),
   });
   const demoUser = demoLogin.body?.data?.user;
   record(

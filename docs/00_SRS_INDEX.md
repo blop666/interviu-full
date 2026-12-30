@@ -95,7 +95,7 @@ entri `EXEC-011`).
 | `API-OPS-002` | `GET /api/usage` | `FR-OPS-BE-003` | `FR-HOME-FE-001` | `use-home` | `UsageSummaryDTO` | Verified | Kuota WIB |
 | `API-AUTH-001` | `POST /api/auth/register` | `FR-AUTH-BE-001` | `FR-AUTH-FE-002` | `use-auth` | `RegisterRequest`, `AuthUserResponse` | Verified | + Consent |
 | `API-AUTH-002` | `POST /api/auth/login` | `FR-AUTH-BE-001` | `FR-AUTH-FE-001` | `use-auth` | `LoginRequest`, `AuthUserResponse` | Verified | — |
-| `API-AUTH-003` | `POST /api/auth/demo` | `FR-AUTH-BE-004` | `FR-AUTH-FE-001` | `use-auth` | `AuthUserResponse` | Verified | Satu-klik login DEMO_JUDGE, proteksi hard-delete, reset sandbox teruji via gate:demo (`EXEC-012`) |
+| `API-AUTH-003` | `POST /api/auth/demo` | `FR-AUTH-BE-004` | `FR-AUTH-FE-001` | `use-auth` | `DemoLoginRequest`, `AuthUserResponse` | Verified | Password diverifikasi server-side sebelum session; proteksi hard-delete dan reset sandbox teruji via gate:demo |
 | `API-AUTH-004` | `POST /api/auth/logout` | `FR-AUTH-BE-001` | `FR-AUTH-FE-003` | `use-auth` | `LogoutResponse` | Verified | — |
 | `API-AUTH-005` | `GET /api/auth/me` | `FR-AUTH-BE-001` | `FR-AUTH-FE-003` | `use-auth` | `AuthUserResponse` | Verified | — |
 | `API-AUTH-006` | `POST /api/auth/consent` | `FR-AUTH-BE-003` | `FR-AUTH-FE-003` | `use-auth` | `ConsentRequest` | Verified | — |

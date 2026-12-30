@@ -23,7 +23,7 @@ Modul `AUTH` menangani halaman masuk, pendaftaran, tombol akun demo juri, perset
 Pengguna buka /login atau /register
   ├─ Pilih "Masuk dengan Google" → GET /api/auth/google → callback
   │     └─ Jika consentGranted === false → tampilkan ConsentModal → POST /api/auth/consent → /home
-  ├─ Pilih "Coba Akun Demo Juri" → POST /api/auth/demo → set cookie sandbox → /home
+  ├─ Pilih "Coba Akun Demo Juri" → modal password → POST /api/auth/demo { password } → set cookie sandbox → /home
   └─ Isi Form Email & Password → validasi client → POST /api/auth/login | /register
         ├─ Sukses → setQueryData(queryKeys.me) → redirect /home (atau ?next= internal aman)
         └─ Gagal (401/409/429) → tampilkan pesan aman di FieldError / Alert
@@ -49,14 +49,14 @@ Pengguna buka /login atau /register
 - **Memakai API:** `API-AUTH-002` (`POST /api/auth/login`), `API-AUTH-003` (`POST /api/auth/demo`), `API-AUTH-007` (`GET /api/auth/google`)
 - **Komponen UI Library:** `Card`, `Form`, `TextField`, `Label`, `Input`, `InputGroup`, `FieldError`, `Button`, `Alert`, `Separator`, `Link`, `Spinner`.
 - **State UI (5 State Wajib):**
-  - *Loading:* Tombol submit menampilkan `Spinner` + teks `"Memproses..."` dan `isDisabled={true}`; tombol Google & Demo juga disabled agar tidak terjadi race condition.
+  - *Loading:* Tombol submit menampilkan `Spinner` + teks `"Memproses..."` dan `isDisabled={true}`; tombol Google & Demo juga disabled agar tidak terjadi race condition. CTA demo membuka modal password sebelum request dikirim.
   - *Empty / Initial:* Form kosong dengan placeholder realistis (`nama@email.com`), tanpa data dummy terisi.
-  - *Error:* Error validasi format email/password tampil di `FieldError` tepat di bawah input; error `401` atau `429` tampil di `Alert` atas form tanpa membocorkan apakah email terdaftar.
+  - *Error:* Error validasi format email/password tampil di `FieldError` tepat di bawah input; error `401` atau `429` login biasa tampil di `Alert` atas form tanpa membocorkan apakah email terdaftar. Password demo yang salah menampilkan error `401` di modal.
   - *Disabled / Partial:* Tombol submit tidak memicu double-submit saat `isPending`.
   - *Success:* Simpan `AuthUserResponse` ke `queryKeys.me` dan arahkan ke `/home` (atau `?next=...` yang divalidasi relative path).
 - **Query/Mutation:** `useLogin()` (`retry: 0`), `useDemoLogin()` (`retry: 0`).
 - **Copy key:** `auth.login.title` (`"Masuk ke InterviU"`), `auth.login.demoCta` (`"Coba Akun Demo Juri"`), `auth.login.googleCta` (`"Masuk dengan Google"`), `auth.login.noAccount` (`"Belum punya akun? Daftar"`).
-- **Aksesibilitas:** Wordmark/logo di atas form (`object-contain`), tombol toggle show/hide password di `InputGroup` memiliki `aria-label="Tampilkan kata sandi"` / `"Sembunyikan kata sandi"`, target sentuh tombol ≥ 44 px.
+- **Aksesibilitas:** Logo landing hanya ditampilkan di `/login`; tombol toggle show/hide password di `InputGroup` memiliki `aria-label="Tampilkan kata sandi"` / `"Sembunyikan kata sandi"`, target sentuh tombol ≥ 44 px.
 - **Acceptance:** `AC-AUTH-FE-001` — Login valid masuk ke `/home`; error 401/429 tampil ramah; tombol tidak double-submit.
 
 ### FR-AUTH-FE-002: Halaman Daftar & Persetujuan Privasi (`/register`) (Status: Implemented)

@@ -206,7 +206,7 @@ Hanya di server; `.env.example` berisi nama tanpa nilai.
 |---|---|---|
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Batch 5 | OAuth Google — belum ada di kode; jangan diisi dulu |
 | `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID_EN` / `_DE` / `_JA` | MVP+ | TTS premium opsional — tidak dipakai MVP |
-| `DEMO_JUDGE_PASSWORD` | skrip seed | Dipakai **hanya** `scripts/seed-demo-judge.ts`, bukan oleh `lib/env.ts` |
+| `DEMO_JUDGE_PASSWORD` | skrip seed/gate | Dipakai `scripts/seed-demo-judge.ts` dan `scripts/gate-demo-judge.ts`; API memverifikasi payload terhadap hash DB dan tidak membaca password plaintext dari env |
 
 Variabel divalidasi saat startup di `lib/env.ts` (**fail-fast** saat module
 load); aplikasi gagal cepat bila ada yang hilang, dan pesan error hanya

@@ -1,11 +1,27 @@
 import { eq } from "drizzle-orm";
 
 import { recordAuditEvent } from "@/lib/audit/logger";
-import { createSession, setSessionCookie } from "@/lib/auth/session";
+import {
+  burnPasswordVerification,
+  verifyPassword,
+} from "@/lib/auth/password";
+import {
+  createSession,
+  purgeExpiredSessions,
+  setSessionCookie,
+} from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { users, type UserRole } from "@/lib/db/schema";
+import { demoLoginSchema } from "@/lib/domain/auth";
 import { env } from "@/lib/env";
-import { fail, getClientIp, handleError, newRequestId, ok } from "@/lib/http";
+import {
+  fail,
+  getClientIp,
+  handleError,
+  newRequestId,
+  ok,
+  parseJsonBody,
+} from "@/lib/http";
 import { assertRateLimit } from "@/lib/rate-limit";
 import type { AuthUserResponse } from "@/types/auth";
 
@@ -27,6 +43,8 @@ export async function POST(request: Request) {
       );
     }
 
+    const body = await parseJsonBody(request, demoLoginSchema);
+
     await assertRateLimit({
       key: `auth:demo:ip:${getClientIp(request)}`,
       limit: DEMO_LIMIT,
@@ -40,6 +58,7 @@ export async function POST(request: Request) {
         id: users.id,
         name: users.name,
         email: users.email,
+        passwordHash: users.passwordHash,
         role: users.role,
       })
       .from(users)
@@ -55,6 +74,27 @@ export async function POST(request: Request) {
       );
     }
 
+    if (!demoUser.passwordHash) {
+      await burnPasswordVerification(body.password);
+      return fail(
+        "NOT_FOUND",
+        "Akun demo juri belum disiapkan di database.",
+        { requestId },
+      );
+    }
+
+    const valid = await verifyPassword(body.password, demoUser.passwordHash);
+    if (!valid) {
+      await recordAuditEvent({
+        action: "auth.demo_login_failed",
+        resourceType: "user",
+        resourceId: demoUser.id,
+        metadata: { reason: "bad_password" },
+      });
+      return fail("UNAUTHENTICATED", "Kata sandi demo salah.", { requestId });
+    }
+
+    await purgeExpiredSessions();
     const session = await createSession(demoUser.id);
     await setSessionCookie(session.token, session.expiresAt);
 

@@ -38,6 +38,7 @@ Juri login sebagai DEMO_JUDGE → klik Reset Sandbox → POST /api/demo/reset
 
 ### BR-DEMO-003: Kredensial Demo Tidak Di-commit
 - Akun `DEMO_JUDGE` di-seed menggunakan nilai environment (`DEMO_JUDGE_EMAIL`, `DEMO_JUDGE_PASSWORD`), tidak pernah ditulis plaintext di kode sumber publik.
+- Endpoint autentikasi demo memeriksa password request terhadap hash akun sebelum membuat session; endpoint reset sandbox tetap menerima body `{}`.
 
 ---
 

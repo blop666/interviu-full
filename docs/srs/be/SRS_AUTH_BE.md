@@ -43,6 +43,7 @@ Client (Login / Register)
 
 ### BR-AUTH-005: Akun Demo Juri (`DEMO_JUDGE`, `F-AUTH-06`)
 - Akun demo juri disediakan untuk penilaian lomba. Kredensial demo **tidak boleh** di-hardcode di source code publik (diambil dari env atau seed khusus sandbox). Role `DEMO_JUDGE` terisolasi di sandbox dan tidak dapat menyentuh data `LEARNER` nyata.
+- Login demo wajib memverifikasi password yang dikirim pengguna terhadap `users.password_hash` akun demo. Password plaintext tidak pernah disimpan atau dikembalikan oleh API.
 
 ### BR-AUTH-006: Rate Limit & Anti-Abuse (`F-AUTH-07`)
 - Endpoint `/api/auth/login` dan `/api/auth/register` dibatasi maksimal **10 percobaan / 15 menit** per IP + email; melebihi batas mengembalikan `429 RATE_LIMITED`.
@@ -114,9 +115,16 @@ Kontrak envelope standar: `ApiSuccess<T>` (`{ data, meta: { requestId } }`) dan 
 ### API-AUTH-003: Masuk Akun Demo Juri
 - **Method dan route:** `POST /api/auth/demo`
 - **Auth/Role/Ownership:** Publik (hanya aktif jika `DEMO_JUDGE_ENABLED=true`).
-- **Request Body:** `{}` (kosong).
+- **Request Body (`DemoLoginRequest`):**
+```json
+{
+  "password": "PasswordDemo123"
+}
+```
 - **Response (`200 OK` — `AuthUserResponse`):** Mengembalikan user ber-role `DEMO_JUDGE` dengan `consentGranted: true` dan set session cookie sandbox.
-- **Error mapping:** `403 FORBIDDEN` (jika demo mode dinonaktifkan), `429 RATE_LIMITED`.
+- **Error mapping:** `400 VALIDATION_ERROR` (password kosong/terlalu panjang), `401 UNAUTHENTICATED` (password demo salah), `403 FORBIDDEN` (jika demo mode dinonaktifkan), `404 NOT_FOUND` (akun demo belum disiapkan), `429 RATE_LIMITED`.
+- **Rate limit:** Maksimal 5 percobaan per 15 menit per IP; tetap berlaku sebelum verifikasi password.
+- **Audit:** Catat `auth.demo_login_failed` saat verifikasi password gagal dan `auth.demo_login` setelah login berhasil.
 
 ### API-AUTH-004: Keluar (Logout)
 - **Method dan route:** `POST /api/auth/logout`

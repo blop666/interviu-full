@@ -3,7 +3,7 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Button, Form, Input, InputGroup, Label, Separator, TextField } from "@heroui/react";
+import { Button, Form, Input, InputGroup, Label, Modal, Separator, TextField } from "@heroui/react";
 import { Eye, EyeClosed, UserCircle, WarningTriangle } from "iconoir-react";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { useDemoLogin, useLogin } from "@/hooks/use-auth";
@@ -22,6 +22,10 @@ function LoginContent() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [demoOpen, setDemoOpen] = useState(false);
+  const [demoPassword, setDemoPassword] = useState("");
+  const [showDemoPassword, setShowDemoPassword] = useState(false);
+  const [demoError, setDemoError] = useState<string | null>(null);
 
   const login = useLogin();
   const demoLogin = useDemoLogin();
@@ -45,13 +49,26 @@ function LoginContent() {
   };
 
   const handleDemo = async () => {
-    setErrorMsg(null);
+    setDemoPassword("");
+    setShowDemoPassword(false);
+    setDemoError(null);
+    setDemoOpen(true);
+  };
+
+  const handleDemoSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!demoPassword) {
+      setDemoError("Kata sandi demo wajib diisi.");
+      return;
+    }
+    setDemoError(null);
     try {
-      await demoLogin.mutateAsync();
+      await demoLogin.mutateAsync({ password: demoPassword });
+      setDemoOpen(false);
       router.push("/home");
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : "Akun demo sedang tidak tersedia."
+      setDemoError(
+        err instanceof Error ? err.message : "Akun demo sedang tidak tersedia.",
       );
     }
   };
@@ -60,6 +77,7 @@ function LoginContent() {
     <AuthShell
       title="Masuk ke InterviU"
       subtitle="Lanjutkan latihan wawancara kerja bahasa asing Anda dengan tenang."
+      logoSrc="/landing/assets/interviu-logo.png"
     >
       {errorMsg && (
         <div
@@ -150,9 +168,90 @@ function LoginContent() {
           className="font-medium text-[var(--color-primary)] underline-offset-4 hover:underline"
         >
           Daftar sekarang
-        </Link>
-      </p>
-    </AuthShell>
+         </Link>
+       </p>
+
+       <Modal
+         isOpen={demoOpen}
+         onOpenChange={(open) => {
+           setDemoOpen(open);
+           if (!open) setDemoError(null);
+         }}
+       >
+         <Modal.Backdrop>
+           <Modal.Container>
+             <Modal.Dialog className="mx-4 max-w-md card-flat p-6">
+               <Modal.CloseTrigger />
+               <Form onSubmit={handleDemoSubmit}>
+                 <Modal.Header>
+                   <Modal.Heading className="font-serif-display text-xl text-[var(--color-on-surface)]">
+                     Sesi demo juri
+                   </Modal.Heading>
+                 </Modal.Header>
+                 <Modal.Body className="mt-3 space-y-3">
+                   <p className="text-sm leading-relaxed text-[var(--color-secondary)]">
+                     Masukkan kata sandi untuk membuka sandbox demo.
+                   </p>
+                   <TextField isRequired>
+                     <Label className="text-sm font-medium text-[var(--color-on-surface)]">
+                       Kata sandi demo
+                     </Label>
+                     <InputGroup className="mt-1.5 flex items-center rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] pr-1.5">
+                       <Input
+                         type={showDemoPassword ? "text" : "password"}
+                         value={demoPassword}
+                         onChange={(e) => setDemoPassword(e.target.value)}
+                         placeholder="Masukkan kata sandi demo"
+                         autoFocus
+                         disabled={demoLogin.isPending}
+                         aria-invalid={Boolean(demoError)}
+                         className="w-full border-0 bg-transparent px-3.5 py-2.5 text-sm text-[var(--color-on-surface)]"
+                       />
+                       <button
+                         type="button"
+                         onClick={() => setShowDemoPassword((prev) => !prev)}
+                         aria-label={showDemoPassword ? "Sembunyikan kata sandi demo" : "Tampilkan kata sandi demo"}
+                         className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[var(--color-secondary)] hover:bg-[var(--color-surface-mist)]"
+                       >
+                         {showDemoPassword ? (
+                           <EyeClosed className="h-4 w-4" />
+                         ) : (
+                           <Eye className="h-4 w-4" />
+                         )}
+                       </button>
+                     </InputGroup>
+                   </TextField>
+                   {demoError && (
+                     <p role="alert" className="text-xs font-medium text-red-700">
+                       {demoError}
+                     </p>
+                   )}
+                 </Modal.Body>
+                 <Modal.Footer className="mt-5 flex flex-col gap-2.5 sm:flex-row sm:justify-end">
+                   <Button
+                     type="button"
+                     variant="tertiary"
+                     onPress={() => setDemoOpen(false)}
+                     isDisabled={demoLogin.isPending}
+                     className="min-h-[44px] rounded-full"
+                   >
+                     Batal
+                   </Button>
+                   <Button
+                     type="submit"
+                     variant="primary"
+                     isDisabled={demoLogin.isPending}
+                     className="min-h-[44px] rounded-full bg-[var(--color-primary)] text-white"
+                   >
+                     {demoLogin.isPending ? "Memverifikasi..." : "Masuk ke sesi demo"}
+                   </Button>
+                 </Modal.Footer>
+               </Form>
+             </Modal.Dialog>
+           </Modal.Container>
+         </Modal.Backdrop>
+       </Modal>
+     </AuthShell>
   );
 }
 

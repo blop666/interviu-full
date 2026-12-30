@@ -60,7 +60,7 @@ Tutup keputusan `[ISI]` di `docs/00_TECH_STACK.md` §1:
 | `API-OPS-002` | `GET /api/usage` | *(opsional; FE baca kuota via `/api/home/summary`)* | `?days=1` | `UsageSummaryDTO` |
 | `API-AUTH-001` | `POST /api/auth/register` | `useRegister` | `RegisterRequest` | `AuthUserResponse` (`{ user: AuthUserDTO }`) |
 | `API-AUTH-002` | `POST /api/auth/login` | `useLogin` | `LoginRequest` | `AuthUserResponse` |
-| `API-AUTH-003` | `POST /api/auth/demo` | `useDemoLogin` | `{}` | `AuthUserResponse` (`role: "DEMO_JUDGE"`) |
+| `API-AUTH-003` | `POST /api/auth/demo` | `useDemoLogin` | `DemoLoginRequest` (`{ password }`) | `AuthUserResponse` (`role: "DEMO_JUDGE"`) |
 | `API-AUTH-004` | `POST /api/auth/logout` | `useLogout` | — | `{ loggedOut: boolean }` |
 | `API-AUTH-005` | `GET /api/auth/me` | `useMe` | — | `AuthUserResponse` |
 | `API-AUTH-006` | `POST /api/auth/consent` | `useGrantConsent` | `ConsentRequest` | `{ consentGranted: boolean }` |

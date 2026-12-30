@@ -67,6 +67,13 @@ export const loginSchema = z.object({
     .max(PASSWORD_MAX, "Kata sandi maksimal 72 karakter."),
 });
 
+export const demoLoginSchema = z.object({
+  password: z
+    .string()
+    .min(1, "Kata sandi demo wajib diisi.")
+    .max(PASSWORD_MAX, "Kata sandi maksimal 72 karakter."),
+});
+
 export const consentSchema = z.object({
   version: consentVersionSchema,
   accepted: z.boolean().refine((value) => value === true, {
@@ -76,4 +83,5 @@ export const consentSchema = z.object({
 
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
+export type DemoLoginInput = z.infer<typeof demoLoginSchema>;
 export type ConsentInput = z.infer<typeof consentSchema>;

@@ -81,9 +81,10 @@ npm run db:seed:demo
 
 Skrip di atas menyiapkan akun juri demo secara idempotent (aman diulang).
 `POST /api/auth/demo` hanya aktif bila `DEMO_JUDGE_ENABLED=true` **dan** akun
-sudah di-seed. Password akun juri dibaca dari `DEMO_JUDGE_PASSWORD`
-(default `InterviU#Juri2026`) — variabel ini hanya dipakai skrip seed, bukan
-oleh `lib/env.ts`.
+sudah di-seed. Password akun juri disiapkan melalui `DEMO_JUDGE_PASSWORD`
+(default lokal seed/gate `D@ttebasa2009`). Endpoint memeriksa password request
+terhadap hash akun di database sebelum membuat session. Jika password berubah,
+jalankan ulang `npm run db:seed:demo` agar hash akun tersinkron.
 
 ---
 
@@ -417,8 +418,8 @@ NEXT_PUBLIC_USE_STUB_BE=false   # WAJIB false di produksi
 > asli. Jangan pernah aktifkan di domain produksi.
 
 > **`DEMO_JUDGE_ENABLED=true`** menampilkan tombol "Coba Akun Demo Juri" di
-> halaman login. Endpoint `POST /api/auth/demo` **tidak** memeriksa
-> `DEMO_JUDGE_PASSWORD` - password itu hanya dipakai saat seeding akun.
+> halaman login. Tombol meminta password dan endpoint `POST /api/auth/demo`
+> memverifikasinya terhadap `password_hash` akun demo sebelum membuat sesi.
 > Yang dilindungi: sandbox terisolasi (semua query dibatasi `user_id` akun
 > demo, `POST /api/demo/reset` hanya menghapus data akun demo) plus rate limit
 > 5 permintaan per 15 menit per IP. Aktifkan untuk domain lomba agar juri

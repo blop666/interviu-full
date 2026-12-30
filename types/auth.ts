@@ -25,6 +25,10 @@ export type LoginRequest = {
   password: string;
 };
 
+export type DemoLoginRequest = {
+  password: string;
+};
+
 export type ConsentRequest = {
   version: string;
   accepted: boolean;

@@ -11,7 +11,7 @@
  *
  * Env:
  *   DEMO_JUDGE_EMAIL     (default demo@interviu.local)
- *   DEMO_JUDGE_PASSWORD  (default InterviU#Juri2026)
+ *   DEMO_JUDGE_PASSWORD  (default D@ttebasa2009)
  */
 import { config as loadEnvFile } from "dotenv";
 
@@ -20,7 +20,7 @@ loadEnvFile({ path: [".env.local", ".env"] });
 const EMAIL = (process.env.DEMO_JUDGE_EMAIL ?? "demo@interviu.local")
   .trim()
   .toLowerCase();
-const PASSWORD = process.env.DEMO_JUDGE_PASSWORD ?? "InterviU#Juri2026";
+const PASSWORD = process.env.DEMO_JUDGE_PASSWORD ?? "D@ttebasa2009";
 const CONSENT_VERSION = "2026-12-v1";
 
 async function main(): Promise<void> {

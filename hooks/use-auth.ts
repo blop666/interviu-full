@@ -6,6 +6,7 @@ import { queryKeys } from "@/lib/query-keys";
 import type {
   AuthUserResponse,
   ConsentRequest,
+  DemoLoginRequest,
   LoginRequest,
   RegisterRequest,
 } from "@/types/auth";
@@ -82,7 +83,7 @@ export function useRegister() {
 export function useDemoLogin() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async () => {
+    mutationFn: async (payload: DemoLoginRequest) => {
       if (USE_STUB_BE) {
         return {
           user: {
@@ -96,7 +97,7 @@ export function useDemoLogin() {
       }
       return apiRequest<AuthUserResponse>("/api/auth/demo", {
         method: "POST",
-        body: JSON.stringify({}),
+        body: JSON.stringify(payload),
       });
     },
     onSuccess: (data) => {
