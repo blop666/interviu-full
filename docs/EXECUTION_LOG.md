@@ -2152,7 +2152,7 @@ Menyelesaikan kendala kualitas dan alur panggilan wawancara pada backend berdasa
 
 ---
 
-## EXEC-024 (30 Des 2026) - TTS Edge Dual-Host, Timeout Server Realistis, dan Suara Natural untuk Interviewer
+## EXEC-024 (30 Des 2026) - TTS Edge Dual-Host, Timeout Client Realistis, dan Suara Natural untuk Interviewer
 
 ### Ringkasan
 Suara pewawancara di produksi terdengar robot (`window.speechSynthesis` browser).
@@ -2210,7 +2210,7 @@ memastikan payload log tidak memuat `wss://`, `Sec-MS-GEC`, `muid`, atau teks so
 - `lib/providers/tts/edge.ts` (DIUBAH) - Daftar `EDGE_ENDPOINTS` (dua host), URL/header builder per host, percobaan berurutan dengan timeout 12 detik per host, dan diagnosa `{ endpointId, stage, code, reason }`.
 - `lib/providers/tts/types.ts` (DIUBAH) - Tipe `TtsProviderDiagnostics` + field `diagnostics` pada `TtsProviderError`.
 - `lib/providers/tts/index.ts` (DIUBAH) - Log kegagalan penyedia kini ikut membawa diagnosa adapter + ringkasan saat seluruh penyedia gagal.
-- `hooks/use-speech.ts` (DIUBAH) - `TTS_SERVER_RESPONSE_TIMEOUT_MS` 1.200 ms menjadi 20.000 ms; batas waktu kini berlaku untuk semua pemanggil (termasuk yang tidak memakai fallback browser).
+- `hooks/use-speech.ts` (DIUBAH) - `TTS_SERVER_RESPONSE_TIMEOUT_MS` 1.200 ms menjadi 30.000 ms; batas waktu kini berlaku untuk semua pemanggil (termasuk yang tidak memakai fallback browser).
 - `hooks/use-live-call.ts` (DIUBAH) - Pemutaran pertanyaan interview memakai `allowBrowserFallback = false` supaya suara selalu dari provider server.
 - `tests/speech-edge-endpoints.test.ts` (BARU) - 8 unit test: host, parameter token, keselarasan versi GEC dengan User-Agent, penyusunan URL, dan jaminan token tidak bocor ke header.
 - `tests/speech-edge-fallback.test.ts` (BARU) - 2 unit test: perpindahan ke host kedua saat host pertama gagal + isi log diagnosa.
@@ -2222,7 +2222,9 @@ memastikan payload log tidak memuat `wss://`, `Sec-MS-GEC`, `muid`, atau teks so
 - `npm run speech:smoke` -> 6/6 langkah lulus (Edge TTS en/de/ja, `provider=edge`, MP3 valid; Groq Whisper confidence 0.891).
 - Probe adapter lokal (20 request, 3 bahasa, host dual) -> `ok=20 fail=0`, latensi 0,77-1,55 detik.
 - Matriks host x versi GEC (lokal) -> 79/80 sukses; tidak pernah gagal dua host sekaligus (0/20).
-- Verifikasi produksi (`https://interviu-full.vercel.app`) -> dicatat pada entri lanjutan di bawah setelah deploy.
+- Probe produksi (`https://interviu-full.vercel.app`, deploy `dpl_4vFQx7Ep43AsfTqqtebUzhDGJ6Mu`) -> **12/12 sukses, 0 gagal**, `X-Speech-Provider: edge` di semua request, latensi 3,97-7,14 detik, header `X-Speech-Cache: MISS` (teks unik per probe). Sebelumnya probe yang sama: **7/12 sukses, 5/12 `502`**.
+- Log Vercel pada deploy baru -> **nol** entry `error` (tidak ada Edge yang gagal memakai dua host).
+- Gate Batch 3 produksi (`GATE_BASE=https://interviu-full.vercel.app npm run gate:batch3 -- --api-only`) -> **20/20 gate hijau**. Sebelumnya 19/20: GATE 7 (cache HIT) ikut gagal karena request pertama balas `502`; sekarang `pertama=MISS kedua=HIT byte=13680/13680`.
 
 ### Known Issues / Next Step
 1. Azure TTS dan pronunciation assessment **belum** diimplementasikan (sesuai rencana: fokus Edge dulu).

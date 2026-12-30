@@ -3616,7 +3616,8 @@ Tidak ada perubahan rute. Rute terdampak: `/room/[sessionId]`.
 ### 5. Acceptance Evidence
 - Semua pertanyaan interview dibacakan dengan suara neural provider server (`X-Speech-Provider: edge`).
 - Tidak ada lagi suara robot dari `window.speechSynthesis` pada alur interview.
-- Gate Batch 3 produksi: 19/20 hijau (hanya GATE 7 cache-HIT yang ikut gagal karena 502 yang sering - sudah diperbaiki di sisi server pada `EXEC-024`).
+- Probe produksi setelah deploy: **12/12 request TTS sukses** dengan `X-Speech-Provider: edge` (sebelum perbaikan: 7/12, sisanya `502`). Latensi 3,97-7,14 detik - jauh di bawah batas client 30 detik, jadi client tidak pernah jatuh ke fallback browser.
+- Gate Batch 3 produksi: **20/20 hijau** (sebelum perbaikan 19/20).
 
 ### 6. Verification
 - `npm run typecheck` -> 0 error.
