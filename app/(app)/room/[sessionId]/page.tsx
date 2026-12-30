@@ -1112,9 +1112,8 @@ export default function InterviewRoomPage({
     lastSegment?.turnNo === activeTurn.turnNumber
       ? (lastSegment.pronunciation.words ?? [])
       : [];
-  // Pertanyaan adalah konten utama, bukan konsekuensi dari keberhasilan audio.
-  // Tampilkan segera saat turn tersedia. Callback audio hanya memperbarui
-  // status kesiapan audio dan kontrol aksi, bukan menentukan teks pertanyaan.
+  // Pertanyaan dan audio harus muncul bersamaan. Selama audio belum mulai,
+  // tampilkan state persiapan agar user tidak membaca lebih dulu.
   const questionAudioReady =
     revealedTurnNo === activeTurn.turnNumber;
   const questionText = displayQuestion ?? activeTurn.questionText;
@@ -1127,7 +1126,10 @@ export default function InterviewRoomPage({
    * Saat mode revisi aktif, panel obrolan menampilkan pertanyaan dan
    * jawaban lama yang menjadi target revisi, bukan giliran berjalan.
    */
-  const chatQuestion = revisionTarget?.questionText ?? revisionTurn?.questionText ?? questionText;
+  const chatQuestion =
+    revisionTarget?.questionText ??
+    revisionTurn?.questionText ??
+    (questionAudioReady ? questionText : "Visi sedang menyiapkan pertanyaan…");
   const chatTopicTitle =
     revisionTarget?.topicTitle ?? revisionTurn?.topicTitle ?? activeTurn.topicTitle;
   const chatAnswer = revisionTarget
@@ -1297,7 +1299,9 @@ export default function InterviewRoomPage({
                   isJp && "font-jp",
                 )}
               >
-                {questionAudioReady ? <>&ldquo;{questionText}&rdquo;</> : questionText}
+                {questionAudioReady
+                  ? <>&ldquo;{questionText}&rdquo;</>
+                  : "Visi sedang menyiapkan pertanyaan…"}
               </p>
 
               {/* Status Giliran Berbicara / Mendengarkan */}
@@ -1310,7 +1314,7 @@ export default function InterviewRoomPage({
                 ) : !questionAudioReady ? (
                   <span className="flex items-center gap-1.5 font-medium text-[var(--color-secondary)]">
                     <span className="size-1.5 animate-pulse rounded-full bg-[var(--color-primary)]" />
-                    Menyiapkan suara pertanyaan…
+                    Visi sedang menyiapkan pertanyaan…
                   </span>
                 ) : live.phase === "speaking" ? (
                   <span className="flex items-center gap-1.5 font-medium text-[var(--color-primary)]">
