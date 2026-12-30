@@ -4,6 +4,7 @@ import {
   classifySegment,
   createSpokenTurnRegistry,
   findRunningTurn,
+  planResumeTurn,
 } from "@/lib/interview/turn-flow";
 import { fallbackQuestion } from "@/lib/sessions/advance";
 import type { TurnDTO } from "@/types/interview";
@@ -176,5 +177,67 @@ describe("classifySegment", () => {
         revisionTurnNo: null,
       }),
     ).toBe("discard");
+  });
+});
+
+describe("planResumeTurn", () => {
+  it("menahan pembukaan pertanyaan selama audio giliran baru masih diputar/disiapkan", () => {
+    // Skenario bug pergantian pertanyaan:
+    // 1. handleSegmentStop memanggil speakTurn(2, ...) -> speakPromiseRef aktif untuk turn 2
+    // 2. Efek runningTurnNo memanggil resumeTurn(2, ...) sebelum audio turn 2 dimulai
+    // Pembukaan pertanyaan harus menunggu onPlaybackStart, bukan langsung terbuka!
+    expect(
+      planResumeTurn({
+        targetTurnNo: 2,
+        alreadySpoken: true,
+        hasPendingPlayback: true,
+        speakingTurnNo: 2,
+        recorderActive: false,
+        recorderTurnNo: 2,
+        pinnedTurnNo: null,
+      }),
+    ).toEqual({ kind: "wait_playback", revealNow: false });
+  });
+
+  it("tidak membuka pertanyaan lebih dulu walau recorder masih aktif di giliran sama saat audio masih berjalan", () => {
+    expect(
+      planResumeTurn({
+        targetTurnNo: 2,
+        alreadySpoken: true,
+        hasPendingPlayback: true,
+        speakingTurnNo: 2,
+        recorderActive: true,
+        recorderTurnNo: 2,
+        pinnedTurnNo: null,
+      }),
+    ).toEqual({ kind: "already_listening", revealNow: false });
+  });
+
+  it("membuka pertanyaan saat kembali dari revisi dan giliran berjalan sudah selesai dibacakan", () => {
+    expect(
+      planResumeTurn({
+        targetTurnNo: 2,
+        alreadySpoken: true,
+        hasPendingPlayback: false,
+        speakingTurnNo: null,
+        recorderActive: false,
+        recorderTurnNo: 1,
+        pinnedTurnNo: 1,
+      }),
+    ).toEqual({ kind: "listen_now", revealNow: true });
+  });
+
+  it("memulai speakTurn jika giliran baru belum pernah dibacakan", () => {
+    expect(
+      planResumeTurn({
+        targetTurnNo: 3,
+        alreadySpoken: false,
+        hasPendingPlayback: false,
+        speakingTurnNo: null,
+        recorderActive: false,
+        recorderTurnNo: 2,
+        pinnedTurnNo: null,
+      }),
+    ).toEqual({ kind: "speak" });
   });
 });

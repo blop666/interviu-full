@@ -571,7 +571,7 @@ export default function InterviewRoomPage({
         return { kind: "wait" };
       }
       setDisplayQuestion(null);
-      setRevealedTurnNo(null);
+      setRevealedTurnNo((prev) => (prev === nextTurn.turnNumber ? prev : null));
       return {
         kind: "next",
         turn: { turnNo: nextTurn.turnNumber, question: nextTurn.questionText },
@@ -845,11 +845,33 @@ export default function InterviewRoomPage({
       }
       // Mikrofon tidak aktif: giliran berikutnya dibacakan manual.
       setDisplayQuestion(null);
-      setRevealedTurnNo(null);
+      setRevealedTurnNo((prev) => (prev === nextTurn.turnNumber ? prev : null));
       setChatOpen(true);
       // Peny-speaking dilakukan live-call supaya tidak pernah dobel:
       // satu giliran hanya boleh dibacakan satu kali.
-      resumeTurnRef.current(nextTurn.turnNumber, nextTurn.questionText);
+      if (live.phase === "error") {
+        setIsAdvancing(false);
+        setAdvancingStep(null);
+        try {
+          if (speakerOn) {
+            await speak(
+              nextTurn.questionText,
+              state?.targetLang ?? "en-US",
+              "question",
+              () => {
+                setRevealedTurnNo(nextTurn.turnNumber);
+              },
+              false,
+            );
+          }
+        } catch {
+          // Kegagalan audio tidak boleh menahan teks pertanyaan.
+        } finally {
+          setRevealedTurnNo(nextTurn.turnNumber);
+        }
+      } else {
+        resumeTurnRef.current(nextTurn.turnNumber, nextTurn.questionText);
+      }
     } catch (err) {
       setMascotState("error");
       setErrorMsg(

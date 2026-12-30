@@ -14,7 +14,10 @@ import {
   stepVad,
   type VadState,
 } from "@/lib/live-audio";
-import { createSpokenTurnRegistry } from "@/lib/interview/turn-flow";
+import {
+  createSpokenTurnRegistry,
+  planResumeTurn,
+} from "@/lib/interview/turn-flow";
 import type { TargetLang } from "@/types/profile";
 import type { TranscribeResponseDTO } from "@/types/speech";
 
@@ -207,6 +210,8 @@ export function useLiveCall({
   const readyRef = useRef(false);
   /** Promise playback yang sedang berjalan (biar mikrofon tidak menangkapnya). */
   const speakPromiseRef = useRef<Promise<void> | null>(null);
+  /** Giliran yang audionya sedang disiapkan/diputar di `speakPromiseRef`. */
+  const speakingTurnRef = useRef<number | null>(null);
 
   /** Hentikan perekam tanpa memicu transkripsi segmen. */
   const stopRecorder = useCallback(() => {
@@ -283,11 +288,13 @@ export function useLiveCall({
         }
       })();
       speakPromiseRef.current = playback;
+      speakingTurnRef.current = targetTurnNo;
       try {
         await playback;
       } finally {
         if (speakPromiseRef.current === playback) {
           speakPromiseRef.current = null;
+          speakingTurnRef.current = null;
         }
       }
     },
@@ -514,12 +521,19 @@ export function useLiveCall({
     (targetTurnNo: number, questionText?: string) => {
       if (!aliveRef.current || !readyRef.current) return;
       const rec = recorderRef.current;
-      const alreadyOnTurn =
-        rec &&
-        rec.state !== "inactive" &&
-        segmentTurnRef.current === targetTurnNo &&
-        pinnedTurnRef.current === null;
-      if (alreadyOnTurn) {
+      const pending = speakPromiseRef.current;
+      const plan = planResumeTurn({
+        targetTurnNo,
+        alreadySpoken: spokenTurnsRef.current.has(targetTurnNo),
+        hasPendingPlayback: Boolean(pending),
+        speakingTurnNo: speakingTurnRef.current,
+        recorderActive: Boolean(rec && rec.state !== "inactive"),
+        recorderTurnNo: segmentTurnRef.current,
+        pinnedTurnNo: pinnedTurnRef.current,
+      });
+
+      if (plan.kind === "already_listening") {
+        if (plan.revealNow) opts.current.onQuestionAudioReady?.(targetTurnNo);
         if (!opts.current.muted) setPhase("listening");
         return;
       }
@@ -530,21 +544,24 @@ export function useLiveCall({
 
       // Pertanyaan ini sudah pernah dibacakan: JANGAN ulangi. Pastikan
       // saja mikrofon merekam giliran ini.
-      if (spokenTurnsRef.current.has(targetTurnNo)) {
-        opts.current.onQuestionAudioReady?.(targetTurnNo);
+      if (plan.kind === "wait_playback") {
+        if (plan.revealNow) opts.current.onQuestionAudioReady?.(targetTurnNo);
         // Masih ada audio yang berjalan: tunggu dulu. Kalau mikrofon
         // menyala sekarang, suara Visi tertangkap sebagai jawaban.
-        const pending = speakPromiseRef.current;
         if (pending) {
           void pending.then(() => {
             if (!aliveRef.current) return;
             startRecorder(targetTurnNo);
             if (!opts.current.muted) setPhase("listening");
           });
-        } else {
-          startRecorder(targetTurnNo);
-          if (!opts.current.muted) setPhase("listening");
         }
+        return;
+      }
+
+      if (plan.kind === "listen_now") {
+        if (plan.revealNow) opts.current.onQuestionAudioReady?.(targetTurnNo);
+        startRecorder(targetTurnNo);
+        if (!opts.current.muted) setPhase("listening");
         return;
       }
 

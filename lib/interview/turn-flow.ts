@@ -86,3 +86,57 @@ export function classifySegment(params: {
   }
   return runningTurnNo === null ? "wait" : "discard";
 }
+
+export type ResumeTurnPlan =
+  | { kind: "already_listening"; revealNow: boolean }
+  | { kind: "wait_playback"; revealNow: boolean }
+  | { kind: "listen_now"; revealNow: true }
+  | { kind: "speak" };
+
+/**
+ * Tentukan langkah saat `resumeTurn` dipanggil untuk giliran berjalan.
+ *
+ * Saat `speakTurn` untuk giliran yang sama sedang menunggu/memutar audio,
+ * teks pertanyaan **tidak boleh** dibuka lebih dulu (`revealNow: false`) —
+ * pembukaan teks diselaraskan dengan `onPlaybackStart` di `speakTurn`.
+ */
+export function planResumeTurn(params: {
+  targetTurnNo: number;
+  alreadySpoken: boolean;
+  hasPendingPlayback: boolean;
+  speakingTurnNo: number | null;
+  recorderActive: boolean;
+  recorderTurnNo: number;
+  pinnedTurnNo: number | null;
+}): ResumeTurnPlan {
+  const {
+    targetTurnNo,
+    alreadySpoken,
+    hasPendingPlayback,
+    speakingTurnNo,
+    recorderActive,
+    recorderTurnNo,
+    pinnedTurnNo,
+  } = params;
+
+  const isSameTurnPending =
+    hasPendingPlayback && speakingTurnNo === targetTurnNo;
+
+  if (
+    alreadySpoken &&
+    recorderActive &&
+    recorderTurnNo === targetTurnNo &&
+    pinnedTurnNo === null
+  ) {
+    return { kind: "already_listening", revealNow: !isSameTurnPending };
+  }
+
+  if (alreadySpoken) {
+    if (hasPendingPlayback) {
+      return { kind: "wait_playback", revealNow: !isSameTurnPending };
+    }
+    return { kind: "listen_now", revealNow: true };
+  }
+
+  return { kind: "speak" };
+}
