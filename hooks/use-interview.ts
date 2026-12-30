@@ -10,6 +10,7 @@ import type {
   StopSessionResponse,
   SubmitAnswerRequest,
   SubmitAnswerResponse,
+  ReviseAnswerResponse,
 } from "@/types/interview";
 import type { SessionStatus } from "@/types/plan";
 
@@ -277,6 +278,34 @@ export function useSubmitAnswer(sessionId: string) {
           method: "POST",
           body: JSON.stringify(input.body),
         }
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.turns(sessionId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.session(sessionId) });
+    },
+  });
+}
+
+export function useReviseAnswer(sessionId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { turnNo: number; body: SubmitAnswerRequest }) => {
+      if (USE_STUB_BE) {
+        const turn = stubInterviewState.turns.find((item) => item.turnNumber === input.turnNo);
+        if (!turn?.answer) throw new Error("Jawaban untuk pertanyaan ini belum tersedia.");
+        turn.answer = {
+          ...turn.answer,
+          answerText: input.body.answerText,
+          inputMode: input.body.inputMode,
+          charCount: input.body.answerText.trim().length,
+          evaluationStatus: "evaluating",
+        };
+        return { answerId: turn.answer.id, turnNumber: input.turnNo, evaluationStatus: "pending" } satisfies ReviseAnswerResponse;
+      }
+      return apiRequest<ReviseAnswerResponse>(
+        `/api/sessions/${sessionId}/turns/${input.turnNo}/revise`,
+        { method: "POST", body: JSON.stringify(input.body) },
       );
     },
     onSuccess: () => {

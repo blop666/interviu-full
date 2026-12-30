@@ -45,6 +45,12 @@ export type SubmitAnswerRequest = {
   idempotencyKey: string;
 };
 
+export type ReviseAnswerResponse = {
+  answerId: string;
+  turnNumber: number;
+  evaluationStatus: EvaluationStatus;
+};
+
 export type SubmitAnswerResponse = {
   answerId: string;
   turnNumber: number;

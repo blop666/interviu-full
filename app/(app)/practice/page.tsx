@@ -160,25 +160,9 @@ export default function PracticeHubPage() {
 
   const activeSession = summary?.activeSession ?? null;
 
-  /**
-   * "Mulai Wawancara" - dua kemungkinan:
-   *
-   * 1. Ada sesi aktif -> lanjutkan sesi itu (jangan buat sesi baru,
-   *    kuota sesi harian terbatas).
-   * 2. Belum ada sesi -> buat sesi baru lalu masuk ke ruang interviewer.
-   *
-   * Dulu dipakai id dummy `stub-session-001` kalau tidak ada sesi aktif.
-   * Id dummy itu bukan UUID, jadi permintaan ke `/api/sessions/stub-session-001/*`
-   * ditolak database dengan `22P02` dan muncul sebagai HTTP 500 di browser
-   * (FE-EXEC-052).
-   */
+  /** Mulai selalu membuat sesi baru; resume tersedia lewat CTA tersendiri. */
   const handleStartInterview = async () => {
     setStartError(null);
-
-    if (activeSession) {
-      router.push(`/room/${activeSession.id}?autostart=1`);
-      return;
-    }
 
     if (!profile) {
       setStartError(

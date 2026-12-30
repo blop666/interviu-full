@@ -144,6 +144,25 @@ Client mengirim jawaban (POST /api/sessions/[sessionId]/turns/[turnNo]/answer + 
 - **Auth/Role/Ownership:** Wajib login; cek `session.user_id === authorizedUserId`.
 - **Response (`200 OK`):** `{ "data": { "sessionId": "uuid", "status": "partial", "answeredCount": 3 }, "meta": { "requestId": "req_..." } }` (atau `"abandoned"` bila `answeredCount === 0`).
 
+### API-INT-006: Revisi Jawaban yang Sudah Terkirim
+- **Method dan route:** `POST /api/sessions/[sessionId]/turns/[turnNo]/revise`
+- **Auth/Role/Ownership:** Wajib login + consent; cek `session.user_id === authorizedUserId`.
+- **Request Body (`SubmitAnswerRequest`):** bentuk sama dengan `API-INT-003`
+  (`answerText` 1..4.000 karakter, `inputMode` `text` | `voice`, `idempotencyKey` UUID).
+- **Response (`200 OK` — `ReviseAnswerResponse`):**
+```json
+{
+  "data": { "answerId": "uuid", "turnNumber": 2, "evaluationStatus": "pending" },
+  "meta": { "requestId": "req_..." }
+}
+```
+- **Aturan:**
+  - Hanya untuk sesi `in_progress` atau `partial` yang **sudah punya jawaban** pada giliran tersebut; pertanyaan tanpa jawaban -> `409 SESSION_STATE_INVALID`.
+  - Sesi `completed` tidak boleh direvisi karena laporannya sudah final.
+  - Jawaban **diganti pada giliran yang sama**; progres sesi tidak mundur dan pertanyaan berikutnya tidak dibuat ulang.
+  - Evaluasi lama, hasil pengucapan lama, dan baris laporan sesi lama dihapus supaya tidak ada hasil basi; penilaian dijalankan ulang di luar jalur request (`after()`, BR-EVAL-007).
+- **Error mapping:** `400 VALIDATION_ERROR`, `404 NOT_FOUND`, `409 SESSION_STATE_INVALID`.
+
 ---
 
 ## 5. Functional Requirements

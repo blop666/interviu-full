@@ -54,6 +54,8 @@ export {
   containsJapaneseScript,
   isLanguageMismatch,
   looksLikeJapaneseRomaji,
+  looksLikeSttPromptLeak,
+  romajiToHiragana,
   needsJapaneseScriptRepair,
   normalizeLanguageCode,
   SPEECH_LANGUAGE_LABELS,

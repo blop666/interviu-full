@@ -5,8 +5,10 @@ import {
   describeLanguage,
   deriveConfidence,
   isLanguageMismatch,
+  looksLikeSttPromptLeak,
   looksLikeJapaneseRomaji,
   needsJapaneseScriptRepair,
+  romajiToHiragana,
   normalizeLanguageCode,
   STT_LANGUAGE_CODES,
 } from "@/lib/providers/stt/types";
@@ -69,7 +71,26 @@ describe("deteksi bahasa transkripsi", () => {
     expect(isLanguageMismatch("English", "de-DE")).toBe(true);
     expect(isLanguageMismatch("German", "de-DE")).toBe(false);
     expect(isLanguageMismatch("Japanese", "ja-JP")).toBe(false);
+    expect(isLanguageMismatch("Indonesian", "ja-JP", "DevOps が好きです。" )).toBe(false);
+    expect(isLanguageMismatch("Indonesian", "ja-JP", "DevOps ga suki desu." )).toBe(true);
     expect(isLanguageMismatch(undefined, "de-DE")).toBe(false);
+    expect(
+      looksLikeSttPromptLeak(
+        "Job interview answer about work experience, projects, and projects, and projects.",
+      ),
+    ).toBe(true);
+    expect(
+      looksLikeSttPromptLeak(
+        "Job interview answer about work experience, projects, skills, education, and technical background.",
+      ),
+    ).toBe(true);
+    expect(looksLikeSttPromptLeak("こんにちは、DevOpsが好きです。")).toBe(false);
+    // Jawaban Inggris yang sah tidak boleh dianggap bocor prompt.
+    expect(
+      looksLikeSttPromptLeak(
+        "My work experience includes two projects, and those projects taught me a lot.",
+      ),
+    ).toBe(false);
   });
 
   it("memberi label bahasa yang ramah untuk banner room", () => {
@@ -90,34 +111,44 @@ describe("deteksi bahasa transkripsi", () => {
     expect(needsJapaneseScriptRepair("私は開発者です", "Japanese")).toBe(false);
     expect(needsJapaneseScriptRepair("Watashi wa kaihatsu-sha desu", "English")).toBe(true);
     expect(needsJapaneseScriptRepair("Watashi wa kaihatsu-sha desu", "Japanese")).toBe(true);
+    expect(needsJapaneseScriptRepair("What's up", "English", 14)).toBe(false);
+    expect(needsJapaneseScriptRepair("I love the devops", "English", 12)).toBe(true);
+    expect(needsJapaneseScriptRepair("I love the devops", "English", 3)).toBe(false);
     expect(needsJapaneseScriptRepair("Hello, I am a developer", "English")).toBe(false);
     expect(needsJapaneseScriptRepair("gua Advino dari SMK", "English")).toBe(false);
+    expect(needsJapaneseScriptRepair("What's up", "English", 3)).toBe(false);
     expect(needsJapaneseScriptRepair("Ich bin Entwickler", "German")).toBe(false);
     expect(needsJapaneseScriptRepair("私は開発者です", "English")).toBe(false);
     expect(needsJapaneseScriptRepair("", "English")).toBe(false);
   });
+
+  it("menormalisasi romaji Jepang yang dikenali menjadi hiragana untuk tampilan", () => {
+    expect(romajiToHiragana("Watashi wa gakusei desu." )).toBe("わたし わ がくせい です.");
+    expect(romajiToHiragana("What's up")).toBe("What's up");
+    expect(romajiToHiragana("Ich bin Entwickler")).toBe("Ich bin Entwickler");
+  });
 });
 
-describe("format aksara Jepang pada adapter Groq", () => {
-  it("memulai auto-detect lalu memperbaiki romaji menjadi kana/kanji", async () => {
+describe("transkripsi adapter Groq", () => {
+  it("memulihkan jawaban Jepang panjang yang auto-detect runtuhkan ke frasa Inggris", async () => {
     vi.stubEnv("GROQ_API_KEY", "test-groq-key");
     const requests: FormData[] = [];
     const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
       requests.push(init?.body as FormData);
-      const isRepair = requests.length === 2;
+      const repair = requests.length === 3;
       return new Response(
         JSON.stringify(
-          isRepair
+          repair
             ? {
-                text: "私は開発者です。",
+                text: "私はサーバーについて学んだり、設定を行ったりすることが好きなので、DevOpsが好きです。",
                 language: "Japanese",
                 duration: 2,
                 segments: [{ avg_logprob: -0.1, no_speech_prob: 0 }],
               }
             : {
-                text: "Watashi wa kaihatsu-sha desu.",
+                text: "I love the devops.",
                 language: "English",
-                duration: 2,
+                duration: 12,
                 segments: [{ avg_logprob: -0.2, no_speech_prob: 0 }],
               },
         ),
@@ -132,11 +163,11 @@ describe("format aksara Jepang pada adapter Groq", () => {
       targetLang: "ja-JP",
     });
 
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(requests[0].get("language")).toBeNull();
     expect(requests[1].get("language")).toBeNull();
-    expect(requests[1].get("prompt")).toContain("ひらがな");
-    expect(result.transcript).toBe("私は開発者です。");
+    expect(requests[2].get("language")).toBe("ja");
+    expect(result.transcript).toContain("私はサーバーについて");
     expect(result.detectedLanguage).toBe("Japanese");
   });
 

@@ -12,6 +12,7 @@ import {
 const GROQ_TRANSCRIPTION_URL =
   "https://api.groq.com/openai/v1/audio/transcriptions";
 const GROQ_MODEL = "whisper-large-v3-turbo";
+const JAPANESE_REPAIR_MODEL = "whisper-large-v3";
 const GROQ_TIMEOUT_MS = 15_000;
 
 /**
@@ -31,14 +32,8 @@ const GROQ_TIMEOUT_MS = 15_000;
 const WHISPER_GUIDE_PROMPT =
   "Job interview answer about work experience, projects, skills, education, and technical background.";
 
-/**
- * Petunjuk khusus aksara Jepang. Ini bukan instruksi untuk menerjemahkan:
- * bahasa lain tetap harus ditulis dalam bahasa aslinya. Petunjuk ini dipakai
- * pada request repair saja, setelah auto-detect menghasilkan romaji/salah
- * label, supaya jawaban Inggris di sesi Jepang tidak ikut dipaksa ke Jepang.
- */
 const JAPANESE_SCRIPT_REPAIR_PROMPT =
-  "日本語の面接回答。日本語の発話はひらがな、カタカナ、漢字で書き起こす。英語など日本語以外の発話は翻訳せず、話された言語のまま書き起こす。";
+  "Transcribe the speech exactly in the language spoken. If the speech is Japanese, write it in Japanese script (hiragana, katakana, and kanji). Never translate speech from another language.";
 
 type GroqSegment = {
   avg_logprob?: number;
@@ -82,7 +77,11 @@ export const groqSttProvider: SpeechToTextProvider = {
 
     const ext = extensionForMime(request.mimeType);
 
-    const createForm = (options?: { language?: string; prompt?: string }) => {
+    const createForm = (options?: {
+      language?: string;
+      model?: string;
+      prompt?: string;
+    }) => {
       const form = new FormData();
       form.append(
         "file",
@@ -91,7 +90,7 @@ export const groqSttProvider: SpeechToTextProvider = {
         }),
         `rekaman.${ext}`,
       );
-      form.append("model", GROQ_MODEL);
+      form.append("model", options?.model ?? GROQ_MODEL);
       form.append("response_format", "verbose_json");
       form.append("temperature", "0");
       if (options?.language) form.append("language", options.language);
@@ -100,7 +99,7 @@ export const groqSttProvider: SpeechToTextProvider = {
     };
 
     const sendRequest = async (
-      options?: { language?: string; prompt?: string },
+      options?: { language?: string; model?: string; prompt?: string },
       timeoutMs = GROQ_TIMEOUT_MS,
     ) => {
       const controller = new AbortController();
@@ -170,29 +169,33 @@ export const groqSttProvider: SpeechToTextProvider = {
 
       const payload = res.payload;
       let selectedPayload = payload;
-
-      // Whisper kadang mengembalikan romaji dan melabelinya sebagai English
-      // untuk ucapan Jepang. Lakukan repair hanya pada kasus mencurigakan;
-      // audio pertama tetap dipakai untuk jawaban bahasa lain agar tidak
-      // menghidupkan kembali bug pemaksaan bahasa (EXEC-025).
+      const initialTranscript = payload.text?.trim() ?? "";
       if (
         request.targetLang === "ja-JP" &&
-        needsJapaneseScriptRepair(payload.text, payload.language)
+        needsJapaneseScriptRepair(initialTranscript, payload.language, payload.duration)
       ) {
-        // Keep the repair request auto-detected as well. The prompt asks for
-        // Japanese script when the speech is Japanese, but forcing
-        // `language=ja` can translate or distort non-Japanese audio recorded
-        // during a Japanese practice session.
-        const repaired = await sendRequest(
-          { prompt: JAPANESE_SCRIPT_REPAIR_PROMPT },
+        let repaired = await sendRequest(
+          { model: JAPANESE_REPAIR_MODEL, prompt: JAPANESE_SCRIPT_REPAIR_PROMPT },
           8_000,
         );
+        const hasJapaneseScript = (text: string | undefined) =>
+          Boolean(text && /[\u3040-\u30ff\u3400-\u9fff]/u.test(text));
 
-        if (
-          repaired.ok &&
-          repaired.payload.text &&
-          /[\u3040-\u30ff\u3400-\u9fff]/u.test(repaired.payload.text)
-        ) {
+        // Auto-detect can repeat the same English misrecognition. For this
+        // already-suspicious Japanese-session result only, retry with the
+        // provider's Japanese language hint. Accept it only if the response
+        // contains Japanese script; otherwise keep the untouched first result.
+        if (!repaired.ok || !hasJapaneseScript(repaired.payload.text)) {
+          repaired = await sendRequest(
+            {
+              language: "ja",
+              model: JAPANESE_REPAIR_MODEL,
+              prompt: JAPANESE_SCRIPT_REPAIR_PROMPT,
+            },
+            8_000,
+          );
+        }
+        if (repaired.ok && hasJapaneseScript(repaired.payload.text)) {
           selectedPayload = repaired.payload;
         }
       }
@@ -222,3 +225,4 @@ export const groqSttProvider: SpeechToTextProvider = {
     }
   },
 };
+

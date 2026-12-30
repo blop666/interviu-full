@@ -2328,4 +2328,85 @@ memastikan payload log tidak memuat `wss://`, `Sec-MS-GEC`, `muid`, atau teks so
 2. Verifikasi rekaman Jepang, English, dan Indonesian perlu diulang pada
    deployment setelah commit ini dipublikasikan.
 
+## EXEC-028 (30 Des 2026) - Mismatch Bahasa Jepang, Bocor Prompt STT, Audio Pertanyaan Berulang, dan Revisi Jawaban
+
+### Masalah
+1. **Notifikasi "bahasa Indonesia" pada jawaban Jepang.** Transkrip sudah
+   berisi kana/kanji, tetapi Groq/Whisper mengembalikan label metadata
+   `Indonesian`. Banner Room membandingkan label metadata itu dengan target
+   `ja-JP`, sehingga muncul peringatan yang salah.
+2. **Jawaban berisi "Job interview answer about work experience..."** - ini
+   prompt panduan Whisper yang bocor sebagai hasil transkripsi (audio kosong
+   atau suara interviewer yang tertangkap mikrofon), bukan jawaban pengguna.
+3. **Audio pertanyaan terulang** ketika giliran berganti: pertanyaan untuk
+   nomor giliran yang sama bisa dibacakan dua kali oleh alur live-call.
+4. **Tidak ada cara memperbaiki jawaban yang sudah terkirim** - jawaban salah
+   atau salah capture tidak bisa diganti tanpa mengulang seluruh sesi.
+
+### Perubahan
+1. **Aksara mengalahkan metadata bahasa** (`lib/speech/language.ts`):
+   `isLanguageMismatch` menerima transkrip; untuk sesi `ja-JP`, keberadaan
+   kana/katakana/kanji pada transkrip berarti jawaban dianggap sesuai, meski
+   label Whisper keliru. Isi transkrip tidak diubah, dan jawaban non-Jepang
+   tetap dianggap mismatch bila memang tidak mengandung aksara Jepang.
+2. **Deteksi bocor prompt** (`looksLikeSttPromptLeak`): transkrip yang
+   mengulang frasa panduan STT ditolak di
+   `POST /api/speech/transcribe` dengan pesan "suara belum terbaca jelas",
+   sehingga tidak pernah tersimpan sebagai jawaban. Syaratnya sengaja
+   spesifik (frasa pembuka "job interview answer" atau kepadatan frasa panduan
+   >= 4) supaya jawaban Inggris yang sah tidak ikut ditolak.
+3. **Penjaga giliran TTS** (`hooks/use-live-call.ts`): nomor giliran yang
+   sudah dibacakan dicatat, sehingga pertanyaan yang sama tidak diputar dua
+   kali. `restartForTurn` menyalakan perekam untuk giliran tertentu -
+   dipakai oleh mode revisi.
+4. **Endpoint revisi jawaban** (BARU)
+   `POST /api/sessions/[sessionId]/turns/[turnNo]/revise`:
+   - hanya untuk sesi `in_progress`/`partial` yang **sudah punya jawaban**;
+   - mengganti teks jawaban pada giliran yang sama - progres sesi tidak
+     mundur dan pertanyaan berikutnya tidak dibuat ulang;
+   - menghapus evaluasi lama, hasil pengucapan lama, dan laporan sesi lama
+     (laporan dibangun idempoten per sesi, jadi harus dihapus agar memakai
+     jawaban revisi);
+   - menjalankan ulang evaluasi + penautan hasil pengucapan di luar jalur
+     request (`after()`), sama seperti jalur kirim jawaban.
+5. **UI revisi** (`app/(app)/room/[sessionId]/page.tsx`,
+   `components/interview/RoomChatPanel.tsx`): panel obrolan menampilkan daftar
+   pertanyaan yang sudah terjawab; memilih salah satu masuk mode revisi -
+   jawaban bisa diperbaiki lewat **suara** atau **ketik**. Panggung tetap di
+   giliran berjalan; panel yang menampilkan target revisi.
+6. **Normalisasi tampilan romaji Jepang** (`romajiToHiragana`): hanya untuk
+   tampilan Room; transkrip tersimpan tetap apa adanya.
+
+### Files Changed
+- `app/api/sessions/[sessionId]/turns/[turnNo]/revise/route.ts` (BARU) -
+  endpoint revisi jawaban.
+- `app/api/speech/transcribe/route.ts` (DIUBAH) - tolak bocor prompt STT dan
+  kirim transkrip ke pemeriksaan mismatch.
+- `app/(app)/room/[sessionId]/page.tsx` (DIUBAH) - mode revisi (suara + teks),
+  banner mismatch mengikuti isi transkrip, tampilan romaji -> hiragana.
+- `components/interview/RoomChatPanel.tsx` (DIUBAH) - daftar pertanyaan yang
+  bisa direvisi + banner mode revisi.
+- `hooks/use-interview.ts` (DIUBAH) - `useReviseAnswer`.
+- `hooks/use-live-call.ts` (DIUBAH) - penjaga giliran TTS + `restartForTurn`.
+- `lib/domain/interview.ts` (DIUBAH) - `reviseAnswerSchema`.
+- `lib/providers/stt/groq.ts`, `lib/providers/stt/types.ts`,
+  `lib/speech/language.ts` (DIUBAH) - deteksi mismatch berbasis aksara,
+  deteksi bocor prompt, helper romaji -> hiragana.
+- `types/interview.ts` (DIUBAH) - `ReviseAnswerResponse`.
+- `tests/answer-revision.test.ts` (BARU) - regresi endpoint revisi.
+- `tests/speech-stt.test.ts` (DIUBAH) - regresi mismatch, bocor prompt, romaji.
+
+### Verification
+- `npm run typecheck` -> lulus (0 error).
+- `npm run lint` -> lulus (0 error, 0 warning).
+- `npm run test` -> **38 test files passed (317 tests passed)**.
+- `NEXT_DIST_DIR=.next-gate npm run build` -> lulus; route
+  `/api/sessions/[sessionId]/turns/[turnNo]/revise` terdaftar sebagai `ƒ`.
+
+### Known Issues / Next Step
+1. Revisi hanya tersedia selama sesi berjalan (`in_progress`/`partial`);
+   sesi `completed` ditolak karena laporannya sudah final.
+2. Verifikasi manual pada sesi live (suara + teks) perlu dijalankan pada
+   deployment setelah commit ini dipublikasikan.
+
 

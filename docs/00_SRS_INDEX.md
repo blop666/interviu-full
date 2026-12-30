@@ -118,6 +118,7 @@ entri `EXEC-011`).
 | `API-INT-003` | `POST /api/sessions/[sessionId]/turns/[turnNo]/answer` | `FR-INT-BE-001` | `FR-INT-FE-002` | `use-interview` | `SubmitAnswerRequest`, `SubmitAnswerResponse` | Verified | Idempotent · `nextTurn: null` + `nextTurnPending` (`CC-07`) |
 | `API-INT-004` | `POST /api/sessions/[sessionId]/turns/[turnNo]/hint` | `FR-INT-BE-003` | `FR-INT-FE-003` | `use-interview` | `HintDTO` | Verified | Practice only · simulasi → 403 |
 | `API-INT-005` | `POST /api/sessions/[sessionId]/stop` | `FR-INT-BE-002` | `FR-INT-FE-004` | `use-interview` | `StopSessionResponse` | Verified | Partial/abandoned |
+| `API-INT-006` | `POST /api/sessions/[sessionId]/turns/[turnNo]/revise` | `FR-INT-BE-001` | `FR-INT-FE-002` | `use-interview` | `SubmitAnswerRequest`, `ReviseAnswerResponse` | Verified | Ganti jawaban pada giliran yang sama · progres tidak mundur · evaluasi diulang |
 | `API-EVAL-001` | `GET /api/answers/[answerId]/evaluation` | `FR-EVAL-BE-001`, `FR-EVAL-BE-002` | `FR-EVAL-FE-001`, `FR-EVAL-FE-002` | `use-evaluation` | `EvaluationDTO` | Verified | Polling 3s · reaper bila `evaluating` > 2 menit |
 | `API-EVAL-002` | `POST /api/answers/[answerId]/evaluation/retry` | `FR-EVAL-BE-003` | `FR-EVAL-FE-001` | `use-evaluation` | `RetryEvaluationResponse` | Verified | — |
 | `API-EVAL-003` | `POST /api/corrections/[correctionId]/report` | `FR-EVAL-BE-003` | `FR-EVAL-FE-003` | `use-evaluation` | `CorrectionDTO` | Verified | Koreksi `dropped` tidak pernah sampai user |

@@ -45,6 +45,9 @@ export const submitAnswerSchema = z.object({
     .uuid("idempotencyKey harus berupa UUID yang valid."),
 });
 
+/** Revisi jawaban yang sudah tersimpan; tidak mengubah progres giliran. */
+export const reviseAnswerSchema = submitAnswerSchema;
+
 export const turnNumberSchema = z.coerce
   .number()
   .int("Nomor giliran tidak valid.")

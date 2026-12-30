@@ -176,6 +176,7 @@ export function useLiveCall({
   const cuttingRef = useRef(false);
   const aliveRef = useRef(false);
   const startRecorderRef = useRef<(nextTurnNo: number) => void>(() => {});
+  const playedQuestionTurnRef = useRef<number | null>(null);
 
   const handleSegmentStop = useCallback(
     async (chunks: Blob[], spokenTurnNo: number, duration: number) => {
@@ -256,6 +257,12 @@ export function useLiveCall({
       if (next) {
         setPhase("speaking");
         const nextTurnNo = next.turnNo;
+        if (playedQuestionTurnRef.current === nextTurnNo) {
+          startRecorderRef.current(nextTurnNo);
+          setPhase("listening");
+          return;
+        }
+        playedQuestionTurnRef.current = nextTurnNo;
         try {
           if (opts.current.speakerEnabled) {
             const played = await withTimeout(
@@ -283,7 +290,11 @@ export function useLiveCall({
         // If the background turn did not arrive before the polling deadline,
         // keep the recorder alive on the same turn instead of entering a
         // listening phase with no recorder attached.
-        startRecorderRef.current(spokenTurnNo);
+        //
+        // Target perekaman adalah giliran BERJALAN, bukan giliran spoken:
+        // segmen dari giliran lama bisa saja arrives setelah pengguna
+        // selesai merevisi jawaban pertanyaan sebelumnya.
+        startRecorderRef.current(opts.current.turnNo);
       }
       setPhase("listening");
     },
@@ -363,6 +374,28 @@ export function useLiveCall({
       rec.start(250);
     },
     [handleSegmentStop],
+  );
+
+  /** Mulai segmen baru untuk revisi jawaban yang sudah lewat. */
+  const restartForTurn = useCallback(
+    (nextTurnNo: number) => {
+      if (!aliveRef.current || opts.current.muted || opts.current.speakerBusy) return;
+      const oldRec = recorderRef.current;
+      if (oldRec && oldRec.state !== "inactive") {
+        oldRec.onstop = null;
+        oldRec.ondataavailable = null;
+        try {
+          oldRec.stop();
+        } catch {
+          // Abaikan; recorder baru tetap dicoba.
+        }
+      }
+      recorderRef.current = null;
+      segmentTurnRef.current = nextTurnNo;
+      setPhase("listening");
+      startRecorder(nextTurnNo);
+    },
+    [setPhase, startRecorder],
   );
 
   useEffect(() => {
@@ -545,7 +578,13 @@ export function useLiveCall({
 
       let stream: MediaStream;
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        });
       } catch {
         stopSpeaking();
         setMicError("Izin mikrofon ditolak atau mikrofon tidak tersedia.");
@@ -598,6 +637,9 @@ export function useLiveCall({
       }
       if (cancelled || !aliveRef.current) return;
       setPhase("listening");
+      // Pertanyaan boot sudah dibacakan; tandai supaya tidak diulang
+      // ketika pengguna merevisi jawaban dan flow kembali ke giliran ini.
+      playedQuestionTurnRef.current = bootTurnNo;
       startRecorder(opts.current.turnNo);
       startLoop();
     };
@@ -623,5 +665,5 @@ export function useLiveCall({
     };
   }, [enabled, speak, startLoop, startRecorder, setPhase]);
 
-  return { phase, level, voice, micError };
+  return { phase, level, voice, micError, restartForTurn };
 }

@@ -7,6 +7,7 @@ import { assessPronunciation } from "@/lib/providers/pronunciation";
 import { transcribeSpeech } from "@/lib/providers/stt";
 import {
   isLanguageMismatch,
+  looksLikeSttPromptLeak,
   normalizeLanguageCode,
 } from "@/lib/providers/stt/types";
 import { assertRateLimit } from "@/lib/rate-limit";
@@ -153,6 +154,14 @@ export async function POST(request: Request) {
       );
     }
 
+    if (looksLikeSttPromptLeak(result.transcript)) {
+      return fail(
+        "VALIDATION_ERROR",
+        "Suara belum terbaca jelas. Silakan ulangi jawaban dengan menunggu sampai pertanyaan selesai.",
+        { requestId },
+      );
+    }
+
     // Durasi dari penyedia kalau ada; kalau tidak, pakai header WAV atau
     // perkiraan bitrate. Tidak ada audio yang dibaca ulang.
     const wavDuration = mimeType.includes("wav")
@@ -202,7 +211,11 @@ export async function POST(request: Request) {
       // Bahasa hasil deteksi, bukan bahasa target: transkrip harus
       // jujur mengikuti apa yang diucapkan pengguna (EXEC-025).
       detectedLanguage: normalizeLanguageCode(result.detectedLanguage),
-      languageMismatch: isLanguageMismatch(result.detectedLanguage, lang),
+      languageMismatch: isLanguageMismatch(
+        result.detectedLanguage,
+        lang,
+        result.transcript,
+      ),
       confidence: result.confidence,
       pronunciation,
     };
