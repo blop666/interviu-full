@@ -5,6 +5,7 @@ import {
   describeLanguage,
   deriveConfidence,
   isLanguageMismatch,
+  looksLikeJapaneseRomaji,
   needsJapaneseScriptRepair,
   normalizeLanguageCode,
   STT_LANGUAGE_CODES,
@@ -81,13 +82,16 @@ describe("deteksi bahasa transkripsi", () => {
     expect(containsJapaneseScript("私は開発者です")).toBe(true);
     expect(containsJapaneseScript("Watashi wa kaihatsu-sha desu")).toBe(false);
     expect(containsJapaneseScript("React と TypeScript")).toBe(true);
+    expect(looksLikeJapaneseRomaji("Hai, watashi no namae wa Advino desu")).toBe(true);
+    expect(looksLikeJapaneseRomaji("gua Advino dari SMK")).toBe(false);
   });
 
   it("meminta repair untuk romaji atau label bahasa yang meleset", () => {
     expect(needsJapaneseScriptRepair("私は開発者です", "Japanese")).toBe(false);
     expect(needsJapaneseScriptRepair("Watashi wa kaihatsu-sha desu", "English")).toBe(true);
     expect(needsJapaneseScriptRepair("Watashi wa kaihatsu-sha desu", "Japanese")).toBe(true);
-    expect(needsJapaneseScriptRepair("Hello, I am a developer", "English")).toBe(true);
+    expect(needsJapaneseScriptRepair("Hello, I am a developer", "English")).toBe(false);
+    expect(needsJapaneseScriptRepair("gua Advino dari SMK", "English")).toBe(false);
     expect(needsJapaneseScriptRepair("Ich bin Entwickler", "German")).toBe(false);
     expect(needsJapaneseScriptRepair("私は開発者です", "English")).toBe(false);
     expect(needsJapaneseScriptRepair("", "English")).toBe(false);
@@ -130,13 +134,13 @@ describe("format aksara Jepang pada adapter Groq", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(requests[0].get("language")).toBeNull();
-    expect(requests[1].get("language")).toBeNull();
+    expect(requests[1].get("language")).toBe("ja");
     expect(requests[1].get("prompt")).toContain("ひらがな");
     expect(result.transcript).toBe("私は開発者です。");
     expect(result.detectedLanguage).toBe("Japanese");
   });
 
-  it("mempertahankan teks Inggris bila repair tidak menghasilkan aksara Jepang", async () => {
+  it("tidak meminta repair untuk teks Inggris biasa", async () => {
     vi.stubEnv("GROQ_API_KEY", "test-groq-key");
     const requests: FormData[] = [];
     vi.stubGlobal(
@@ -161,8 +165,38 @@ describe("format aksara Jepang pada adapter Groq", () => {
       targetLang: "ja-JP",
     });
 
-    expect(requests).toHaveLength(2);
+    expect(requests).toHaveLength(1);
     expect(result.transcript).toBe("Hello, I am a developer.");
     expect(result.detectedLanguage).toBe("English");
+  });
+
+  it("mempertahankan transkrip Indonesia tanpa meminta repair Jepang", async () => {
+    vi.stubEnv("GROQ_API_KEY", "test-groq-key");
+    const requests: FormData[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        requests.push(init?.body as FormData);
+        return new Response(
+          JSON.stringify({
+            text: "gua Advino dari SMK",
+            language: "Indonesian",
+            duration: 2,
+            segments: [{ avg_logprob: -0.1, no_speech_prob: 0 }],
+          }),
+          { status: 200 },
+        );
+      }),
+    );
+
+    const result = await groqSttProvider.transcribe({
+      audio: new Uint8Array([1, 2, 3]),
+      mimeType: "audio/webm",
+      targetLang: "ja-JP",
+    });
+
+    expect(requests).toHaveLength(1);
+    expect(result.transcript).toBe("gua Advino dari SMK");
+    expect(result.detectedLanguage).toBe("Indonesian");
   });
 });

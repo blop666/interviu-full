@@ -53,6 +53,7 @@ export {
   describeLanguage,
   containsJapaneseScript,
   isLanguageMismatch,
+  looksLikeJapaneseRomaji,
   needsJapaneseScriptRepair,
   normalizeLanguageCode,
   SPEECH_LANGUAGE_LABELS,

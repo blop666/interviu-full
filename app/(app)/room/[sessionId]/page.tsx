@@ -488,7 +488,7 @@ export default function InterviewRoomPage({
     if (previousLivePhaseRef.current === live.phase) return;
     previousLivePhaseRef.current = live.phase;
     let timer: number | undefined;
-    if (live.phase === "speaking" && !isMobile) {
+    if ((live.phase === "speaking" || live.phase === "processing") && !isMobile) {
       timer = window.setTimeout(() => {
         setChatOpen(true);
         setAnswerSeconds(0);
@@ -713,7 +713,11 @@ export default function InterviewRoomPage({
                 className="mx-auto mt-6 max-w-xl rounded-[22px] border border-[var(--color-border-subtle)] bg-white/75 p-4 text-left shadow-[0_16px_40px_-34px_rgba(57,48,184,.8)] sm:p-5"
                 isComplete={Boolean(activeTurn)}
                 onComplete={() => setPrepStagesDone(true)}
-                stageIntervalMs={850}
+                // Jangan menampilkan "Ruang wawancara siap" sebelum API benar
+                // benar selesai. Tahap 1-3 tetap berjalan sebagai progress,
+                // tahap 4 menjadi final gate yang hanya dibuka setelah activeTurn
+                // tersedia.
+                stageIntervalMs={2200}
                 steps={[
                   "Memuat profil dan konteks sesi",
                   "Menyiapkan pertanyaan pertama",
@@ -1007,21 +1011,23 @@ export default function InterviewRoomPage({
                     <SoundHigh className="h-3.5 w-3.5 animate-pulse" />
                     Visi sedang membacakan pertanyaan…
                   </span>
-                ) : live.phase === "listening" && !isAdvancing ? (
-                  <span className="flex items-center gap-1.5 font-medium text-emerald-600">
-                    <span className="inline-block size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                    Giliran Anda: silakan bicara sekarang
-                  </span>
-                ) : isAdvancing ? (
+                ) : (live.phase === "processing" || isAdvancing) ? (
                   <span
                     role="status"
                     aria-live="polite"
                     className="flex items-center gap-1.5 font-medium text-[var(--color-secondary)]"
                   >
                     <span className="inline-block size-3 rounded-full border-2 border-[var(--color-primary)]/25 border-t-[var(--color-primary)] motion-safe:animate-spin" />
-                    {advancingStep === "generating"
-                      ? "Menyiapkan pertanyaan berikutnya…"
-                      : "Menganalisis jawaban Anda…"}
+                    {live.phase === "processing" && !isAdvancing
+                      ? "Menulis jawaban Anda…"
+                      : advancingStep === "generating"
+                        ? "Menyiapkan pertanyaan berikutnya…"
+                        : "Menganalisis jawaban Anda…"}
+                  </span>
+                ) : live.phase === "listening" && !isAdvancing ? (
+                  <span className="flex items-center gap-1.5 font-medium text-emerald-600">
+                    <span className="inline-block size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    Giliran Anda: silakan bicara sekarang
                   </span>
                 ) : null}
               </div>
@@ -1112,6 +1118,7 @@ export default function InterviewRoomPage({
                 onTextChange={setTextAnswer}
                 onTextSubmit={handleTextSubmit}
                 textPending={submitAnswer.isPending}
+                isProcessing={live.phase === "processing"}
                 isAdvancing={isAdvancing}
                 advancingStatus={
                   advancingStep === "generating"

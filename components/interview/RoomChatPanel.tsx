@@ -23,6 +23,8 @@ interface RoomChatPanelProps {
   onTextChange: (value: string) => void;
   onTextSubmit: () => void;
   textPending?: boolean;
+  /** Rekaman baru selesai; STT sedang menulis jawaban ke teks. */
+  isProcessing?: boolean;
   isAdvancing?: boolean;
   advancingStatus?: string | null;
   onClose: () => void;
@@ -48,11 +50,12 @@ export function RoomChatPanel({
   onTextChange,
   onTextSubmit,
   textPending = false,
+  isProcessing = false,
   isAdvancing = false,
   advancingStatus = null,
   onClose,
 }: RoomChatPanelProps) {
-  const isBusy = textPending || isAdvancing;
+  const isBusy = textPending || isProcessing || isAdvancing;
 
   return (
     <div className="card-flat flex w-[min(420px,calc(100vw-2rem))] max-h-[min(62dvh,560px)] overflow-y-auto sm:w-[min(460px,calc(100vw-2rem))] flex-col gap-3.5 p-4 shadow-[0_24px_70px_-32px_rgba(30,27,75,.5)] sm:p-5">
@@ -110,17 +113,23 @@ export function RoomChatPanel({
             <p className="mt-2 rounded-[16px] bg-[var(--color-surface-tint)] p-3.5 sm:p-4 text-sm sm:text-[15px] leading-relaxed text-[var(--color-on-surface)]">
               {answer}
             </p>
-            {isAdvancing && (
+            {(isProcessing || isAdvancing) && (
               <div className="mt-1 flex items-center gap-1.5 px-1 text-[11px] text-[var(--color-primary)]">
                 <span className="size-1.5 rounded-full bg-[var(--color-primary)] animate-ping" />
-                <span>{advancingStatus ?? "Sedang dianalisis oleh Visi…"}</span>
+                <span>
+                  {isProcessing && !isAdvancing
+                    ? "Menulis jawaban Anda…"
+                    : advancingStatus ?? "Sedang dianalisis oleh Visi…"}
+                </span>
               </div>
             )}
           </div>
         ) : (
           <p className="mt-1.5 text-xs text-[var(--color-secondary)]">
-            {isAdvancing
-              ? (advancingStatus ?? "Sedang memproses rekaman suara…")
+            {isProcessing
+              ? "Menulis jawaban Anda…"
+              : isAdvancing
+                ? (advancingStatus ?? "Sedang memproses rekaman suara…")
               : "Belum ada jawaban yang terkirim."}
           </p>
         )}

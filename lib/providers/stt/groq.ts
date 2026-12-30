@@ -180,7 +180,7 @@ export const groqSttProvider: SpeechToTextProvider = {
         needsJapaneseScriptRepair(payload.text, payload.language)
       ) {
         const repaired = await sendRequest(
-          { prompt: JAPANESE_SCRIPT_REPAIR_PROMPT },
+          { language: "ja", prompt: JAPANESE_SCRIPT_REPAIR_PROMPT },
           8_000,
         );
 

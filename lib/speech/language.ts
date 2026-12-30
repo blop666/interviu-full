@@ -114,6 +114,30 @@ export function containsJapaneseScript(value: unknown): boolean {
 }
 
 /**
+ * Heuristik kecil untuk membedakan romaji Jepang dari teks Latin biasa.
+ * Dipakai hanya sebagai pemicu retry format tulisan, bukan sebagai pengganti
+ * language detection provider.
+ */
+export function looksLikeJapaneseRomaji(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  const text = value.toLowerCase();
+  const markers = [
+    "watashi",
+    "namae",
+    "hajimemashite",
+    "yoroshiku",
+    "gozaimasu",
+    "arigatou",
+    "desu",
+    "masu",
+    "gakusei",
+    "shigoto",
+    "keiken",
+  ];
+  return markers.some((marker) => new RegExp(`\\b${marker}\\b`, "u").test(text));
+}
+
+/**
  * Tentukan apakah hasil auto-detect Jepang perlu diminta ulang dengan petunjuk
  * aksara Jepang. Hasil audio pertama tetap menjadi sumber kebenaran untuk
  * jawaban bahasa lain; fungsi ini hanya menangkap keluaran romaji/salah label.
@@ -128,9 +152,11 @@ export function needsJapaneseScriptRepair(
 
   if (containsJapaneseScript(transcript)) return false;
 
-  // Jangan mengubah jawaban Jerman, Mandarin, Korea, atau bahasa lain hanya
-  // karena sesi ini berbahasa Jepang. Kasus yang diperbaiki adalah keluaran
-  // Latin yang Whisper sendiri labeli sebagai English/Japanese (romaji).
+  // Jangan mengubah jawaban Indonesia, Jerman, Mandarin, Korea, atau bahasa
+  // lain hanya karena sesi ini berbahasa Jepang. Kasus English/unknown hanya
+  // dicoba bila teksnya punya penanda romaji Jepang yang kuat.
   const detected = normalizeLanguageCode(detectedLanguage);
-  return detected === "en" || detected === "ja" || detected === undefined;
+  if (detected === "ja") return true;
+  if (detected !== "en" && detected !== undefined) return false;
+  return looksLikeJapaneseRomaji(transcript);
 }

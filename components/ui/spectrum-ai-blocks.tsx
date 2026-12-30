@@ -393,12 +393,17 @@ function SpectrumReasoningSteps({
   // The trace owns its visual timeline. The API may finish early, but the
   // user still sees every operational step in order before results replace it.
   useEffect(() => {
-    if (steps.length < 2 || currentIndex >= steps.length - 1) return;
+    if (
+      steps.length < 2 ||
+      currentIndex >= steps.length - 1 ||
+      (currentIndex === steps.length - 2 && !isComplete)
+    )
+      return;
     const timer = window.setTimeout(() => {
       setCurrentIndex((index) => Math.min(index + 1, steps.length - 1));
     }, stageIntervalMs);
     return () => window.clearTimeout(timer);
-  }, [currentIndex, stageIntervalMs, steps.length]);
+  }, [currentIndex, isComplete, stageIntervalMs, steps.length]);
 
   useEffect(() => {
     if (!isComplete || currentIndex < steps.length - 1 || !completeRef.current) return;
