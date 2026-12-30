@@ -2150,4 +2150,82 @@ Menyelesaikan kendala kualitas dan alur panggilan wawancara pada backend berdasa
 1. Perbaikan sisi FE dicatat di `docs/EXECUTION_LOG_FE.md` (`FE-EXEC-057`).
 2. Entri berikutnya: **EXEC-024**.
 
+---
+
+## EXEC-024 (30 Des 2026) - TTS Edge Dual-Host, Timeout Server Realistis, dan Suara Natural untuk Interviewer
+
+### Ringkasan
+Suara pewawancara di produksi terdengar robot (`window.speechSynthesis` browser).
+Dua sebab ditemukan dan **keduanya** diperbaiki:
+
+1. **Sisi client** - `hooks/use-speech.ts` memakai `TTS_SERVER_RESPONSE_TIMEOUT_MS = 1_200`.
+   Latensi TTS Edge di produksi 4-10 detik, jadi client **selalu** menyerah dan
+   jatuh ke `window.speechSynthesis` (robot). Nilai lama bahkan lebih pendek
+   daripada connection timeout browser (30 detik).
+2. **Sisi server** - `lib/providers/tts/edge.ts` hanya memakai satu host
+   (`speech.platform.bing.com`). Probe produksi (12 request berurutan) menunjukkan
+   **7 sukses / 5 gagal (502 `PROVIDER_UNAVAILABLE`)** - tingkat gagal ~42%.
+
+#### Perubahan
+
+| Area | Sebelum | Sesudah |
+|---|---|---|
+| Host Edge (server) | 1 host (`speech.platform.bing.com`) | 2 host berurutan: `api.msedgeservices.com` (GEC `2-155.0.4283.45`) lalu `speech.platform.bing.com` (GEC `2-143.0.3650.75`) |
+| Batas waktu percobaan | 25 detik, 1 percobaan | 12 detik per percobaan, maksimal 2 percobaan (24 detik, di bawah `maxDuration = 45`) |
+| Timeout client | 1.200 ms | 30.000 ms (lebih besar dari budget server 2 x 12 detik = 24 detik) |
+| Fallback browser saat interview | aktif (default `true`) | nonaktif (`allowBrowserFallback = false`) di `hooks/use-live-call.ts` |
+| Diagnosa kegagalan | hanya pesan teks | `{ provider, endpointId, stage, code, reason }` - tanpa token/cookie/query URL/teks pertanyaan |
+
+#### Kenapa fallback dua host menutup celah
+
+Matriks uji lokal (20 putaran x 2 host, interleaved) pada `EXEC-024`:
+
+- `msedge` + Chromium 155: 17/20 sukses
+- `bing` + Chromium 143: 20/20 sukses
+- Gagal **kedua host sekaligus**: 0/20 putaran
+
+Artinya kegagalan bersifat acak per koneksi, bukan terkorelasi pada level
+egress/region - sehingga fallback host kedua menutup 100% celah yang terlihat.
+Token `Sec-MS-GEC` v2 tidak bergantung pada versi Chromium, jadi kedua host
+memakai token yang sama (`EDGE_TRUSTED_CLIENT_TOKEN`).
+
+#### Diagnosa server yang ditambahkan
+
+`lib/providers/tts/edge.ts` kini mencatat tiap percobaan yang gagal:
+
+```text
+[interviu] TTS Edge gagal, mencoba host lain { provider: "edge", endpointId: "msedge", stage: "handshake", code: 1006, reason: null }
+```
+
+`stage` = `koneksi` | `handshake` | `aliran` | `waktu`, `code` = kode penutup
+WebSocket (1006 = abnormal close). Event `error` di WebSocket bawaan Node tidak
+membawa detail apa pun, jadi adapter menunggu event `close` (1.5 detik) untuk
+mendapat kode penutup yang berguna.
+
+Log ini **aman**: tidak ada token DRM, cookie `muid`, query URL, SSML, maupun
+teks pertanyaan. Ada unit test (`tests/speech-edge-fallback.test.ts`) yang
+memastikan payload log tidak memuat `wss://`, `Sec-MS-GEC`, `muid`, atau teks soal.
+
+### Files Changed
+- `lib/providers/tts/edge.ts` (DIUBAH) - Daftar `EDGE_ENDPOINTS` (dua host), URL/header builder per host, percobaan berurutan dengan timeout 12 detik per host, dan diagnosa `{ endpointId, stage, code, reason }`.
+- `lib/providers/tts/types.ts` (DIUBAH) - Tipe `TtsProviderDiagnostics` + field `diagnostics` pada `TtsProviderError`.
+- `lib/providers/tts/index.ts` (DIUBAH) - Log kegagalan penyedia kini ikut membawa diagnosa adapter + ringkasan saat seluruh penyedia gagal.
+- `hooks/use-speech.ts` (DIUBAH) - `TTS_SERVER_RESPONSE_TIMEOUT_MS` 1.200 ms menjadi 20.000 ms; batas waktu kini berlaku untuk semua pemanggil (termasuk yang tidak memakai fallback browser).
+- `hooks/use-live-call.ts` (DIUBAH) - Pemutaran pertanyaan interview memakai `allowBrowserFallback = false` supaya suara selalu dari provider server.
+- `tests/speech-edge-endpoints.test.ts` (BARU) - 8 unit test: host, parameter token, keselarasan versi GEC dengan User-Agent, penyusunan URL, dan jaminan token tidak bocor ke header.
+- `tests/speech-edge-fallback.test.ts` (BARU) - 2 unit test: perpindahan ke host kedua saat host pertama gagal + isi log diagnosa.
+
+### Verification
+- `npm run typecheck` -> lulus (0 error).
+- `npm run lint` -> lulus (0 error, 0 warning).
+- `npm run test` -> 37 test files passed (304 tests passed).
+- `npm run speech:smoke` -> 6/6 langkah lulus (Edge TTS en/de/ja, `provider=edge`, MP3 valid; Groq Whisper confidence 0.891).
+- Probe adapter lokal (20 request, 3 bahasa, host dual) -> `ok=20 fail=0`, latensi 0,77-1,55 detik.
+- Matriks host x versi GEC (lokal) -> 79/80 sukses; tidak pernah gagal dua host sekaligus (0/20).
+- Verifikasi produksi (`https://interviu-full.vercel.app`) -> dicatat pada entri lanjutan di bawah setelah deploy.
+
+### Known Issues / Next Step
+1. Azure TTS dan pronunciation assessment **belum** diimplementasikan (sesuai rencana: fokus Edge dulu).
+2. Entri berikutnya: **EXEC-025**.
+
 

@@ -264,6 +264,11 @@ dengan "Konfigurasi environment tidak valid".
 | Setiap permintaan Groq ditagih minimal 10 detik | Rekaman pendek tetap menghabiskan 10 detik kuota. Jangan rely on quota byte |
 | Satu akun bisa menghabiskan kuota global Groq | Ada batas per pengguna: `QUOTA_USER_SPEECH_SECONDS_PER_DAY` (default 900 detik) |
 | `assertSpeechQuotaAvailable` hanya perkiraan | Pengecekan sebelum memanggil penyedia memang bisa balapan. Pencatatan tetap atomik lewat `consumeSpeechQuota` |
+| Edge TTS menolak sebagian koneksi (sekitar 42% di produksi) | Pakai **dua host berurutan** (`EDGE_ENDPOINTS` di `lib/providers/tts/edge.ts`): `api.msedgeservices.com` lalu `speech.platform.bing.com`. Matriks 20 putaran tidak pernah gagal dua host sekaligus (0/20), jadi host kedua menutup celah |
+| Timeout client TTS terlalu pendek -> suara robot | `TTS_SERVER_RESPONSE_TIMEOUT_MS` di `hooks/use-speech.ts` harus **>= budget server** (2 host x 12 detik = 24 detik). Nilai lama 1.200 ms selalu gagal dan jatuh ke `window.speechSynthesis` (robot). Sekarang 30.000 ms |
+| Event `error` WebSocket Node tidak membawa detail | Diagnosis Edge bertumpu pada event `close` (`code`/`reason`) + tahap gagal (`koneksi`/`handshake`/`aliran`/`waktu`). Event `error` hanya jadi sinyal "tunggu `close`" |
+| `ws.binaryType` harus `arraybuffer` | Kalau dibiarkan default, payload audio yang tiba pertama kali **0 byte** tanpa error. Set sebelum frame pertama diterima |
+| Log diagnosa TTS tidak boleh bocor rahasia | Yang boleh dicatat: `provider`, `endpointId`, `stage`, `code`, `reason`. **Jangan** pernah: token DRM, cookie `muid`, query URL, SSML, atau teks pertanyaan |
 
 ### 5.6 Retensi & Privasi (Batch 4)
 
@@ -328,6 +333,8 @@ dengan "Konfigurasi environment tidak valid".
 | Koreksi muncul padahal kutipan tidak ada di jawaban | `lib/verification/quote.ts` harus mengembalikan `verified`; status lain = `dropped` dan tidak boleh dikirim |
 | TTS `502` padahal `SPEECH_ENABLED=true` | Jalankan `npm run speech:smoke`. Kalau Edge gagal, cek `lib/providers/tts/edge-drm.ts` (token) dan format audio |
 | TTS mengembalikan 0 byte | Format Edge salah. Hanya `audio-24khz-48kbitrate-mono-mp3` yang didukung |
+| Suara pewawancara terdengar robot | Client jatuh ke `window.speechSynthesis`. Cek (1) `TTS_SERVER_RESPONSE_TIMEOUT_MS` di `hooks/use-speech.ts` harus >= 30 detik, (2) header respons `X-Speech-Provider` = `edge`, (3) log Vercel "TTS Edge gagal, mencoba host lain" |
+| TTS `502` di produksi tapi `npm run speech:smoke` lolos lokal | Kegagalan Edge bersifat acak per koneksi, bukan regional. Dual-host sudah menutupnya; kalau masih 502, baca `endpointId` + `stage` + `code` di log Vercel (`npx vercel logs --scope bloops-projects-c865bcac --project interviu-full --limit 25`) |
 | STT `502` | Groq menolak berkas rusak. Cek `GROQ_API_KEY` masih valid + kuota harian belum habis |
 | Pengucapan selalu "tidak tersedia" | Itu perilaku yang diharapkan selama Azure belum dikonfigurasi (K-1). Jangan diubah jadi skor 0 |
 | `429 RATE_LIMITED` saat gate Batch 4 | Bucket pendaftaran IP penuh — jalankan ulang (gate membersihkan bucket sendiri) atau tunggu jendela 15 menit |
@@ -346,6 +353,7 @@ dengan "Konfigurasi environment tidak valid".
 | 15 Des 2026 | Ditambah pada `EXEC-010` - Batch 3: status batch 3, `npm run speech:smoke`, `npm run gate:batch3`, gotcha suara (token Edge, format audio, confidence Groq, kuota per user), diagnosis suara |
 | 15 Des 2026 | Ditambah pada `EXEC-011` - Batch 4: status batch 4, `npm run gate:batch4`, gotcha privasi (rate limit pendaftaran, cursor pagination, cascade vs aset, pencabutan consent, hard delete, filter fakta karier, konfirmasi `HAPUS`), diagnosis retensi/privasi |
 | 24 Des 2026 | Ditambah pada `EXEC-015` - monorepo FE+BE (K-MONO-01): remote aktif `origin` = `blop666/interviu-full`, `upstream` = repo lama (read-only), bagian 9 "Deploy ke Vercel" (satu project, env var wajib, migrasi DB, smoke test pascadeploy) |
+| 30 Des 2026 | Ditambah pada `EXEC-024` - suara natural: dual-host Edge TTS (`EDGE_ENDPOINTS`) + fallback berurutan, timeout client TTS 1,2 detik -> 20 detik, fallback browser dimatikan untuk interviewer, diagnosa server `{ provider, endpointId, stage, code, reason }` |
 
 ---
 

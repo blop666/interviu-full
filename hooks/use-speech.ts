@@ -80,8 +80,18 @@ let playbackGeneration = 0;
 /**
  * Browser fallback hanya dipakai untuk tombol TTS biasa. Pertanyaan
  * interviewer memakai provider server utama agar suara tetap natural.
+ *
+ * Batas waktu menunggu audio dari server TTS.
+ *
+ * Nilai lama (1.200 ms) **terlalu pendek** untuk latensi TTS Edge di
+ * produksi (4-10 detik), sehingga client selalu menyerah dan jatuh ke
+ * `window.speechSynthesis` - suara robot yang报答 suara Edge.
+ * Pengukuran produksi (EXEC-024): sukses 6,4-10,4 detik, gagal (502)
+ * 4,0-4,3 detik. Batas ini harus **lebih besar** dari budget server
+ * (2 host x 12 detik = 24 detik), supaya jawaban natural dari server
+ * tidak kalah dari fallback browser yang justru lebih jelek.
  */
-const TTS_SERVER_RESPONSE_TIMEOUT_MS = 1_200;
+const TTS_SERVER_RESPONSE_TIMEOUT_MS = 30_000;
 
 async function withServerResponseTimeout<T>(promise: Promise<T>): Promise<T> {
   let timer: number | undefined;
@@ -190,11 +200,11 @@ export function useTtsSpeaker() {
       let fallbackGeneration = generation;
 
       try {
-        const result = allowBrowserFallback
-          ? await withServerResponseTimeout(
-              requestRef.current({ text, targetLang, purpose }),
-            )
-          : await requestRef.current({ text, targetLang, purpose });
+        // Timeout berlaku untuk semua pemanggil: kalau server benar-benar
+        // macet, giliran interview tidak boleh tertahan belasan detik.
+        const result = await withServerResponseTimeout(
+          requestRef.current({ text, targetLang, purpose }),
+        );
         if (generation !== playbackGeneration) return;
         if (result?.blob) {
           if (process.env.NODE_ENV !== "production") {

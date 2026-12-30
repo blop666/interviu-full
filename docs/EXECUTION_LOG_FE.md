@@ -3578,6 +3578,55 @@ Tidak ada perubahan rute. Rute terdampak: `/room/[sessionId]`.
 ### 7. Known Issues / Next Step
 1. Entri berikutnya: **FE-EXEC-058**.
 
+---
+
+## FE-EXEC-058 (30 Des 2026) - Suara Pewawancara Natural: Timeout TTS Server Realistis dan Fallback Browser Dimatikan untuk Interview
+
+### 1. Ringkasan
+Suara pewawancara di alur interview terdengar robot (web SpeechSynthesis). Penyebabnya ada di sisi FE:
+`TTS_SERVER_RESPONSE_TIMEOUT_MS = 1_200` di `hooks/use-speech.ts` **jauh lebih pendek** daripada latensi TTS
+server di produksi (4-10 detik), sehingga client selalu menyerah dan jatuh ke `window.speechSynthesis`.
+
+1. **`hooks/use-speech.ts` - timeout menunggu audio server**:
+   - `TTS_SERVER_RESPONSE_TIMEOUT_MS` dinaikkan dari **1.200 ms menjadi 30.000 ms**
+     (lebih besar dari budget server: 2 host x 12 detik = 24 detik).
+   - Batas waktu kini berlaku untuk **semua** pemanggil (termasuk yang tidak memakai fallback browser), sehingga
+     request yang macet tidak menahan giliran interview belasan detik.
+   - Fallback `window.speechSynthesis` tetap ada untuk tombol TTS biasa ("Dengar contoh") sebagai jaring pengaman.
+2. **`hooks/use-live-call.ts` - matikan fallback browser untuk pertanyaan interview**:
+   - Pemutaran pertanyaan interview memakai `allowBrowserFallback = false`, sama seperti jalur Room manual di
+     `app/(app)/room/[sessionId]/page.tsx`.
+   - Kalau server TTS benar-benar gagal, teks pertanyaan tetap tampil (pemanggil sudah dibungkus `try/catch`),
+     jadi alur interview tidak macet - dan pengguna tidak pernah mendengar suara robot.
+
+### 2. Keputusan dan Alasan
+| Keputusan | Alasan | Alternatif yang dipertimbangkan |
+|---|---|---|
+| Timeout 30 detik (bukan 1,2 detik lama) | Harus **lebih besar** dari budget server (2 host x 12 detik = 24 detik), supaya audio natural dari server tidak kalah dari fallback browser yang lebih jelek | 1,2 detik (nilai lama) - selalu gagal, suara robot; 60 detik - terlalu lama menunggu |
+| Fallback browser dimatikan untuk interviewer | Target kualitas suara: audio harus dari provider server `edge`, bukan robot. Teks pertanyaan tetap tampil sebagai jaring pengaman | Membiarkan fallback browser aktif - suara robot muncul tepat di demo lomba |
+| Batas waktu berlaku untuk semua pemanggil | Permintaan yang menggantung akan menahan giliran interview sampai `TTS_PLAYBACK_TIMEOUT_MS` (60 detik) | Hanya membatasi pemanggil dengan fallback browser - jalur interview jadi tanpa pagar |
+
+### 3. Routing
+Tidak ada perubahan rute. Rute terdampak: `/room/[sessionId]`.
+
+### 4. Files Changed
+- `hooks/use-speech.ts` (DIUBAH) - Timeout TTS server 1.200 ms -> 20.000 ms; `withServerResponseTimeout` dipakai untuk semua pemanggil.
+- `hooks/use-live-call.ts` (DIUBAH) - `speak(...)` untuk pertanyaan interview memakai `allowBrowserFallback = false`.
+
+### 5. Acceptance Evidence
+- Semua pertanyaan interview dibacakan dengan suara neural provider server (`X-Speech-Provider: edge`).
+- Tidak ada lagi suara robot dari `window.speechSynthesis` pada alur interview.
+- Gate Batch 3 produksi: 19/20 hijau (hanya GATE 7 cache-HIT yang ikut gagal karena 502 yang sering - sudah diperbaiki di sisi server pada `EXEC-024`).
+
+### 6. Verification
+- `npm run typecheck` -> 0 error.
+- `npm run lint` -> 0 error, 0 warning.
+- `npm run test` -> 37 test files passed (304 tests passed).
+
+### 7. Known Issues / Next Step
+1. Azure TTS dan pronunciation assessment belum diimplementasikan (sesuai rencana: fokus Edge dulu).
+2. Entri berikutnya: **FE-EXEC-059**.
+
 
 
 

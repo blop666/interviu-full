@@ -257,7 +257,7 @@ export function useLiveCall({
                 // Teks muncul begitu Visi mulai bicara, bukan setelah audio
                 // selesai - pengguna bisa langsung membaca pertanyaannya.
                 opts.current.onQuestionAudioReady?.(nextTurnNo);
-              }),
+              }, false),
               TTS_PLAYBACK_TIMEOUT_MS,
             );
             // Timeout: suara lama bisa saja masih berbunyi dan ikut

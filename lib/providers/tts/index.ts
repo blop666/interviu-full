@@ -2,10 +2,11 @@ import { env } from "@/lib/env";
 import { HttpError } from "@/lib/http";
 import { azureTtsProvider } from "@/lib/providers/tts/azure";
 import { edgeTtsProvider } from "@/lib/providers/tts/edge";
-import type {
-  TextToSpeechProvider,
-  TtsSynthesisInput,
-  TtsSynthesisResult,
+import {
+  TtsProviderError,
+  type TextToSpeechProvider,
+  type TtsSynthesisInput,
+  type TtsSynthesisResult,
 } from "@/lib/providers/tts/types";
 
 /**
@@ -47,15 +48,20 @@ export async function synthesizeSpeech(
     try {
       return await provider.synthesize(input);
     } catch (error) {
-      failures.push(
-        `${provider.name}: ${error instanceof Error ? error.message : "unknown"}`,
-      );
+      const reason = error instanceof Error ? error.message : "unknown";
+      failures.push(`${provider.name}: ${reason}`);
       console.error("[interviu] penyedia TTS gagal, mencoba cadangan", {
         provider: provider.name,
-        reason: error instanceof Error ? error.message : "unknown",
+        reason,
+        // Diagnosa aman dari adapter: id endpoint, tahap, dan kode
+        // WebSocket. Tidak ada token, cookie, query URL, atau teks
+        // pertanyaan di sini.
+        ...(error instanceof TtsProviderError ? error.diagnostics : {}),
       });
     }
   }
+
+  console.error("[interviu] seluruh penyedia TTS gagal", { failures });
 
   throw new HttpError(
     "PROVIDER_UNAVAILABLE",

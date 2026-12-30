@@ -19,6 +19,24 @@ export type TtsSynthesisResult = {
 };
 
 /**
+ * Konteks kegagalan penyedia TTS untuk log diagnosa server.
+ *
+ * Isi field **wajib aman untuk dicatat**: hanya id endpoint, tahap
+ * kegagalan, dan kode WebSocket. Jangan pernah menaruh token, cookie,
+ * query URL, atau teks pertanyaan di sini.
+ */
+export type TtsProviderDiagnostics = {
+  /** Id endpoint/host yang dicoba (bukan URL lengkap). */
+  endpointId?: string;
+  /** Tahap gagal: koneksi, handshake, aliran audio, atau waktu habis. */
+  stage?: string;
+  /** Kode penutup WebSocket (mis. 1006 = abnormal close). */
+  code?: number;
+  /** Alasan penutup, sudah dibersihkan & dipotong. */
+  reason?: string;
+};
+
+/**
  * Kontrak adapter TTS (BR-SPCH-003).
  *
  * Route Handler tidak boleh tahu-menahu SDK vendor; dia hanya mengenal
@@ -38,10 +56,16 @@ export interface TextToSpeechProvider {
  */
 export class TtsProviderError extends Error {
   readonly provider: string;
+  readonly diagnostics: TtsProviderDiagnostics;
 
-  constructor(provider: string, reason: string) {
+  constructor(
+    provider: string,
+    reason: string,
+    diagnostics: TtsProviderDiagnostics = {},
+  ) {
     super(`[tts:${provider}] ${reason}`);
     this.name = "TtsProviderError";
     this.provider = provider;
+    this.diagnostics = diagnostics;
   }
 }
