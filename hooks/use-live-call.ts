@@ -40,6 +40,10 @@ export interface LiveSegment {
   transcript: string;
   confidence: number;
   pronunciation: TranscribeResponseDTO["pronunciation"];
+  /** Bahasa yang terdeteksi dari audio (ISO-639-1), bila ada. */
+  detectedLanguage?: string;
+  /** `true` bila jawaban terdengar dalam bahasa selain bahasa latihan. */
+  languageMismatch?: boolean;
 }
 
 interface LiveCallOptions {
@@ -231,6 +235,8 @@ export function useLiveCall({
           transcript: res.transcript,
           confidence: res.confidence,
           pronunciation: res.pronunciation,
+          detectedLanguage: res.detectedLanguage,
+          languageMismatch: res.languageMismatch,
         });
       } catch (err) {
         const msg =

@@ -45,14 +45,18 @@ export class SttProviderError extends Error {
 }
 
 /**
- * Petakan `targetLang` InterviU ke kode ISO-639-1 yang dipakai penyedia.
+ * Utilitas bahasa berada di `@/lib/speech/language` supaya bisa dipakai
+ * juga di komponen client. Di-re-export di sini supaya pemakaian
+ * internal adapter tetap ringkas.
  */
-export const STT_LANGUAGE_CODES: Record<SpeechTargetLang, string> = {
-  "en-US": "en",
-  "de-DE": "de",
-  "ja-JP": "ja",
-};
-
+export {
+  describeLanguage,
+  isLanguageMismatch,
+  normalizeLanguageCode,
+  SPEECH_LANGUAGE_LABELS,
+  STT_LANGUAGE_CODES,
+  TARGET_LANG_LABELS,
+} from "@/lib/speech/language";
 /**
  * Turunkan keyakinan transkripsi dari metrik penyedia.
  *

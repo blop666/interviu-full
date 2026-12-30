@@ -2,7 +2,6 @@ import { env, isGroqConfigured } from "@/lib/env";
 import { HttpError } from "@/lib/http";
 import {
   deriveConfidence,
-  STT_LANGUAGE_CODES,
   SttProviderError,
   type SpeechToTextProvider,
   type SttRequest,
@@ -14,15 +13,22 @@ const GROQ_TRANSCRIPTION_URL =
 const GROQ_MODEL = "whisper-large-v3-turbo";
 const GROQ_TIMEOUT_MS = 15_000;
 
-/** Prompt pemandu Whisper untuk meningkatkan kejelasan pengenalan konteks wawancara kerja. */
-const WHISPER_PROMPTS: Record<string, string> = {
-  "en-US":
-    "Job interview response in English, discussion of work experience, projects, skills, education, and technical background.",
-  "de-DE":
-    "Vorstellungsgespräch auf Deutsch, Berufserfahrung, Projekte, Fähigkeiten und Ausbildung.",
-  "ja-JP":
-    "日本語での面接の回答、職務経験、プロジェクト、スキル、自己PR。",
-};
+/**
+ * Prompt pemandu Whisper untuk meningkatkan kejelasan pengenalan konteks
+ * wawancara kerja.
+ *
+ * PENTING (EXEC-025): prompt ini **tidak boleh menyebut bahasa**.
+ * Prompt yang menyebut bahasa target membuat Whisper memaksa keluarannya
+ * ke bahasa itu, sehingga jawaban pengguna dalam bahasa lain ikut
+ * "diterjemahkan" ke bahasa target. Contoh terverifikasi: jawaban bahasa
+ * Inggris saat latihan Alman keluar sebagai "Es wird meine Herz mit der
+ * Unschwung unspeakable ..." - bukan transkrip asli.
+ *
+ * Prompt netral (hanya istilah domain) terbukti aman untuk en/de/ja:
+ * bahasa yang terdeteksi tetap sesuai bahasa yang diucapkan.
+ */
+const WHISPER_GUIDE_PROMPT =
+  "Job interview answer about work experience, projects, skills, education, and technical background.";
 
 type GroqSegment = {
   avg_logprob?: number;
@@ -75,12 +81,12 @@ export const groqSttProvider: SpeechToTextProvider = {
     );
     form.append("model", GROQ_MODEL);
     form.append("response_format", "verbose_json");
-    form.append("language", STT_LANGUAGE_CODES[request.targetLang]);
     form.append("temperature", "0");
-    const guidePrompt = WHISPER_PROMPTS[request.targetLang];
-    if (guidePrompt) {
-      form.append("prompt", guidePrompt);
-    }
+    // Bahasa **tidak** dipaksakan ke `targetLang`. Whisper mendeteksi
+    // bahasa sendiri supaya transkrip selalu sesuai apa yang diucapkan
+    // pengguna (EXEC-025). `targetLang` tetap menjadi metadata konteks
+    // latihan, bukan paksaan output.
+    form.append("prompt", WHISPER_GUIDE_PROMPT);
 
     const sendRequest = async () => {
       const controller = new AbortController();

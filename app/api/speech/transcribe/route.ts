@@ -5,6 +5,10 @@ import { turnNumberSchema } from "@/lib/domain/interview";
 import { fail, handleError, newRequestId, ok } from "@/lib/http";
 import { assessPronunciation } from "@/lib/providers/pronunciation";
 import { transcribeSpeech } from "@/lib/providers/stt";
+import {
+  isLanguageMismatch,
+  normalizeLanguageCode,
+} from "@/lib/providers/stt/types";
 import { assertRateLimit } from "@/lib/rate-limit";
 import {
   assertAudioAcceptable,
@@ -195,6 +199,10 @@ export async function POST(request: Request) {
     const response: TranscribeResponseDTO = {
       transcript: result.transcript,
       language: lang,
+      // Bahasa hasil deteksi, bukan bahasa target: transkrip harus
+      // jujur mengikuti apa yang diucapkan pengguna (EXEC-025).
+      detectedLanguage: normalizeLanguageCode(result.detectedLanguage),
+      languageMismatch: isLanguageMismatch(result.detectedLanguage, lang),
       confidence: result.confidence,
       pronunciation,
     };

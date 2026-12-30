@@ -8,6 +8,7 @@ import { AlertDialog, Button, Skeleton } from "@heroui/react";
 import {
   ChatLines,
   CheckCircle,
+  InfoCircle,
   Microphone,
   MicrophoneMute,
   MicrophoneSpeaking,
@@ -41,6 +42,10 @@ import { useBriefing, useGeneratePlan } from "@/hooks/use-plan";
 import { useMascotState, type MascotAppState } from "@/hooks/use-mascot-state";
 import { stopSpeaking, useTtsSpeaker, unlockAudioContext } from "@/hooks/use-speech";
 import { queryKeys } from "@/lib/query-keys";
+import {
+  describeLanguage,
+  TARGET_LANG_LABELS,
+} from "@/lib/speech/language";
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { ApiClientError } from "@/types/api";
@@ -241,6 +246,8 @@ export default function InterviewRoomPage({
   const [speakerOn, setSpeakerOn] = useState(true);
   const [manualSpeaking, setManualSpeaking] = useState(false);
   const [lastSegment, setLastSegment] = useState<LiveSegment | null>(null);
+  const [languageMismatchDismissed, setLanguageMismatchDismissed] =
+    useState(false);
   /** Panel obrolan di kanan bawah: pertanyaan, jawaban, pengucapan. */
   const [chatOpen, setChatOpen] = useState(false);
   const [textAnswer, setTextAnswer] = useState("");
@@ -386,6 +393,7 @@ export default function InterviewRoomPage({
   /* ── Mode panggilan: jawaban terkirim otomatis, tanpa tombol kirim ── */
   const handleSegment = async (segment: LiveSegment): Promise<LiveTurn | null> => {
     setLastSegment(segment);
+    setLanguageMismatchDismissed(false);
     setIsAdvancing(true);
     setAdvancingStep("analyzing");
     try {
@@ -859,6 +867,10 @@ export default function InterviewRoomPage({
   const activeAnswer =
     activeTurn.answer?.answerText ??
     (lastSegment?.turnNo === activeTurn.turnNumber ? lastSegment.transcript : null);
+  const languageMismatchNotice =
+    lastSegment?.languageMismatch && !languageMismatchDismissed
+      ? `Jawaban terdeteksi dalam bahasa ${describeLanguage(lastSegment.detectedLanguage)}, bukan ${TARGET_LANG_LABELS[state.targetLang]}. Transkrip tidak diterjemahkan; jawaban tetap diproses apa adanya.`
+      : null;
 
   /* ─── Voice orb: level mikrofon → look orb (bukan meter bar) ────── */
   const voiceKey: VoiceBucket = muted
@@ -1046,6 +1058,29 @@ export default function InterviewRoomPage({
                 <button
                   type="button"
                   onClick={() => setErrorMsg(null)}
+                  aria-label="Tutup pesan"
+                  className="shrink-0"
+                >
+                  <Xmark className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Banner: jawaban terdengar dalam bahasa lain dari bahasa latihan.
+              Transkrip tetap apa adanya (tidak diterjemahkan), jadi
+              pengguna perlu tahu kalau bahasa yang dia pakai berbeda. */}
+          {languageMismatchNotice && (
+            <div className="relative z-10 mx-3 mb-2 sm:mx-4 sm:mb-3">
+              <div
+                role="status"
+                className="flex flex-wrap items-center gap-2 rounded-[14px] border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs text-sky-800 motion-safe:animate-[interviu-ai-enter_320ms_cubic-bezier(.23,1,.32,1)_both]"
+              >
+                <InfoCircle className="h-4 w-4 shrink-0" />
+                <span className="flex-1">{languageMismatchNotice}</span>
+                <button
+                  type="button"
+                  onClick={() => setLanguageMismatchDismissed(true)}
                   aria-label="Tutup pesan"
                   className="shrink-0"
                 >

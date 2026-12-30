@@ -3626,7 +3626,42 @@ Tidak ada perubahan rute. Rute terdampak: `/room/[sessionId]`.
 
 ### 7. Known Issues / Next Step
 1. Azure TTS dan pronunciation assessment belum diimplementasikan (sesuai rencana: fokus Edge dulu).
-2. Entri berikutnya: **FE-EXEC-059**.
+2. Entri berikutnya: **FE-EXEC-062**.
+
+## [FE-EXEC-061] Indikator Bahasa Ucapan Berbeda dari Bahasa Latihan
+**Tanggal:** 2026-12-30
+**Agen:** FE
+**Status:** Implemented; typecheck/lint/test/build passed
+**Module:** SPCH, INT
+
+### 1. Tujuan
+Menjaga jawaban suara tetap ditampilkan sesuai bahasa yang benar-benar diucapkan, sekaligus memberi tahu peserta bila bahasa ucapan berbeda dari bahasa latihan.
+
+### 2. Keputusan UI
+- Tidak menolak atau mengubah jawaban bahasa lain; transkrip dikirim apa adanya untuk diproses.
+- Room menampilkan banner informasi singkat dengan bahasa terdeteksi dan bahasa target. Banner bisa ditutup dan muncul lagi bila segmen berikutnya juga mismatch.
+- Metadata `detectedLanguage` dan `languageMismatch` bersifat opsional/aditif sehingga klien lama tetap kompatibel.
+
+### 3. Implementasi
+- `app/(app)/room/[sessionId]/page.tsx` - tampilkan banner informasi bahasa pada segmen suara yang mismatch.
+- `hooks/use-live-call.ts` - teruskan metadata deteksi bahasa dari respons STT ke room.
+- `types/speech.ts` - tambahkan field respons opsional `detectedLanguage` dan `languageMismatch`.
+- `lib/speech/language.ts` - helper bersama untuk nama bahasa dan mismatch.
+
+### 4. Acceptance Evidence
+- Ucapan Inggris dalam sesi target Jerman tidak ditolak dan tidak ditampilkan sebagai transkrip terjemahan; banner menerangkan bahwa jawaban diproses apa adanya.
+- Ucapan dalam bahasa target tidak memunculkan banner.
+- Kontrak request STT dan TTS tidak berubah.
+
+### 5. Verification
+- `npm run typecheck` -> 0 error.
+- `npm run lint` -> 0 error, 0 warning.
+- `npm run test` -> 37 test files passed (307 tests passed).
+- `npm run build` -> lulus.
+
+### 6. Known Issues / Next Step
+1. Deteksi bahasa dilakukan per rekaman; campur bahasa dalam satu rekaman dilaporkan berdasarkan bahasa dominan provider.
+2. Entri berikutnya: **FE-EXEC-062**.
 
 
 

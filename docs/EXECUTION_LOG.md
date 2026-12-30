@@ -2228,6 +2228,33 @@ memastikan payload log tidak memuat `wss://`, `Sec-MS-GEC`, `muid`, atau teks so
 
 ### Known Issues / Next Step
 1. Azure TTS dan pronunciation assessment **belum** diimplementasikan (sesuai rencana: fokus Edge dulu).
-2. Entri berikutnya: **EXEC-025**.
+2. Entri berikutnya: **EXEC-026**.
+
+## EXEC-025 (30 Des 2026) - STT Whisper Auto-Detect: Jangan Terjemahkan Jawaban ke Bahasa Latihan
+
+### Masalah
+- Audit user menemukan saat target wawancara `de-DE`, jawaban yang diucapkan dalam bahasa Inggris muncul sebagai teks Jerman.
+- Akar sebab: adapter Groq mengirim `language=de` dan prompt yang menyebut "Vorstellungsgespräch auf Deutsch". Whisper lalu diarahkan keras ke bahasa target dan dapat mentranskripsikan/menterjemahkan ujaran bahasa lain ke bahasa tersebut.
+- Verifikasi dengan Whisper produksi: audio jawaban Inggris 17,7 detik + `language=de` terdeteksi sebagai German; request identik tanpa parameter `language` terdeteksi English dan mempertahankan teks Inggris. Audio Jerman tanpa pemaksaan tetap terdeteksi German. Prompt domain netral aman untuk sampel Inggris/Jerman/Jepang.
+
+### Perubahan
+- `lib/providers/stt/groq.ts` (DIUBAH) - hapus parameter multipart `language` dan prompt per target; pakai prompt domain netral tanpa menyebut bahasa. Whisper auto-detect sesuai audio.
+- `lib/speech/language.ts` (BARU) - normalisasi kode/nama bahasa provider, deteksi mismatch, dan label Indonesia untuk FE.
+- `lib/providers/stt/types.ts` (DIUBAH) - re-export helper bahasa bersama.
+- `app/api/speech/transcribe/route.ts` (DIUBAH) + `types/speech.ts` (DIUBAH) - kembalikan `detectedLanguage` dan `languageMismatch` secara aditif; kontrak request lama tidak berubah.
+- `hooks/use-live-call.ts` + `app/(app)/room/[sessionId]/page.tsx` (DIUBAH) - teruskan metadata dan beri notifikasi bahwa jawaban dalam bahasa lain tetap ditranskrip apa adanya dan tidak ditolak.
+- Azure fallback tetap menggunakan bahasa target yang dipilih karena REST recognizer yang dipakai memerlukan locale eksplisit; masalah yang terverifikasi ada di Groq/Whisper primer.
+- `tests/speech-stt.test.ts` (DIUBAH) - tambah test normalisasi bahasa, mismatch, dan label.
+
+### Verification
+- `npm run typecheck` -> lulus (0 error).
+- `npm run lint` -> lulus (0 error, 0 warning).
+- `npm run test` -> 37 test files passed (307 tests passed).
+- `npm run build` -> lulus.
+- Probe Whisper produksi pada audio Inggris, Jerman, dan Jepang -> auto-detect sesuai bahasa yang diucapkan; teks tidak diterjemahkan ke bahasa latihan.
+
+### Known Issues / Next Step
+1. Bila jawaban beralih bahasa di tengah satu rekaman, Whisper hanya mengembalikan satu bahasa dominan; transkrip tetap tidak dipaksa ke bahasa target.
+2. Entri berikutnya: **EXEC-026**.
 
 

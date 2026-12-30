@@ -34,6 +34,21 @@ export type TranscribeResponseDTO = {
   transcript: string;
   language: SpeechTargetLang;
   /**
+   * Bahasa yang **terdeteksi dari audio** (ISO-639-1, mis. `"en"`).
+   *
+   * Boleh berbeda dari `language` (bahasa latihan) ketika pengguna
+   * menjawab dalam bahasa lain - transkrip tetap mengikuti apa yang
+   * diucapkan, tidak diterjemahkan (EXEC-025).
+   */
+  detectedLanguage?: string;
+  /**
+   * `true` bila jawaban terdengar dalam bahasa selain bahasa latihan.
+   *
+   * Bukan error: FE memakainya untuk memberi tahu pengguna, bukan untuk
+   * menolak jawaban.
+   */
+  languageMismatch?: boolean;
+  /**
    * Keyakinan transkripsi 0..1.
    *
    * Diturunkan dari metrik penyedia (rata-rata log-probabilitas + peluang

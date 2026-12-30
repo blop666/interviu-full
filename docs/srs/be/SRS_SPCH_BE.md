@@ -51,6 +51,7 @@ Client (POST /api/speech/transcribe)
 ### BR-SPCH-001: Groq Whisper untuk STT, Azure untuk Pronunciation *(ex BR-20)*
 - Transkrip suara dan penilaian pengucapan dijalankan via adapter `lib/providers/stt` dan `lib/providers/pronunciation`.
 - **STT primer:** Groq Whisper `whisper-large-v3-turbo` (free tier 8 jam audio/hari, multi-bahasa). **STT fallback:** Azure AI Speech (free tier 5 jam/bulan).
+- Groq Whisper melakukan auto-detect bahasa dari audio. `targetLang` adalah bahasa latihan, **bukan** instruksi terjemahan; jangan kirim parameter Whisper `language` atau prompt yang menyebut bahasa target. Respons boleh menyertakan `detectedLanguage` dan `languageMismatch`; ujaran bahasa lain tetap ditranskrip apa adanya (EXEC-025).
 - **Pronunciation Assessment:** hanya lewat Azure AI Speech, dan hanya untuk `en-US`.
 - `prosody` hanya tersedia untuk `en-US`; untuk `de-DE` dan `ja-JP` wajib mengembalikan `"not_available"`.
 - Kata yang salah dikenali STT (`confidence < 0.65`) tidak boleh otomatis divonis salah ucap.

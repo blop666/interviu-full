@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  describeLanguage,
   deriveConfidence,
+  isLanguageMismatch,
+  normalizeLanguageCode,
   STT_LANGUAGE_CODES,
 } from "@/lib/providers/stt/types";
 
@@ -41,5 +44,27 @@ describe("keyakinan transkripsi turunan", () => {
     const fallback = deriveConfidence({ avgLogprob: Number.NaN, noSpeechProb: 0 });
     expect(Number.isFinite(fallback)).toBe(true);
     expect(fallback).toBeGreaterThan(0);
+  });
+});
+
+describe("deteksi bahasa transkripsi", () => {
+  it("menormalkan kode, locale, dan nama bahasa dari penyedia", () => {
+    expect(normalizeLanguageCode("English")).toBe("en");
+    expect(normalizeLanguageCode("German")).toBe("de");
+    expect(normalizeLanguageCode("ja-JP")).toBe("ja");
+    expect(normalizeLanguageCode("unknown-language")).toBeUndefined();
+  });
+
+  it("mendeteksi mismatch tanpa menganggap bahasa latihan sebagai bahasa audio", () => {
+    expect(isLanguageMismatch("English", "de-DE")).toBe(true);
+    expect(isLanguageMismatch("German", "de-DE")).toBe(false);
+    expect(isLanguageMismatch("Japanese", "ja-JP")).toBe(false);
+    expect(isLanguageMismatch(undefined, "de-DE")).toBe(false);
+  });
+
+  it("memberi label bahasa yang ramah untuk banner room", () => {
+    expect(describeLanguage("English")).toBe("Inggris");
+    expect(describeLanguage("de")).toBe("Jerman");
+    expect(describeLanguage("xx")).toBe("XX");
   });
 });
