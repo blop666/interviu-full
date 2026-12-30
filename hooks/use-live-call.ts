@@ -82,7 +82,7 @@ interface LiveCallOptions {
   turnNo: number;
   /** Balasan: giliran berikutnya, atau keadaan lain (tunggu / rekam ulang). */
   onSegment: (segment: LiveSegment) => Promise<LiveSegmentResult>;
-  /** Reveal question text after TTS finishes, with text fallback if needed. */
+  /** Notify the room when audio starts or a text-only fallback is selected. */
   onQuestionAudioReady?: (turnNo: number) => void;
   onError: (message: string | null) => void;
 }

@@ -280,7 +280,7 @@ export default function InterviewRoomPage({
   const previousLivePhaseRef = useRef<LivePhase>("idle");
   /** Pertanyaan saat ini; dipakai saat mikrofon mati dan giliran maju lewat teks. */
   const [displayQuestion, setDisplayQuestion] = useState<string | null>(null);
-  /** Holds the first/next question until TTS actually starts or text fallback is chosen. */
+  /** Tracks when TTS has started or the text-only fallback has been chosen. */
   const [revealedTurnNo, setRevealedTurnNo] = useState<number | null>(null);
   /** Umpan balik kemajuan AI saat memproses jawaban & menyusun pertanyaan berikutnya. */
   const [isAdvancing, setIsAdvancing] = useState(false);
@@ -1113,13 +1113,11 @@ export default function InterviewRoomPage({
       ? (lastSegment.pronunciation.words ?? [])
       : [];
   // Pertanyaan adalah konten utama, bukan konsekuensi dari keberhasilan audio.
-  // Tampilkan segera saat turn tersedia; callback audio hanya memperbarui
-  // status timing, bukan menentukan apakah pertanyaan boleh terlihat.
-  const questionIsRevealed =
+  // Tampilkan segera saat turn tersedia. Callback audio hanya memperbarui
+  // status kesiapan audio dan kontrol aksi, bukan menentukan teks pertanyaan.
+  const questionAudioReady =
     revealedTurnNo === activeTurn.turnNumber;
-  const questionText = questionIsRevealed
-    ? (displayQuestion ?? activeTurn.questionText)
-    : "Visi sedang menyiapkan pertanyaan untukmu...";
+  const questionText = displayQuestion ?? activeTurn.questionText;
   /** Jawaban giliran saat ini: hanya tampilkan bila milik giliran yang sedang aktif */
   const activeAnswer =
     activeTurn.answer?.answerText ??
@@ -1299,7 +1297,7 @@ export default function InterviewRoomPage({
                   isJp && "font-jp",
                 )}
               >
-                {questionIsRevealed ? <>&ldquo;{questionText}&rdquo;</> : questionText}
+                {questionAudioReady ? <>&ldquo;{questionText}&rdquo;</> : questionText}
               </p>
 
               {/* Status Giliran Berbicara / Mendengarkan */}
@@ -1309,7 +1307,7 @@ export default function InterviewRoomPage({
                     <SoundHigh className="h-3.5 w-3.5 animate-pulse" />
                     Visi sedang mengulang pertanyaan…
                   </span>
-                ) : !questionIsRevealed ? (
+                ) : !questionAudioReady ? (
                   <span className="flex items-center gap-1.5 font-medium text-[var(--color-secondary)]">
                     <span className="size-1.5 animate-pulse rounded-full bg-[var(--color-primary)]" />
                     Menyiapkan suara pertanyaan…
@@ -1344,7 +1342,7 @@ export default function InterviewRoomPage({
                   text={activeTurn.questionText}
                   targetLang={state.targetLang}
                   speakerEnabled={speakerOn}
-                  isReady={questionIsRevealed}
+                  isReady={questionAudioReady}
                   onSpeakingChange={setManualSpeaking}
                 />
               </div>
@@ -1442,7 +1440,7 @@ export default function InterviewRoomPage({
                 pronunciation={pronunciationWords}
                 isJp={isJp}
                 speakerEnabled={speakerOn}
-                questionReady={questionIsRevealed}
+                questionReady={questionAudioReady}
                 onSpeakingChange={setManualSpeaking}
                 showTextFallback={
                   muted ||
