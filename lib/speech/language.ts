@@ -101,3 +101,36 @@ export function describeLanguage(detectedLanguage: unknown): string {
   if (!code) return "bahasa lain";
   return SPEECH_LANGUAGE_LABELS[code] ?? code.toUpperCase();
 }
+
+/**
+ * True bila teks mengandung aksara Jepang (hiragana, katakana, atau kanji).
+ *
+ * Whisper kadang menulis ucapan Jepang dalam romaji dan kemudian melabelinya
+ * sebagai English. Pemeriksaan ini dipakai sebagai sinyal format tulisan saja;
+ * ia tidak menggantikan deteksi bahasa dari audio.
+ */
+export function containsJapaneseScript(value: unknown): boolean {
+  return typeof value === "string" && /[\u3040-\u30ff\u3400-\u9fff]/u.test(value);
+}
+
+/**
+ * Tentukan apakah hasil auto-detect Jepang perlu diminta ulang dengan petunjuk
+ * aksara Jepang. Hasil audio pertama tetap menjadi sumber kebenaran untuk
+ * jawaban bahasa lain; fungsi ini hanya menangkap keluaran romaji/salah label.
+ */
+export function needsJapaneseScriptRepair(
+  transcript: unknown,
+  detectedLanguage: unknown,
+): boolean {
+  if (typeof transcript !== "string" || transcript.trim().length === 0) {
+    return false;
+  }
+
+  if (containsJapaneseScript(transcript)) return false;
+
+  // Jangan mengubah jawaban Jerman, Mandarin, Korea, atau bahasa lain hanya
+  // karena sesi ini berbahasa Jepang. Kasus yang diperbaiki adalah keluaran
+  // Latin yang Whisper sendiri labeli sebagai English/Japanese (romaji).
+  const detected = normalizeLanguageCode(detectedLanguage);
+  return detected === "en" || detected === "ja" || detected === undefined;
+}

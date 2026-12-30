@@ -2257,4 +2257,38 @@ memastikan payload log tidak memuat `wss://`, `Sec-MS-GEC`, `muid`, atau teks so
 1. Bila jawaban beralih bahasa di tengah satu rekaman, Whisper hanya mengembalikan satu bahasa dominan; transkrip tetap tidak dipaksa ke bahasa target.
 2. Entri berikutnya: **EXEC-026**.
 
+## EXEC-026 (30 Des 2026) - Repair Aksara Jepang Tanpa Memaksa Bahasa Jawaban
+
+### Masalah
+- Setelah pemaksaan bahasa target dihapus, Whisper pada sebagian rekaman Jepang
+  masih dapat mengeluarkan romaji dan melabelinya sebagai `English`.
+- Perbaikan tidak boleh mengembalikan bug lama: jawaban Inggris, Jerman, atau
+  bahasa lain tetap harus dipertahankan apa adanya.
+
+### Perubahan
+- `lib/speech/language.ts` (DIUBAH) - tambah deteksi kana/kanji dan helper untuk
+  mengenali keluaran Jepang yang mencurigakan.
+- `lib/providers/stt/groq.ts` (DIUBAH) - request pertama tetap auto-detect tanpa
+  `language`. Hanya pada sesi `ja-JP` dengan keluaran Latin berlabel English,
+  Japanese, atau tidak dikenal, kirim satu request repair dengan instruksi
+  menulis hiragana/katakana/kanji. Hasil repair hanya diterima bila benar-benar
+  mengandung aksara Jepang; bila tidak, teks awal dipertahankan.
+- `lib/providers/stt/types.ts` (DIUBAH) - re-export helper baru.
+- `tests/speech-stt.test.ts` (DIUBAH) - tambah unit test aksara Jepang serta test
+  adapter yang memverifikasi auto-detect, repair, dan preservasi teks Inggris.
+
+### Verification
+- Probe Groq: audio Jepang menghasilkan kana/kanji setelah repair; audio Inggris
+  dengan konteks repair Jepang tetap menghasilkan teks Inggris dan hasil repair
+  Jepang palsu tidak dipakai.
+- `npm run typecheck` -> lulus (0 error).
+- `npm run lint` -> lulus (0 error, 0 warning).
+- `npm run test` -> 37 test files passed (311 tests passed).
+- `npm run build` -> lulus.
+
+### Known Issues / Next Step
+1. Repair menambah satu panggilan Groq hanya pada keluaran Jepang yang
+   mencurigakan; timeout repair dibatasi 8 detik.
+2. Entri berikutnya: **EXEC-027**.
+
 

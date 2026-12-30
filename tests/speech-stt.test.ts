@@ -1,12 +1,21 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  containsJapaneseScript,
   describeLanguage,
   deriveConfidence,
   isLanguageMismatch,
+  needsJapaneseScriptRepair,
   normalizeLanguageCode,
   STT_LANGUAGE_CODES,
 } from "@/lib/providers/stt/types";
+import { groqSttProvider } from "@/lib/providers/stt/groq";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
 
 describe("keyakinan transkripsi turunan", () => {
   it("memetakan bahasa InterviU ke kode ISO-639-1", () => {
@@ -66,5 +75,94 @@ describe("deteksi bahasa transkripsi", () => {
     expect(describeLanguage("English")).toBe("Inggris");
     expect(describeLanguage("de")).toBe("Jerman");
     expect(describeLanguage("xx")).toBe("XX");
+  });
+
+  it("mengenali kana/kanji, tetapi tidak menganggap romaji sebagai aksara Jepang", () => {
+    expect(containsJapaneseScript("私は開発者です")).toBe(true);
+    expect(containsJapaneseScript("Watashi wa kaihatsu-sha desu")).toBe(false);
+    expect(containsJapaneseScript("React と TypeScript")).toBe(true);
+  });
+
+  it("meminta repair untuk romaji atau label bahasa yang meleset", () => {
+    expect(needsJapaneseScriptRepair("私は開発者です", "Japanese")).toBe(false);
+    expect(needsJapaneseScriptRepair("Watashi wa kaihatsu-sha desu", "English")).toBe(true);
+    expect(needsJapaneseScriptRepair("Watashi wa kaihatsu-sha desu", "Japanese")).toBe(true);
+    expect(needsJapaneseScriptRepair("Hello, I am a developer", "English")).toBe(true);
+    expect(needsJapaneseScriptRepair("Ich bin Entwickler", "German")).toBe(false);
+    expect(needsJapaneseScriptRepair("私は開発者です", "English")).toBe(false);
+    expect(needsJapaneseScriptRepair("", "English")).toBe(false);
+  });
+});
+
+describe("format aksara Jepang pada adapter Groq", () => {
+  it("memulai auto-detect lalu memperbaiki romaji menjadi kana/kanji", async () => {
+    vi.stubEnv("GROQ_API_KEY", "test-groq-key");
+    const requests: FormData[] = [];
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      requests.push(init?.body as FormData);
+      const isRepair = requests.length === 2;
+      return new Response(
+        JSON.stringify(
+          isRepair
+            ? {
+                text: "私は開発者です。",
+                language: "Japanese",
+                duration: 2,
+                segments: [{ avg_logprob: -0.1, no_speech_prob: 0 }],
+              }
+            : {
+                text: "Watashi wa kaihatsu-sha desu.",
+                language: "English",
+                duration: 2,
+                segments: [{ avg_logprob: -0.2, no_speech_prob: 0 }],
+              },
+        ),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await groqSttProvider.transcribe({
+      audio: new Uint8Array([1, 2, 3]),
+      mimeType: "audio/webm",
+      targetLang: "ja-JP",
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(requests[0].get("language")).toBeNull();
+    expect(requests[1].get("language")).toBeNull();
+    expect(requests[1].get("prompt")).toContain("ひらがな");
+    expect(result.transcript).toBe("私は開発者です。");
+    expect(result.detectedLanguage).toBe("Japanese");
+  });
+
+  it("mempertahankan teks Inggris bila repair tidak menghasilkan aksara Jepang", async () => {
+    vi.stubEnv("GROQ_API_KEY", "test-groq-key");
+    const requests: FormData[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        requests.push(init?.body as FormData);
+        return new Response(
+          JSON.stringify({
+            text: "Hello, I am a developer.",
+            language: "English",
+            duration: 2,
+            segments: [{ avg_logprob: -0.1, no_speech_prob: 0 }],
+          }),
+          { status: 200 },
+        );
+      }),
+    );
+
+    const result = await groqSttProvider.transcribe({
+      audio: new Uint8Array([1, 2, 3]),
+      mimeType: "audio/webm",
+      targetLang: "ja-JP",
+    });
+
+    expect(requests).toHaveLength(2);
+    expect(result.transcript).toBe("Hello, I am a developer.");
+    expect(result.detectedLanguage).toBe("English");
   });
 });

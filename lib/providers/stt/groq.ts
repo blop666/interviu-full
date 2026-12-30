@@ -2,6 +2,7 @@ import { env, isGroqConfigured } from "@/lib/env";
 import { HttpError } from "@/lib/http";
 import {
   deriveConfidence,
+  needsJapaneseScriptRepair,
   SttProviderError,
   type SpeechToTextProvider,
   type SttRequest,
@@ -29,6 +30,15 @@ const GROQ_TIMEOUT_MS = 15_000;
  */
 const WHISPER_GUIDE_PROMPT =
   "Job interview answer about work experience, projects, skills, education, and technical background.";
+
+/**
+ * Petunjuk khusus aksara Jepang. Ini bukan instruksi untuk menerjemahkan:
+ * bahasa lain tetap harus ditulis dalam bahasa aslinya. Petunjuk ini dipakai
+ * pada request repair saja, setelah auto-detect menghasilkan romaji/salah
+ * label, supaya jawaban Inggris di sesi Jepang tidak ikut dipaksa ke Jepang.
+ */
+const JAPANESE_SCRIPT_REPAIR_PROMPT =
+  "日本語の面接回答。日本語の発話はひらがな、カタカナ、漢字で書き起こす。英語など日本語以外の発話は翻訳せず、話された言語のまま書き起こす。";
 
 type GroqSegment = {
   avg_logprob?: number;
@@ -71,33 +81,37 @@ export const groqSttProvider: SpeechToTextProvider = {
     }
 
     const ext = extensionForMime(request.mimeType);
-    const form = new FormData();
-    form.append(
-      "file",
-      new File([request.audio as unknown as BlobPart], `rekaman.${ext}`, {
-        type: request.mimeType,
-      }),
-      `rekaman.${ext}`,
-    );
-    form.append("model", GROQ_MODEL);
-    form.append("response_format", "verbose_json");
-    form.append("temperature", "0");
-    // Bahasa **tidak** dipaksakan ke `targetLang`. Whisper mendeteksi
-    // bahasa sendiri supaya transkrip selalu sesuai apa yang diucapkan
-    // pengguna (EXEC-025). `targetLang` tetap menjadi metadata konteks
-    // latihan, bukan paksaan output.
-    form.append("prompt", WHISPER_GUIDE_PROMPT);
 
-    const sendRequest = async () => {
+    const createForm = (options?: { language?: string; prompt?: string }) => {
+      const form = new FormData();
+      form.append(
+        "file",
+        new File([request.audio as unknown as BlobPart], `rekaman.${ext}`, {
+          type: request.mimeType,
+        }),
+        `rekaman.${ext}`,
+      );
+      form.append("model", GROQ_MODEL);
+      form.append("response_format", "verbose_json");
+      form.append("temperature", "0");
+      if (options?.language) form.append("language", options.language);
+      form.append("prompt", options?.prompt ?? WHISPER_GUIDE_PROMPT);
+      return form;
+    };
+
+    const sendRequest = async (
+      options?: { language?: string; prompt?: string },
+      timeoutMs = GROQ_TIMEOUT_MS,
+    ) => {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), GROQ_TIMEOUT_MS);
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
         const response = await fetch(GROQ_TRANSCRIPTION_URL, {
           method: "POST",
           headers: {
             Authorization: `Bearer ${env.GROQ_API_KEY as string}`,
           },
-          body: form,
+          body: createForm(options),
           signal: controller.signal,
         });
 
@@ -155,20 +169,44 @@ export const groqSttProvider: SpeechToTextProvider = {
       }
 
       const payload = res.payload;
-      const segments = payload.segments ?? [];
+      let selectedPayload = payload;
+
+      // Whisper kadang mengembalikan romaji dan melabelinya sebagai English
+      // untuk ucapan Jepang. Lakukan repair hanya pada kasus mencurigakan;
+      // audio pertama tetap dipakai untuk jawaban bahasa lain agar tidak
+      // menghidupkan kembali bug pemaksaan bahasa (EXEC-025).
+      if (
+        request.targetLang === "ja-JP" &&
+        needsJapaneseScriptRepair(payload.text, payload.language)
+      ) {
+        const repaired = await sendRequest(
+          { prompt: JAPANESE_SCRIPT_REPAIR_PROMPT },
+          8_000,
+        );
+
+        if (
+          repaired.ok &&
+          repaired.payload.text &&
+          /[\u3040-\u30ff\u3400-\u9fff]/u.test(repaired.payload.text)
+        ) {
+          selectedPayload = repaired.payload;
+        }
+      }
+
+      const segments = selectedPayload.segments ?? [];
       const first = segments[0];
 
       return {
-        transcript: (payload.text ?? "").trim(),
-        detectedLanguage: payload.language ?? request.targetLang,
+        transcript: (selectedPayload.text ?? "").trim(),
+        detectedLanguage: selectedPayload.language ?? request.targetLang,
         confidence: deriveConfidence({
           avgLogprob: first?.avg_logprob,
           noSpeechProb: first?.no_speech_prob,
         }),
         durationSeconds:
-          typeof payload.duration === "number" &&
-          Number.isFinite(payload.duration)
-            ? payload.duration
+          typeof selectedPayload.duration === "number" &&
+          Number.isFinite(selectedPayload.duration)
+            ? selectedPayload.duration
             : 0,
         provider: "groq",
       };

@@ -51,7 +51,9 @@ export class SttProviderError extends Error {
  */
 export {
   describeLanguage,
+  containsJapaneseScript,
   isLanguageMismatch,
+  needsJapaneseScriptRepair,
   normalizeLanguageCode,
   SPEECH_LANGUAGE_LABELS,
   STT_LANGUAGE_CODES,
