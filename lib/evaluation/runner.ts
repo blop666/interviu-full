@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import { answers, corrections, evaluations, sessions, turns } from "@/lib/db/schema";
@@ -66,7 +66,8 @@ async function loadContext(answerId: string): Promise<AnswerContext | null> {
  *
  * Dijalankan lewat Next.js `after()` sehingga respons ke pengguna terkirim
  * lebih dulu (BR-EVAL-007). Fungsi ini idempoten: evaluasi yang sudah `ready`
- * tidak diulang.
+ * tidak diulang, dan hanya satu pemanggilan yang boleh mengklaim evaluasi
+ * berstatus `pending`/`failed` pada satu waktu.
  */
 export async function evaluateAnswer(answerId: string): Promise<void> {
   const context = await loadContext(answerId);
@@ -100,10 +101,17 @@ export async function evaluateAnswer(answerId: string): Promise<void> {
         errorCode: null,
         updatedAt: new Date(),
       },
+      // Pemeriksaan `ready` di atas tidak cukup untuk dua `after()` yang
+      // berjalan bersamaan. Pemanggilan kedua harus menunggu upsert pertama,
+      // lalu tidak mendapat baris bila evaluasi sudah diklaim `evaluating`.
+      where: ne(evaluations.status, "evaluating"),
     })
     .returning({ id: evaluations.id });
 
-  const evaluationId = upserted[0]?.id ?? existing[0]?.id;
+  // Konflik dengan evaluator yang sedang berjalan menghasilkan RETURNING
+  // kosong. Jangan memanggil LLM dua kali untuk answer yang sama.
+  const evaluationId = upserted[0]?.id;
+  if (!evaluationId) return;
 
   try {
     const result = await runCoreEvaluation({

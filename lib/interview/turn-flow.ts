@@ -75,8 +75,11 @@ export function classifySegment(params: {
   revisionTurnNo: number | null;
 }): SegmentAction {
   const { segmentTurnNo, runningTurnNo, revisionTurnNo } = params;
-  if (revisionTurnNo !== null && segmentTurnNo === revisionTurnNo) {
-    return "revise";
+  // Saat mode revisi aktif, tidak boleh ada segmen yang masuk ke giliran
+  // berjalan. Ini juga melindungi dari segmen lama yang transkripsinya baru
+  // selesai setelah pengguna sudah memilih pertanyaan untuk direvisi.
+  if (revisionTurnNo !== null) {
+    return segmentTurnNo === revisionTurnNo ? "revise" : "discard";
   }
   if (runningTurnNo !== null && segmentTurnNo === runningTurnNo) {
     return "submit";

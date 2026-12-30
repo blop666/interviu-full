@@ -353,7 +353,6 @@ export default function InterviewRoomPage({
   };
 
   const currentTurn = state?.turns[state.turns.length - 1] ?? null;
-  const activeTurn = currentTurn;
   /** Giliran yang jawabannya sedang direvisi (bukan giliran berjalan). */
   const revisionTurn = revisionTurnNo === null
     ? null
@@ -371,6 +370,10 @@ export default function InterviewRoomPage({
     findRunningTurn(state?.turns);
   const runningTurnNo = runningTurn?.turnNumber ?? null;
   const runningQuestion = runningTurn?.questionText ?? "";
+  // Jika pertanyaan berikutnya sudah tersedia, selalu pakai giliran yang
+  // belum dijawab sebagai activeTurn. `turns.at(-1)` bisa masih menunjuk
+  // giliran lama ketika state server/client sedang tidak sinkron.
+  const activeTurn = runningTurn ?? currentTurn;
   const turnNumber = activeTurn?.turnNumber ?? 0;
   /**
    * Giliran yang direkam mikrofon + pertanyaan yang dibacakan.
@@ -464,12 +467,15 @@ export default function InterviewRoomPage({
       // sebelum pengguna masuk mode revisi). Jangan dikirim sebagai
       // jawaban giliran yang salah - tapi mikrofon harus tetap merekam
       // giliran berjalan supaya jawaban berikutnya tidak terpotong.
-      return runningTurn
+      const resumeTurn = revisionTurnNo !== null
+        ? revisionTurn
+        : runningTurn;
+      return resumeTurn
         ? {
-            kind: "next",
+            kind: "resume",
             turn: {
-              turnNo: runningTurn.turnNumber,
-              question: runningTurn.questionText,
+              turnNo: resumeTurn.turnNumber,
+              question: resumeTurn.questionText,
             },
           }
         : { kind: "wait" };

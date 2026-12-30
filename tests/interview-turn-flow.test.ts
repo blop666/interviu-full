@@ -126,6 +126,26 @@ describe("classifySegment", () => {
     ).toBe("revise");
   });
 
+  it("membuang segmen giliran lain saat revisi aktif", () => {
+    expect(
+      classifySegment({
+        segmentTurnNo: 2,
+        runningTurnNo: 3,
+        revisionTurnNo: 1,
+      }),
+    ).toBe("discard");
+  });
+
+  it("memprioritaskan revisi dan tidak mengirim segmen giliran berjalan", () => {
+    expect(
+      classifySegment({
+        segmentTurnNo: 3,
+        runningTurnNo: 3,
+        revisionTurnNo: 1,
+      }),
+    ).toBe("discard");
+  });
+
   it("membuang segmen dari giliran lama", () => {
     expect(
       classifySegment({

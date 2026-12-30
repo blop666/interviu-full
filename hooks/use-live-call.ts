@@ -60,6 +60,8 @@ export type LiveSegmentResult =
  | { kind: "next"; turn: LiveTurn }
   /** Jawaban tersimpan, giliran berikutnya belum siap - tunggu di server. */
   | { kind: "wait" }
+  /** Segmen basi dibuang, lalu perekam dilanjutkan tanpa TTS. */
+  | { kind: "resume"; turn: LiveTurn }
   /** Pengiriman gagal - rekam ulang giliran yang sama. */
   | { kind: "retry" };
 
@@ -366,6 +368,16 @@ export function useLiveCall({
       }
 
       if (!aliveRef.current) return;
+
+      // Segmen basi (mis. rekaman giliran berjalan yang selesai setelah user
+      // masuk mode revisi) tidak boleh memutus mode yang sedang aktif. Resume
+      // recorder pada target yang benar tanpa membacakan atau mengirim apa pun.
+      if (outcome.kind === "resume") {
+        segmentTurnRef.current = outcome.turn.turnNo;
+        startRecorderRef.current(outcome.turn.turnNo);
+        setPhase("listening");
+        return;
+      }
 
       // Pengiriman gagal: rekam ulang giliran yang sama supaya jawaban
       // tidak hilang. Mikrofon harus hidup kembali di giliran ini.
