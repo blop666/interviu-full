@@ -28,7 +28,7 @@
 | Landing | **Terimplementasi** | motion native CSS untuk seluruh marker landing; `IntersectionObserver` per section; visible fallback; reduced motion |
 | Arah Karier | **Terimplementasi** | loading CV eksplisit, persistensi saran, status aksesibel |
 | Ruang Wawancara | **Terimplementasi** | subtitle pertanyaan dan status analisis tanpa overlap |
-| Quality checks | **LULUS** | typecheck, lint, 35 file test / 291 test |
+| Quality checks | **LULUS** | typecheck, lint, 39 file test / 331 test |
 | Export PDF server-side | **Belum aktif** | template HTML tersedia; renderer belum dipilih |
 
 Commit lokal: Batch 1 = `cffec6b`, Batch 2 = `3d918bd`, Batch 3 = `8edb678`,
@@ -116,7 +116,7 @@ memastikankan `LLM_API_KEY` terisi — bukan bukti model bisa dihubungi.
 |---|---|
 | Type check | `npm run typecheck` |
 | Lint | `npm run lint` |
-| Test | `npm run test` (35 berkas / 291 test pada snapshot terbaru) |
+| Test | `npm run test` (39 berkas / 331 test pada snapshot terbaru) |
 | Build | `NEXT_DIST_DIR=.next-gate npm run build` |
 | Smoke test LLM | `npm run llm:smoke` |
 | Smoke test suara | `npm run speech:smoke` |

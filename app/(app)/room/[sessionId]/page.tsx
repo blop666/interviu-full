@@ -37,12 +37,13 @@ import {
   useLiveCall,
   type LivePhase,
   type LiveSegment,
-  type LiveTurn,
+  type LiveSegmentResult,
 } from "@/hooks/use-live-call";
 import { useBriefing, useGeneratePlan } from "@/hooks/use-plan";
 import { useMascotState, type MascotAppState } from "@/hooks/use-mascot-state";
 import { stopSpeaking, useTtsSpeaker, unlockAudioContext } from "@/hooks/use-speech";
 import { queryKeys } from "@/lib/query-keys";
+import { classifySegment, findRunningTurn } from "@/lib/interview/turn-flow";
 import {
   describeLanguage,
   containsJapaneseScript,
@@ -256,6 +257,25 @@ export default function InterviewRoomPage({
   const [chatOpen, setChatOpen] = useState(false);
   const [textAnswer, setTextAnswer] = useState("");
   const [revisionTurnNo, setRevisionTurnNo] = useState<number | null>(null);
+  /**
+   * Target revisi yang aktif (pertanyaan + jawaban lama).
+   *
+   * Disimpan terpisah supaya panel obrolan tetap menampilkan pertanyaan
+   * sebelumnya walau data sesi sedang disegarkan.
+   */
+  const [revisionTarget, setRevisionTarget] = useState<{
+    turnNumber: number;
+    questionText: string;
+    topicTitle: string;
+    answerText: string;
+  } | null>(null);
+  /** Giliran berikutnya yang sedang disiapkan di latar server. */
+  const [pendingNextTurn, setPendingNextTurn] = useState<number | null>(null);
+  /**
+   * Kabar menenangkan (bukan galat): jawaban tersimpan, giliran
+   * berikutnya sedang disiapkan di latar server.
+   */
+  const [waitingMsg, setWaitingMsg] = useState<string | null>(null);
   const [answerSeconds, setAnswerSeconds] = useState(0);
   const previousLivePhaseRef = useRef<LivePhase>("idle");
   /** Pertanyaan saat ini; dipakai saat mikrofon mati dan giliran maju lewat teks. */
@@ -265,7 +285,14 @@ export default function InterviewRoomPage({
   /** Umpan balik kemajuan AI saat memproses jawaban & menyusun pertanyaan berikutnya. */
   const [isAdvancing, setIsAdvancing] = useState(false);
   const [advancingStep, setAdvancingStep] = useState<"analyzing" | "generating" | null>(null);
-  const restartLiveForTurnRef = useRef<(turnNo: number) => void>(() => {});
+  /** Mikrofon merekam giliran lama (mode revisi). */
+  const captureTurnRef = useRef<(turnNo: number) => void>(() => {});
+  /** Kembali ke giliran berjalan (pertanyaan tidak dibacakan ulang). */
+  const resumeTurnRef = useRef<(turnNo: number, question: string) => void>(
+    () => {},
+  );
+  /** Revisi sedang dikirim: revisi lain untuk giliran sama ditolak. */
+  const revisionInFlightRef = useRef(false);
   const [completionPhase, setCompletionPhase] = useState<"idle" | "analyzing" | "ready">("idle");
   /** Laporan sudah siap diproses; gerbang untuk membuka pilihan navigasi. */
   const completionStartedRef = useRef(false);
@@ -331,7 +358,29 @@ export default function InterviewRoomPage({
   const revisionTurn = revisionTurnNo === null
     ? null
     : state?.turns.find((turn) => turn.turnNumber === revisionTurnNo) ?? null;
+  /**
+   * Giliran yang sedang menunggu jawaban.
+   *
+   * Bukan `state.currentTurn` (server bisa sudah naik ke giliran
+   * berikutnya sementara giliran baru belum dibuat), tapi giliran
+   * **terbaru yang belum punya jawaban**. Ini satu-satunya acuan
+   * "pertanyaan mana yang harus dijawab user" - mikrofon juga merekam
+   * giliran ini, sehingga pertanyaan yang sama tidak pernah diulang.
+   */
+  const runningTurn =
+    findRunningTurn(state?.turns);
+  const runningTurnNo = runningTurn?.turnNumber ?? null;
+  const runningQuestion = runningTurn?.questionText ?? "";
   const turnNumber = activeTurn?.turnNumber ?? 0;
+  /**
+   * Giliran yang direkam mikrofon + pertanyaan yang dibacakan.
+   *
+   * Mikrofon harus terikat ke giliran yang **belum dijawab**. Kalau
+   * terikat ke giliran terakhir yang sudah terjawab, jawaban berikutnya
+   * terkirim ke giliran yang salah dan pertanyaannya terulang.
+   */
+  const liveTurnNo = runningTurnNo ?? turnNumber;
+  const liveQuestion = runningQuestion || activeTurn?.questionText || "";
   const sessionFinished =
     state?.status === "completed" ||
     state?.status === "partial" ||
@@ -402,43 +451,71 @@ export default function InterviewRoomPage({
   };
 
   /* ── Mode panggilan: jawaban terkirim otomatis, tanpa tombol kirim ── */
-  const handleSegment = async (segment: LiveSegment): Promise<LiveTurn | null> => {
-    const isRevisionSegment =
-      revisionTurnNo !== null && segment.turnNo === revisionTurnNo;
-    if (!isRevisionSegment && segment.turnNo !== turnNumber) {
+  const handleSegment = async (
+    segment: LiveSegment,
+  ): Promise<LiveSegmentResult> => {
+    const action = classifySegment({
+      segmentTurnNo: segment.turnNo,
+      runningTurnNo,
+      revisionTurnNo,
+    });
+    if (action === "discard" || action === "wait") {
       // Segmen dari giliran yang sudah tidak aktif (mis. sisa rekaman
-      // sebelum pengguna masuk mode revisi). Abaikan supaya tidak dikirim
-      // sebagai jawaban giliran yang salah.
-      return null;
+      // sebelum pengguna masuk mode revisi). Jangan dikirim sebagai
+      // jawaban giliran yang salah - tapi mikrofon harus tetap merekam
+      // giliran berjalan supaya jawaban berikutnya tidak terpotong.
+      return runningTurn
+        ? {
+            kind: "next",
+            turn: {
+              turnNo: runningTurn.turnNumber,
+              question: runningTurn.questionText,
+            },
+          }
+        : { kind: "wait" };
     }
-    if (isRevisionSegment && revisionTurnNo !== null) {
-      const revisionTarget = revisionTurnNo;
-      // Kunci target lebih dulu: revisi lewat teks dan revisi lewat suara
-      // tidak boleh berjalan bersamaan untuk pertanyaan yang sama.
-      setRevisionTurnNo(null);
+    if (action === "revise" && revisionTurnNo !== null) {
+      const revisionTurnNumber = revisionTurnNo;
+      // Kunci proses: revisi lewat teks dan revisi lewat suara tidak boleh
+      // berjalan bersamaan untuk pertanyaan yang sama.
+      if (revisionInFlightRef.current) return { kind: "wait" };
+      revisionInFlightRef.current = true;
       setLastSegment(segment);
       setErrorMsg(null);
       setIsAdvancing(true);
       setAdvancingStep("analyzing");
       try {
         await reviseAnswer.mutateAsync({
-          turnNo: revisionTarget,
+          turnNo: revisionTurnNumber,
           body: {
             answerText: segment.transcript,
             inputMode: "voice",
             idempotencyKey: crypto.randomUUID(),
           },
         });
+        // Sukses: keluar dari mode revisi.
+        setRevisionTurnNo(null);
+        setRevisionTarget(null);
         setTextAnswer("");
-        // Kembali ke giliran yang sedang berjalan: live-call memakai nilai
-        // ini untuk menyalakan perekam lagi di giliran aktif.
-        return currentTurn
-          ? { turnNo: currentTurn.turnNumber, question: currentTurn.questionText }
-          : null;
+        // Kembali ke giliran yang sedang berjalan. Live-call memakai nilai
+        // ini untuk menyalakan perekam lagi di giliran berjalan - tanpa
+        // membacakan ulang pertanyaannya.
+        return runningTurn
+          ? {
+              kind: "next",
+              turn: {
+                turnNo: runningTurn.turnNumber,
+                question: runningTurn.questionText,
+              },
+            }
+          : { kind: "wait" };
       } catch (err) {
         setErrorMsg(err instanceof Error ? err.message : "Gagal menyimpan revisi jawaban.");
-        return null;
+        // Gagal: tetap di mode revisi dan rekam ulang giliran yang sama
+        // supaya jawaban pengguna tidak hilang.
+        return { kind: "retry" };
       } finally {
+        revisionInFlightRef.current = false;
         setIsAdvancing(false);
         setAdvancingStep(null);
       }
@@ -459,7 +536,7 @@ export default function InterviewRoomPage({
       if (res.sessionStatus === "completed" || segment.turnNo >= (state?.totalTurns ?? 6)) {
         setMascotState("happy");
         beginCompletion();
-        return null;
+        return { kind: "wait" };
       }
       setAdvancingStep("generating");
       const nextTurn = await resolveNextTurn(res);
@@ -473,25 +550,33 @@ export default function InterviewRoomPage({
         ) {
           setMascotState("happy");
           beginCompletion();
-          return null;
+          return { kind: "wait" };
         }
 
         if (res.nextTurnPending) {
-          setErrorMsg(
-            "Giliran berikutnya belum siap. Tunggu sebentar lalu coba kirim lagi.",
+          setWaitingMsg(
+            "Jawaban tersimpan. Visi menyiapkan pertanyaan berikutnya di latar - mikrofon dinonaktifkan sebentar.",
           );
+          // Jawaban sudah tersimpan; giliran berikutnya disiapkan di
+          // latar. Efek `pendingNextTurn` melanjutkan otomatis begitu
+          // pertanyaannya jadi - jadi user tidak perlu mengulang jawaban.
+          setPendingNextTurn(res.turnNumber + 1);
         }
-        return null;
+        return { kind: "wait" };
       }
       setDisplayQuestion(null);
       setRevealedTurnNo(null);
-      return { turnNo: nextTurn.turnNumber, question: nextTurn.questionText };
+      return {
+        kind: "next",
+        turn: { turnNo: nextTurn.turnNumber, question: nextTurn.questionText },
+      };
     } catch (err) {
       setMascotState("error");
       setErrorMsg(
         err instanceof Error ? err.message : "Gagal mengirim jawaban Anda.",
       );
-      return null;
+      // Rekam ulang giliran yang sama: jawaban pengguna tidak hilang.
+      return { kind: "retry" };
     } finally {
       setIsAdvancing(false);
       setAdvancingStep(null);
@@ -515,8 +600,8 @@ export default function InterviewRoomPage({
     speakerBusy: manualSpeaking,
     sessionId,
     targetLang: state?.targetLang ?? "en-US",
-    question: activeTurn?.questionText ?? "",
-    turnNo: turnNumber,
+    question: liveQuestion,
+    turnNo: liveTurnNo,
     onSegment: handleSegment,
     onQuestionAudioReady: (turnNo) => {
       setRevealedTurnNo(turnNo);
@@ -524,8 +609,9 @@ export default function InterviewRoomPage({
     onError: setErrorMsg,
   });
   useEffect(() => {
-    restartLiveForTurnRef.current = live.restartForTurn;
-  }, [live.restartForTurn]);
+    captureTurnRef.current = live.captureTurn;
+    resumeTurnRef.current = live.resumeTurn;
+  }, [live.captureTurn, live.resumeTurn]);
 
   const reviseTurns = (state?.turns ?? [])
     .filter((turn) => turn.answer !== null)
@@ -541,16 +627,36 @@ export default function InterviewRoomPage({
     setManualSpeaking(false);
     setErrorMsg(null);
     setRevisionTurnNo(turnNo);
+    setRevisionTarget({
+      turnNumber: turn.turnNumber,
+      questionText: turn.questionText,
+      topicTitle: turn.topicTitle,
+      answerText: turn.answer.answerText,
+    });
     setTextAnswer(turn.answer.answerText);
     setChatOpen(true);
-    restartLiveForTurnRef.current(turnNo);
+    // Mikrofon langsung merekam giliran lama. Pertanyaannya **tidak**
+    // dibacakan: pengguna sudah pernah mendengarnya.
+    captureTurnRef.current(turnNo);
   };
+
+  /**
+   * Kembali ke giliran berjalan.
+   *
+   * Pertanyaan giliran berjalan hanya dibacakan kalau belum pernah
+   * dibacakan - jadi pembatalan revisi tidak mengulang pertanyaan.
+   */
+  const resumeRunningTurn = useCallback(() => {
+    if (runningTurnNo === null) return;
+    resumeTurnRef.current(runningTurnNo, runningQuestion);
+  }, [runningQuestion, runningTurnNo]);
 
   /** Batalkan mode revisi: kembali mendengarkan giliran berjalan. */
   const handleCancelRevise = () => {
     setRevisionTurnNo(null);
+    setRevisionTarget(null);
     setTextAnswer("");
-    restartLiveForTurnRef.current(currentTurn?.turnNumber ?? turnNumber);
+    resumeRunningTurn();
   };
 
   // A final/partial session is read-only. Stop question audio left by the
@@ -560,6 +666,64 @@ export default function InterviewRoomPage({
     // selesai. Hentikan audio hanya sebelum dialog completion dibuka.
     if (sessionFinished && completionPhase === "idle") stopSpeaking();
   }, [completionPhase, sessionFinished]);
+
+  /**
+   * Giliran berikutnya belum siap: tunggu di latar lalu lanjutkan otomatis.
+   *
+   * Tanpa ini mikrofon tetap mati dan user bingung: jawabannya sudah
+   * tersimpan, tapi tidak ada pertanyaan baru yang muncul.
+   */
+  useEffect(() => {
+    if (pendingNextTurn === null) return;
+    let cancelled = false;
+    const run = async () => {
+      let ready = false;
+      // Batas putaran: `waitForNextTurn` sendiri sudah menunggu ~72 detik.
+      // Putaran tambahan menutup kasus LLM yang lambat tanpa membuat Room
+      // menunggu tanpa henti.
+      for (let attempt = 0; attempt < 3 && !cancelled; attempt += 1) {
+        const nextState = await waitForNextTurn(sessionId, pendingNextTurn);
+        if (cancelled) return;
+        if (nextState) {
+          queryClient.setQueryData(queryKeys.turns(sessionId), nextState);
+          ready = nextState.turns.some(
+            (turn) => turn.turnNumber === pendingNextTurn,
+          );
+          break;
+        }
+        // Giliran belum jadi (mis. LLM lambat) - coba lagi.
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+      }
+      if (cancelled) return;
+      setPendingNextTurn(null);
+      setWaitingMsg(null);
+      const finished =
+        queryClient.getQueryData<InterviewStateDTO | undefined>(
+          queryKeys.turns(sessionId),
+        )?.status;
+      if (!ready && finished !== "completed" && finished !== "partial") {
+        // Jangan biarkan pengguna terjebak: mikrofon mati dan tidak ada
+        // pertanyaan baru. Saran muat ulang halaman.
+        setErrorMsg(
+          "Pertanyaan berikutnya belum siap. Muat ulang halaman untuk melanjutkan wawancara.",
+        );
+      }
+    };
+    void run();
+    return () => {
+      cancelled = true;
+    };
+  }, [pendingNextTurn, queryClient, sessionId]);
+
+  /**
+   * Giliran berjalan berubah (pertanyaan baru dibuat) -> sambungkan
+   * mikrofon ke giliran itu. Pertanyaannya dibacakan hanya sekali.
+   */
+  useEffect(() => {
+    if (revisionTurnNo !== null) return;
+    if (runningTurnNo === null) return;
+    resumeRunningTurn();
+  }, [revisionTurnNo, resumeRunningTurn, runningTurnNo]);
 
   /* ── Panel obrolan mengikuti fase panggilan: terbuka saat Visi bicara
         dan saat mikrofon gagal. State updates belong in an effect, not during
@@ -620,18 +784,21 @@ export default function InterviewRoomPage({
     setAdvancingStep("analyzing");
     try {
       if (revisionTurnNo !== null) {
-        const revisionTarget = revisionTurnNo;
-        setRevisionTurnNo(null);
+        const revisionTurnNumber = revisionTurnNo;
         await reviseAnswer.mutateAsync({
-          turnNo: revisionTarget,
+          turnNo: revisionTurnNumber,
           body: {
             answerText: trimmed,
             inputMode: "text",
             idempotencyKey: crypto.randomUUID(),
           },
         });
+        // Sukses: keluar dari mode revisi.
+        setRevisionTurnNo(null);
+        setRevisionTarget(null);
         setTextAnswer("");
-        restartLiveForTurnRef.current(currentTurn?.turnNumber ?? turnNumber);
+        // Kembali ke giliran berjalan tanpa membacakan ulang pertanyaannya.
+        resumeRunningTurn();
         return;
       }
       const res = await submitAnswer.mutateAsync({
@@ -663,9 +830,10 @@ export default function InterviewRoomPage({
         }
 
         if (res.nextTurnPending) {
-          setErrorMsg(
-            "Giliran berikutnya belum siap. Tunggu sebentar lalu coba kirim lagi.",
+          setWaitingMsg(
+            "Jawaban tersimpan. Visi menyiapkan pertanyaan berikutnya di latar - mikrofon dinonaktifkan sebentar.",
           );
+          setPendingNextTurn(res.turnNumber + 1);
         }
         return;
       }
@@ -673,25 +841,9 @@ export default function InterviewRoomPage({
       setDisplayQuestion(null);
       setRevealedTurnNo(null);
       setChatOpen(true);
-      try {
-        if (speakerOn) {
-          await speak(
-            nextTurn.questionText,
-            state?.targetLang ?? "en-US",
-            "question",
-            () => {
-              // Teks muncul begitu Visi mulai bicara.
-              setRevealedTurnNo(nextTurn.turnNumber);
-            },
-            false,
-          );
-        }
-      } catch {
-        // Kegagalan audio tidak boleh menahan teks pertanyaan.
-      } finally {
-        // Teks pertanyaan WAJIB tampil: audio sukses, gagal, atau dilewati.
-        setRevealedTurnNo(nextTurn.turnNumber);
-      }
+      // Peny-speaking dilakukan live-call supaya tidak pernah dobel:
+      // satu giliran hanya boleh dibacakan satu kali.
+      resumeTurnRef.current(nextTurn.turnNumber, nextTurn.questionText);
     } catch (err) {
       setMascotState("error");
       setErrorMsg(
@@ -971,11 +1123,14 @@ export default function InterviewRoomPage({
    * Saat mode revisi aktif, panel obrolan menampilkan pertanyaan dan
    * jawaban lama yang menjadi target revisi, bukan giliran berjalan.
    */
-  const chatQuestion = revisionTurn?.questionText ?? questionText;
-  const chatTopicTitle = revisionTurn?.topicTitle ?? activeTurn.topicTitle;
-  const chatAnswer = revisionTurn
-    ? (revisionTurn.answer?.answerText ?? null)
-    : displayedAnswer;
+  const chatQuestion = revisionTarget?.questionText ?? revisionTurn?.questionText ?? questionText;
+  const chatTopicTitle =
+    revisionTarget?.topicTitle ?? revisionTurn?.topicTitle ?? activeTurn.topicTitle;
+  const chatAnswer = revisionTarget
+    ? revisionTarget.answerText
+    : revisionTurn
+      ? (revisionTurn.answer?.answerText ?? null)
+      : displayedAnswer;
   const languageMismatchNotice =
     lastSegment?.languageMismatch &&
     !containsJapaneseScript(lastSegment.transcript) &&
@@ -1074,9 +1229,49 @@ export default function InterviewRoomPage({
 
           {/* Kartu Pertanyaan Panggung Utama (Subtitle Card) */}
           <div className="relative z-10 mx-auto w-full max-w-xl px-3 pb-2 sm:px-4 sm:pb-3">
+            {/* Mode revisi: pertanyaan sebelumnya yang jadi target, dengan
+                label + latar berbeda supaya jelas bukan giliran berjalan. */}
+            {revisionTarget && (
+              <div className="relative overflow-hidden rounded-2xl border border-dashed border-[var(--color-primary)]/60 bg-[var(--color-surface-tint)] p-3.5 text-center shadow-sm sm:p-4">
+                <div className="mb-1.5 flex flex-wrap items-center justify-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-primary)] px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                    Mode revisi
+                  </span>
+                  <span className="text-xs font-semibold uppercase tracking-wide text-[var(--color-primary)]">
+                    Pertanyaan sebelumnya
+                  </span>
+                </div>
+                <p className="text-xs font-medium text-[var(--color-secondary)]">
+                  {revisionTarget.topicTitle}
+                </p>
+                <p
+                  className={cn(
+                    "font-serif-display mt-1.5 text-sm font-semibold leading-relaxed text-[var(--color-on-surface)] sm:text-base",
+                    isJp && "font-jp",
+                  )}
+                >
+                  &ldquo;{revisionTarget.questionText}&rdquo;
+                </p>
+                <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2 text-[11px]">
+                  <span className="text-[var(--color-secondary)]">
+                    Jawab ulang lewat suara atau ketik di panel Obrolan.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleCancelRevise}
+                    className="rounded-full border border-[var(--color-primary)] px-2.5 py-1 font-semibold text-[var(--color-primary)] transition-colors hover:bg-[var(--color-primary)] hover:text-white"
+                  >
+                    Kembali ke pertanyaan sekarang
+                  </button>
+                </div>
+              </div>
+            )}
             <div
               key={turnNumber}
-              className="card-glass relative overflow-hidden rounded-2xl border border-[var(--color-border-card)] bg-white/95 p-3.5 text-center shadow-sm backdrop-blur-md motion-safe:animate-[interviu-ai-enter_360ms_cubic-bezier(.23,1,.32,1)_both] transition-all duration-300 sm:p-4"
+              className={cn(
+                "card-glass relative overflow-hidden rounded-2xl border border-[var(--color-border-card)] bg-white/95 p-3.5 text-center shadow-sm backdrop-blur-md motion-safe:animate-[interviu-ai-enter_360ms_cubic-bezier(.23,1,.32,1)_both] transition-all duration-300 sm:p-4",
+                revisionTarget && "hidden",
+              )}
             >
               <div className="mb-1.5 flex flex-wrap items-center justify-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-primary)]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-primary)]">
@@ -1125,10 +1320,10 @@ export default function InterviewRoomPage({
                     className="flex items-center gap-1.5 font-medium text-[var(--color-secondary)]"
                   >
                     <span className="inline-block size-3 rounded-full border-2 border-[var(--color-primary)]/25 border-t-[var(--color-primary)] motion-safe:animate-spin" />
-                    {live.phase === "processing" && !isAdvancing
-                      ? "Menulis jawaban Anda…"
-                      : advancingStep === "generating"
-                        ? "Menyiapkan pertanyaan berikutnya…"
+                    {pendingNextTurn !== null || advancingStep === "generating"
+                      ? "Menyiapkan pertanyaan berikutnya…"
+                      : live.phase === "processing" && !isAdvancing
+                        ? "Menulis jawaban Anda…"
                         : "Menganalisis jawaban Anda…"}
                   </span>
                 ) : live.phase === "listening" && !isAdvancing ? (
@@ -1171,6 +1366,29 @@ export default function InterviewRoomPage({
                 <button
                   type="button"
                   onClick={() => setErrorMsg(null)}
+                  aria-label="Tutup pesan"
+                  className="shrink-0"
+                >
+                  <Xmark className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Kabar menenangkan: jawaban tersimpan, giliran berikutnya
+              sedang disiapkan di latar server. */}
+          {waitingMsg && !errorMsg && !live.micError && (
+            <div className="relative z-10 mx-3 mb-2 sm:mx-4 sm:mb-3">
+              <div
+                role="status"
+                aria-live="polite"
+                className="flex flex-wrap items-center gap-2 rounded-[14px] border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs text-sky-800 motion-safe:animate-[interviu-ai-enter_320ms_cubic-bezier(.23,1,.32,1)_both]"
+              >
+                <span className="inline-block size-3 shrink-0 rounded-full border-2 border-sky-300/60 border-t-sky-600 motion-safe:animate-spin" />
+                <span className="flex-1">{waitingMsg}</span>
+                <button
+                  type="button"
+                  onClick={() => setWaitingMsg(null)}
                   aria-label="Tutup pesan"
                   className="shrink-0"
                 >
@@ -1232,6 +1450,7 @@ export default function InterviewRoomPage({
                 textPending={submitAnswer.isPending}
                 reviseTurns={reviseTurns}
                 revisionTurnNo={revisionTurnNo}
+                revisionTarget={revisionTarget}
                 onRevise={handleRevise}
                 onCancelRevise={handleCancelRevise}
                 isProcessing={live.phase === "processing"}

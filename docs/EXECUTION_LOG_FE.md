@@ -3663,6 +3663,77 @@ Menjaga jawaban suara tetap ditampilkan sesuai bahasa yang benar-benar diucapkan
 1. Deteksi bahasa dilakukan per rekaman; campur bahasa dalam satu rekaman dilaporkan berdasarkan bahasa dominan provider.
 2. Entri berikutnya: **FE-EXEC-062**.
 
+## [FE-EXEC-062] Giliran Berjalan yang Benar, TTS Tanpa Pengulangan, dan Panel Revisi yang Jelas
+**Tanggal:** 2026-12-30
+**Agen:** FE
+**Status:** Implemented; typecheck/lint/test/build passed
+**Module:** INT, SPCH
+
+### 1. Tujuan
+Membereskan laporan pengguna di Ruang Wawancara:
+
+1. Setelah menjawab, pertanyaan yang sama terus diulang dan mic merekam
+   giliran yang **sudah terjawab**.
+2. Mode revisi menampilkan "Visi sedang menyiapkan pertanyaan untukmu..."
+   alih-alih pertanyaan sebelumnya yang jadi target revisi.
+3. Cara batal revisi membingungkan.
+4. TTS membaca ulang pertanyaan saat masuk/keluar mode revisi.
+
+### 2. Akar Masalah
+Mic diarahkan ke `turns[turns.length - 1]` / `session.currentTurn`, bukan ke
+giliran yang benar-benar **menunggu jawaban**. Saat server sudah naik ke
+giliran berikutnya sementara giliran barunya belum dibuat, FE masih
+terikat ke giliran lama: jawaban berikutnya dikirim ke giliran yang salah
+(server menolak dengan 409) dan user terus menjawab giliran yang sama
+berulang kali - persis gejala "pertanyaan berulang".
+
+### 3. Keputusan dan Alasan
+| Keputusan | Alasan | Alternatif yang dipertimbangkan |
+|---|---|---|
+| Giliran berjalan = giliran terbaru **yang belum punya jawaban** (`findRunningTurn`) | Satu-satunya acuan "pertanyaan mana yang harus dijawab user"; dipakai mic, kartu panggung, dan panel obrolan | Pakai `state.currentTurn` - server sudah naik duluan, FE tertinggal |
+| Hasil segmen dibedakan: `next` / `wait` / `retry` | "Giliran berikutnya belum siap" (mic harus mati) dan "pengiriman gagal" (mic harus merekam ulang) sama-sama sebelumnya `null` | Tetap `null` - user terjebak diam atau jawabannya hilang |
+| Mikrofon **mati** saat menunggu giliran berikutnya | Kalau mic tetap hidup, user menjawab giliran terjawab dan pertanyaannya berulang | Mikrofon tetap hidup di giliran terjawab - akar gejala |
+| Satu giliran hanya boleh dibacakan **satu kali** (`spokenTurnsRef`) | Pembatalan revisi + perpindahan giliran tidak boleh mengulang pertanyaan yang sama | Menyimpan "pertanyaan terakhir" saja - rapuh saat pindah giliran |
+| Revisi memakai `captureTurn` (tanpa TTS) | Pengguna sudah pernah mendengar pertanyaan itu | `restartForTurn` lama - membaca ulang + salah turn |
+| Panel revisi menampilkan "Pertanyaan sebelumnya" + latar berbeda | Target revisi harus jelas berbeda dari giliran berjalan | Placeholder "Visi sedang menyiapkan..." - membingungkan |
+| Tombol batal: **"Kembali ke pertanyaan sekarang"** | Label langsung menyebut tindakan yang terjadi | "Batalkan revisi" - tidak menjelaskan akibatnya |
+
+### 4. Implementasi
+- `lib/interview/turn-flow.ts` (BARU) - `findRunningTurn`,
+  `createSpokenTurnRegistry`, `classifySegment`.
+- `hooks/use-live-call.ts` - `speakTurn` (TTS sekali per giliran),
+  `captureTurn` (revisi tanpa baca ulang), `resumeTurn` (kembali ke giliran
+  berjalan tanpa baca ulang), hasil segmen `next`/`wait`/`retry`, mic hanya
+  hidup saat fase "mendengarkan".
+- `app/(app)/room/[sessionId]/page.tsx` - giliran berjalan jadi acuan mic
+  dan kartu panggung; giliran berikutnya yang belum siap ditunggu di latar
+  (banner informatif, bukan galat); panel revisi menampilkan target
+  revisi + jawaban lamanya.
+- `components/interview/RoomChatPanel.tsx` - label "Pertanyaan sebelumnya",
+  latar berbeda, tombol "Kembali ke pertanyaan sekarang".
+
+### 5. Acceptance Evidence
+- Menjawab ulang pertanyaan yang sama hanya terjadi bila pertanyaan itu
+  belum pernah dibacakan.
+- Saat mode revisi aktif, panggung dan panel menampilkan pertanyaan
+  sebelumnya (bukan placeholder) dan jawaban lamanya.
+- Pembatalan revisi langsung menyalakan mikrofon di giliran berjalan
+  **tanpa** membacakan ulang pertanyaannya.
+- Kalau giliran berikutnya belum siap, mic dinonaktifkan sementara,
+  banner informatif tampil, dan giliran berikutnya dibuka otomatis begitu
+  server menyiapkannya.
+
+### 6. Verification
+- `npm run typecheck` -> 0 error.
+- `npm run lint` -> 0 error, 0 warning.
+- `npm run test` -> 39 test files passed (331 tests passed).
+- `NEXT_DIST_DIR=.next-gate npm run build` -> lulus.
+
+### 7. Known Issues / Next Step
+1. Alur suara (VAD, pemotongan diam, unlock audio) belum diverifikasi
+   manual di browser pada entri ini.
+2. Entri berikutnya: **FE-EXEC-063**.
+
 
 
 

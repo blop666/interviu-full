@@ -36,22 +36,47 @@ export type GeneratedQuestion = {
   isFollowUp: boolean;
 };
 
-const FALLBACK_QUESTIONS: Record<TargetLang, string> = {
-  "en-US":
+/**
+ * Pertanyaan cadangan bila LLM gagal.
+ *
+ * WAJIB lebih dari satu varian per bahasa: kalau hanya satu teks, semua
+ * giliran yang gagal dibuat memakai pertanyaan yang persis sama dan user
+ * merasa pertanyaannya berulang terus-menerus. Varian dipilih berdasarkan
+ * nomor giliran supaya dua giliran berurutan tidak sama.
+ */
+const FALLBACK_QUESTIONS: Record<TargetLang, string[]> = {
+  "en-US": [
     "Could you tell me more about your experience and what you did in that project?",
-  "de-DE":
+    "What was your specific contribution, and what result did it produce?",
+    "Which technical decision in that work was the hardest, and how did you handle it?",
+    "How would you explain that experience to someone who has not seen it before?",
+  ],
+  "de-DE": [
     "Koennen Sie mehr ueber Ihre Erfahrung und Ihre Aufgabe in diesem Projekt erzaehlen?",
-  "ja-JP":
+    "Was war Ihr konkreter Beitrag, und welches Ergebnis hat er gebracht?",
+    "Welche technische Entscheidung war dabei am schwierigsten, und wie haben Sie damit umgegangen?",
+    "Wie wuerden Sie diese Erfahrung jemandem erklaeren, der sie nicht kennt?",
+  ],
+  "ja-JP": [
     "そのプロジェクトでの経験と、你自身が行ったことをもう少し詳しく教えてください。",
+    "あなたが担当した具体的な部分と、それがどのような成果をもたらしたか教えてください。",
+    "その仕事の中で最も難しい技術的な判断は何ですか。どのように対応しましたか。",
+    "その経験を知らない人に説明するとしたら、どう話しますか。",
+  ],
 };
 
 /**
  * Pertanyaan cadangan bila LLM gagal. Dipakai hanya sebagai jaring
  * pengaman - alur utama tetap memakai model.
  */
-function fallbackQuestion(targetLang: TargetLang): GeneratedQuestion {
+export function fallbackQuestion(
+  targetLang: TargetLang,
+  turnNumber: number,
+): GeneratedQuestion {
+  const variants = FALLBACK_QUESTIONS[targetLang];
+  const variant = variants[Math.abs(turnNumber - 1) % variants.length];
   return {
-    questionText: FALLBACK_QUESTIONS[targetLang],
+    questionText: variant,
     tone: "neutral",
     decisionNote:
       "Pertanyaan cadangan dipakai karena model sedang tidak tersedia. Ganti dengan pertanyaan tentang topik sesi ini.",
@@ -118,7 +143,7 @@ export async function generateQuestion(params: {
       turnNumber: params.turnNumber,
       reason: error instanceof Error ? error.message : "unknown",
     });
-    return fallbackQuestion(params.targetLang);
+    return fallbackQuestion(params.targetLang, params.turnNumber);
   }
 }
 

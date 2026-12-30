@@ -2409,4 +2409,65 @@ memastikan payload log tidak memuat `wss://`, `Sec-MS-GEC`, `muid`, atau teks so
 2. Verifikasi manual pada sesi live (suara + teks) perlu dijalankan pada
    deployment setelah commit ini dipublikasikan.
 
+## EXEC-029 (30 Des 2026) - Pertanyaan Cadangan Bervarian dan Modul Alur Giliran Room
+
+### Masalah
+1. **Pertanyaan cadangan identik di setiap giliran.** Bila LLM gagal saat
+   membuat pertanyaan, `generateQuestion` memakai satu teks cadangan per
+   bahasa (`FALLBACK_QUESTIONS[targetLang]`). Semua giliran yang gagal
+   dibuat jadi memakai pertanyaan yang **persis sama**, sehingga user
+   merasa pertanyaannya berulang terus-menerus.
+2. **Acuan giliran berjalan tidak pernah satu.** Mikrofon, nomor giliran,
+   dan "¿giliran mana yang menunggu jawaban?" dihitung dari tempat
+   berbeda-bedanya (`turns[turns.length-1]`, `session.currentTurn`, atau
+   `state.currentTurn`). Saat server sudah naik ke giliran berikutnya
+   sementara giliran barunya belum dibuat, FE bisa terikat ke giliran
+   yang **sudah terjawab** - jawaban berikutnya terkirim ke giliran yang
+   salah dan pertanyaannya terulang.
+
+### Perubahan
+1. **Pertanyaan cadangan bervarian** (`lib/sessions/advance.ts`):
+   `FALLBACK_QUESTIONS` kini menyimpan **empat varian per bahasa**, dan
+   `fallbackQuestion(targetLang, turnNumber)` memilih varian berdasarkan
+   nomor giliran (`(turnNumber - 1) % variants.length`). Dua giliran
+   berurutan tidak pernah memakai teks cadangan yang sama. Fungsi ini
+   diekspor supaya bisa diuji.
+2. **Modul alur giliran** (`lib/interview/turn-flow.ts`, BARU) - satu sumber
+   kebenaran untuk aturan giliran Room:
+   - `findRunningTurn(turns)`: giliran berjalan = giliran **terbaru yang
+     belum punya jawaban** (bukan giliran terakhir, yang bisa saja sudah
+     terjawab).
+   - `createSpokenTurnRegistry()`: penanda giliran yang pertanyaannya
+     sudah dibacakan; satu giliran hanya boleh dibacakan satu kali.
+   - `classifySegment(...)`: klasifikasi satu segmen rekaman -
+     `submit` / `revise` / `discard` / `wait`. Segmen dari giliran yang
+     tidak lagi aktif dibuang, tidak pernah dikirim ulang sebagai
+     jawaban.
+3. Tanpa perubahan kontrak API. Endpoint dan bentuk DTO tetap sama;
+   perubahan ini murni aturan internal di server + helper yang dipakai FE.
+
+### Files Changed
+- `lib/sessions/advance.ts` (DIUBAH) - pertanyaan cadangan bervariant +
+  `fallbackQuestion` diekspor.
+- `lib/interview/turn-flow.ts` (BARU) - `findRunningTurn`,
+  `createSpokenTurnRegistry`, `classifySegment`.
+- `tests/interview-turn-flow.test.ts` (BARU) - regresi alur giliran.
+
+### Verification
+- `npm run typecheck` -> lulus (0 error).
+- `npm run lint` -> lulus (0 error, 0 warning).
+- `npm run test` -> **39 test files passed (331 tests passed)**.
+- `NEXT_DIST_DIR=.next-gate npm run build` -> lulus.
+
+### Known Issues / Next Step
+1. Verifikasi manual di browser (suara + teks) untuk alur revisi dan
+   pergantian giliran perlu dijalankan setelah deploy.
+2. Ditemukan saat investigasi: satu jawaban kadang memicu **3 pasang**
+   panggilan LLM evaluasi (`eval-content`/`eval-language`) walaupun hanya
+   satu baris `answers` tersimpan. Kemungkinan besar berasal dari reaper
+   evaluasi (`GET /api/answers/[answerId]/evaluation`) yang menjalankan
+   ulang evaluasi ketika status `evaluating` menggantung > 2 menit.
+   Belum diperbaiki pada entri ini - perlu ditangani terpisah supaya
+   perimeter backend tidak melebar.
+
 

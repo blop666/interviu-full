@@ -24,6 +24,18 @@ interface RoomChatPanelProps {
   onTextSubmit: () => void;
   reviseTurns?: Array<{ turnNumber: number; questionText: string }>;
   revisionTurnNo?: number | null;
+  /**
+   * Target revisi yang sedang aktif: pertanyaan + jawaban lama.
+   *
+   * Disimpan terpisah dari daftar giliran supaya panel tetap menampilkan
+   * pertanyaan sebelumnya walau state sesi sedang disegarkan.
+   */
+  revisionTarget?: {
+    turnNumber: number;
+    questionText: string;
+    topicTitle: string;
+    answerText: string;
+  } | null;
   onRevise?: (turnNo: number) => void;
   onCancelRevise?: () => void;
   textPending?: boolean;
@@ -55,6 +67,7 @@ export function RoomChatPanel({
   onTextSubmit,
   reviseTurns = [],
   revisionTurnNo = null,
+  revisionTarget = null,
   onRevise,
   onCancelRevise,
   textPending = false,
@@ -81,35 +94,73 @@ export function RoomChatPanel({
         </button>
       </div>
 
-      {/* Pertanyaan */}
-      <section>
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
-          Pertanyaan
-        </h3>
-        <div className="mt-2 rounded-[16px] bg-[var(--color-surface-mist)] p-3.5 sm:p-4">
-          <p className="text-xs font-medium text-[var(--color-secondary)]">
-            {topicTitle}
-          </p>
-          <p
-            aria-live="polite"
-            className={cn(
-              "mt-1.5 text-base sm:text-[17px] font-medium leading-relaxed text-[var(--color-on-surface)]",
-              isJp && "font-jp",
-            )}
-          >
-            {question}
-          </p>
-        </div>
-        <div className="mt-2">
-          <AiMessageActions
-            text={question}
-            targetLang={targetLang}
-            speakerEnabled={speakerEnabled}
-            isReady={questionReady}
-            onSpeakingChange={onSpeakingChange}
-          />
-        </div>
-      </section>
+      {/* Pertanyaan - mode revisi menampilkan pertanyaan sebelumnya */}
+      {revisionTarget ? (
+        <section>
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--color-primary)]">
+            Mode revisi
+          </h3>
+          <div className="mt-2 rounded-[16px] border border-dashed border-[var(--color-primary)]/50 bg-[var(--color-surface-tint)] p-3.5 sm:p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-primary)]">
+              Pertanyaan sebelumnya
+            </p>
+            <p className="mt-1 text-xs font-medium text-[var(--color-secondary)]">
+              {revisionTarget.topicTitle}
+            </p>
+            <p
+              aria-live="polite"
+              className={cn(
+                "mt-1.5 text-base sm:text-[17px] font-medium leading-relaxed text-[var(--color-on-surface)]",
+                isJp && "font-jp",
+              )}
+            >
+              {revisionTarget.questionText}
+            </p>
+            <div className="mt-3 border-t border-[var(--color-border-card)]/70 pt-2.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+                Jawaban sebelumnya
+              </p>
+              <p
+                className={cn(
+                  "mt-1 text-sm leading-relaxed text-[var(--color-on-surface)]",
+                  isJp && "font-jp",
+                )}
+              >
+                {revisionTarget.answerText}
+              </p>
+            </div>
+          </div>
+        </section>
+      ) : (
+        <section>
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+            Pertanyaan
+          </h3>
+          <div className="mt-2 rounded-[16px] bg-[var(--color-surface-mist)] p-3.5 sm:p-4">
+            <p className="text-xs font-medium text-[var(--color-secondary)]">
+              {topicTitle}
+            </p>
+            <p
+              aria-live="polite"
+              className={cn(
+                "mt-1.5 text-base sm:text-[17px] font-medium leading-relaxed text-[var(--color-on-surface)]",
+                isJp && "font-jp",
+              )}
+            >
+              {question}
+            </p>
+          </div>
+          <div className="mt-2">
+            <AiMessageActions
+              text={question}
+              targetLang={targetLang}
+              speakerEnabled={speakerEnabled}
+              isReady={questionReady}
+              onSpeakingChange={onSpeakingChange}
+            />
+          </div>
+        </section>
+      )}
 
       {/* Jawaban kita */}
       <section>
@@ -179,30 +230,32 @@ export function RoomChatPanel({
         {revisionTurnNo !== null && onCancelRevise && (
           <div className="mt-3 rounded-[14px] border border-[var(--color-primary)]/40 bg-[var(--color-surface-tint)] p-3">
             <p className="text-xs font-semibold text-[var(--color-primary)]">
-              Mode revisi — Pertanyaan {revisionTurnNo}
+              Menjawab ulang pertanyaan {revisionTurnNo}
             </p>
             <p className="mt-1 text-[11px] text-[var(--color-secondary)]">
-              Jawab ulang lewat suara atau ketik di kolom jawaban. Jawaban lama
-              untuk pertanyaan ini akan diganti dan dinilai ulang.
+              Jawab ulang lewat suara atau ketik di kolom jawaban. Jawaban
+              lama diganti dan dinilai ulang. Pertanyaan yang sedang berjalan
+              tidak dibacakan ulang.
             </p>
             <button
               type="button"
               onClick={onCancelRevise}
               disabled={isBusy}
-              className="mt-2 rounded-full border border-[var(--color-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--color-primary)] disabled:opacity-40"
+              className="mt-2 rounded-full border border-[var(--color-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--color-primary)] transition-colors hover:bg-[var(--color-primary)] hover:text-white disabled:opacity-40"
             >
-              Batalkan revisi
+              Kembali ke pertanyaan sekarang
             </button>
           </div>
         )}
 
         {reviseTurns.length > 0 && onRevise && revisionTurnNo === null && (
-          <div className="mt-3 rounded-[14px] border border-[var(--color-border-card)] bg-white/70 p-3">
+          <div className="mt-3 rounded-[14px] border border-dashed border-[var(--color-border-card)] bg-[var(--color-surface-mist)] p-3">
             <p className="text-xs font-semibold text-[var(--color-on-surface)]">
-              Ada jawaban yang ingin diperbaiki?
+              Pertanyaan sebelumnya
             </p>
             <p className="mt-1 text-[11px] text-[var(--color-secondary)]">
-              Pilih pertanyaan sebelumnya. Jawaban lama akan diganti dan dinilai ulang.
+              Ada jawaban yang ingin diperbaiki? Pilih salah satu. Jawaban
+              lama akan diganti dan dinilai ulang.
             </p>
             <div className="mt-2 space-y-1.5">
               {reviseTurns.map((turn) => (
@@ -212,13 +265,15 @@ export function RoomChatPanel({
                   onClick={() => onRevise(turn.turnNumber)}
                   disabled={isBusy || revisionTurnNo !== null}
                   className={cn(
-                    "block w-full rounded-[10px] border px-3 py-2 text-left text-xs transition-colors disabled:opacity-40",
+                    "block w-full rounded-[10px] border bg-white/80 px-3 py-2 text-left text-xs transition-colors disabled:opacity-40",
                     revisionTurnNo === turn.turnNumber
                       ? "border-[var(--color-primary)] bg-[var(--color-surface-tint)] text-[var(--color-primary)]"
                       : "border-[var(--color-border-card)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]",
                   )}
                 >
-                  <span className="font-semibold">Pertanyaan {turn.turnNumber}</span>
+                  <span className="font-semibold">
+                    Pertanyaan sebelumnya {turn.turnNumber}
+                  </span>
                   <span className="mt-0.5 block truncate text-[11px] text-[var(--color-secondary)]">
                     {turn.questionText}
                   </span>
