@@ -336,8 +336,22 @@ function toReportDto(params: {
   };
 }
 
+const inFlightReports = new Map<string, Promise<ReportDTO>>();
+
+function countVerifiedCorrections(bundles: TurnBundle[]): number {
+  let count = 0;
+  for (const bundle of bundles) {
+    for (const correction of bundle.corrections) {
+      if (correction.status === "verified") {
+        count += 1;
+      }
+    }
+  }
+  return count;
+}
+
 /**
- * Susun laporan sesi (idempotent).
+ * Susun laporan sesi (idempotent & race-safe).
  *
  * Panggilan kedua dan seterusnya TIDAK memanggil LLM lagi - baris `reports`
  * yang sudah ada langsung dikembalikan (FR-REP-BE-001).
@@ -346,10 +360,46 @@ export async function buildReport(params: {
   sessionId: string;
   userId: string;
 }): Promise<ReportDTO> {
+  const key = `${params.userId}:${params.sessionId}`;
+  const active = inFlightReports.get(key);
+  if (active) return active;
+
+  const promise = buildReportInternal(params).finally(() => {
+    if (inFlightReports.get(key) === promise) {
+      inFlightReports.delete(key);
+    }
+  });
+
+  inFlightReports.set(key, promise);
+  return promise;
+}
+
+async function buildReportInternal(params: {
+  sessionId: string;
+  userId: string;
+}): Promise<ReportDTO> {
   const session = await getOwnedSession(params.sessionId, params.userId);
 
   if (!session) {
     throw new HttpError("NOT_FOUND", "Sesi tidak ditemukan.");
+  }
+
+  const existing = await db
+    .select()
+    .from(reports)
+    .where(eq(reports.sessionId, session.id))
+    .limit(1);
+
+  const saved = existing[0];
+  if (saved) {
+    const bundles = await loadReportBundles(session.id);
+    return toReportDto({
+      session,
+      report: saved,
+      bundles,
+      isPartial: saved.isPartial,
+      notesUpdatedCount: saved.decisionTrace.notesUpdatedCount,
+    });
   }
 
   if (session.status !== "completed" && session.status !== "partial") {
@@ -360,22 +410,6 @@ export async function buildReport(params: {
   }
 
   const bundles = await loadReportBundles(session.id);
-  const existing = await db
-    .select()
-    .from(reports)
-    .where(eq(reports.sessionId, session.id))
-    .limit(1);
-
-  const saved = existing[0];
-  if (saved) {
-    return toReportDto({
-      session,
-      report: saved,
-      bundles,
-      isPartial: saved.isPartial,
-      notesUpdatedCount: saved.decisionTrace.notesUpdatedCount,
-    });
-  }
 
   const scores = computeSessionScores(bundles);
   const isPartial = session.status === "partial";
@@ -465,12 +499,7 @@ export async function buildReport(params: {
     topPriorities = priorities.slice(0, 3);
   }
 
-  const notesUpdatedCount = await upsertLanguageNotes({
-    userId: params.userId,
-    targetLang: session.targetLang as TargetLang,
-    bundles,
-  });
-
+  const notesUpdatedCount = countVerifiedCorrections(bundles);
   const overallScore = combineScores(scores.contentScore, scores.languageScore);
 
   const inserted = await db
@@ -491,9 +520,25 @@ export async function buildReport(params: {
         notesUpdatedCount,
       },
     })
+    .onConflictDoNothing({ target: reports.sessionId })
     .returning();
 
-  const row = inserted[0];
+  let row = inserted[0];
+  if (row) {
+    await upsertLanguageNotes({
+      userId: params.userId,
+      targetLang: session.targetLang as TargetLang,
+      bundles,
+    });
+  } else {
+    const winner = await db
+      .select()
+      .from(reports)
+      .where(eq(reports.sessionId, session.id))
+      .limit(1);
+    row = winner[0];
+  }
+
   if (!row) {
     throw new HttpError("INTERNAL_ERROR", "Gagal menyimpan laporan.");
   }
@@ -502,7 +547,7 @@ export async function buildReport(params: {
     session,
     report: row,
     bundles,
-    isPartial,
-    notesUpdatedCount,
+    isPartial: row.isPartial,
+    notesUpdatedCount: row.decisionTrace.notesUpdatedCount,
   });
 }

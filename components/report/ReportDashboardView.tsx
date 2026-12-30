@@ -44,6 +44,7 @@ import { cn } from "@/lib/utils";
 import { AiReasoningTrace, type AiBlockStep } from "@/components/ui/spectrum-ai-blocks";
 import { Mascot } from "@/components/mascot/Mascot";
 import { stopSpeaking } from "@/hooks/use-speech";
+import { ApiClientError } from "@/types/api";
 
 /* ─── Chart config ───────────────────────────────────────────── */
 const reportChartConfig = {
@@ -321,7 +322,7 @@ export function ReportAnalysisLoading({
 
 /* ─── Main component ─────────────────────────────────────────── */
 export function ReportDashboardView({ sessionId }: { sessionId: string }) {
-  const { data: report, isLoading, isError, refetch } = useSessionReport(sessionId);
+  const { data: report, isLoading, isError, error, refetch } = useSessionReport(sessionId);
   const [checkedSteps, setCheckedSteps] = useState<string[]>([]);
   const [openTurn, setOpenTurn] = useState<string | null>(null);
   const [reportWasPreviouslyReady] = useState(() =>
@@ -340,6 +341,55 @@ export function ReportDashboardView({ sessionId }: { sessionId: string }) {
 
   /* ── State galat memuat laporan ── */
   if (isError && !report) {
+    const apiError = error instanceof ApiClientError ? error : null;
+    if (apiError?.code === "SESSION_STATE_INVALID") {
+      return (
+        <div className="card-flat space-y-4 p-6 text-center">
+          <div className="mx-auto inline-flex size-12 items-center justify-center rounded-full bg-amber-50 text-amber-600">
+            <WarningTriangle className="h-6 w-6" />
+          </div>
+          <h2 className="card-title-sans text-base">Laporan Belum Tersedia</h2>
+          <p className="mx-auto max-w-md text-xs text-[var(--color-secondary)]">
+            Wawancara belum memiliki jawaban yang cukup untuk dilaporkan.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            <Link
+              href={`/room/${sessionId}`}
+              className="inline-flex min-h-[38px] items-center justify-center rounded-full bg-[var(--color-primary)] px-5 py-2 text-xs font-semibold text-white hover:bg-[var(--color-primary-hover)]"
+            >
+              Kembali ke Wawancara
+            </Link>
+            <Link
+              href="/home"
+              className="inline-flex min-h-[38px] items-center justify-center rounded-full border border-[var(--color-border-subtle)] px-5 py-2 text-xs font-semibold text-[var(--color-on-surface)] hover:bg-[var(--color-surface-tint)]"
+            >
+              Kembali ke Beranda
+            </Link>
+          </div>
+        </div>
+      );
+    }
+
+    if (apiError?.code === "NOT_FOUND") {
+      return (
+        <div className="card-flat space-y-4 p-6 text-center">
+          <div className="mx-auto inline-flex size-12 items-center justify-center rounded-full bg-amber-50 text-amber-600">
+            <WarningTriangle className="h-6 w-6" />
+          </div>
+          <h2 className="card-title-sans text-base">Laporan Tidak Ditemukan</h2>
+          <p className="mx-auto max-w-md text-xs text-[var(--color-secondary)]">
+            Laporan tidak ditemukan.
+          </p>
+          <Link
+            href="/home"
+            className="inline-flex min-h-[38px] items-center justify-center rounded-full bg-[var(--color-primary)] px-5 py-2 text-xs font-semibold text-white hover:bg-[var(--color-primary-hover)]"
+          >
+            Kembali ke Beranda
+          </Link>
+        </div>
+      );
+    }
+
     return (
       <div className="card-flat space-y-4 p-6 text-center">
         <div className="mx-auto inline-flex size-12 items-center justify-center rounded-full bg-amber-50 text-amber-600">

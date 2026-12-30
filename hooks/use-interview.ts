@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { isTerminalReportError } from "@/hooks/use-report";
 import { apiRequest, USE_STUB_BE } from "@/lib/api-client";
 import { queryKeys } from "@/lib/query-keys";
 import type {
@@ -112,12 +113,14 @@ export async function waitForReportReady(
         try {
           await apiRequest(`/api/sessions/${sessionId}/report`);
           return true;
-        } catch {
+        } catch (error) {
+          if (isTerminalReportError(error)) return false;
           // Report generation can still be finishing; keep polling state.
         }
       }
       if (state.status === "abandoned") return false;
-    } catch {
+    } catch (error) {
+      if (isTerminalReportError(error)) return false;
       // Temporary network/provider delay; keep the completion UI visible.
     }
   }
